@@ -1,6 +1,7 @@
 #!/bin/bash
-# DavMP3 launcher. App lives in /opt/davmp3; this script can be placed anywhere.
-APP=/opt/davmp3
+# DavMP3 launcher for the Ports menu. It sits in /<roms>/ports/ and the app is the "davmp3" folder beside it,
+# so it works from /roms/ports and /roms2/ports alike (a symlink placed in the ports folder works too).
+APP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/davmp3"
 CFG=/home/ark/.emulationstation/es_settings.cfg
 ORIG=/home/ark/.local/share/DavMP3/es_music.orig
 cd "$APP" || exit 1

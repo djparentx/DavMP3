@@ -18,18 +18,20 @@ A music player for DavOS (arm64, Debian Trixie, R36-class handhelds). Two progra
 
 ## Install
 
-1. Download the `davmp3-arm64` artifact from the GitHub Actions run (a file called `davmp3-arm64.zip`) and unzip it. Inside is a folder called `davmp3`.
-2. Copy that `davmp3` folder to `/opt/`, so the player is at `/opt/davmp3/`. The app always lives there.
-3. Copy `/opt/davmp3/davmp3.sh` to wherever you want to launch it from (for example the Tools folder of EmulationStation) and make that copy executable once: `chmod +x /path/to/davmp3.sh`. The launcher always uses `/opt/davmp3`, so it can be anywhere.
+This is the Ports build: the player lives in the Ports folder, next to its launcher.
+
+1. Download the `davmp3-arm64-ports-build` artifact from the GitHub Actions run (a file called `davmp3-arm64-ports-build.zip`) and unzip it. Inside are `DavMP3.sh` and a folder called `davmp3`, side by side.
+2. Copy both into the `ports` folder of your games card, for example `/roms/ports/` (or `/roms2/ports/`). You then have `/roms/ports/DavMP3.sh` and `/roms/ports/davmp3/`.
+3. Make the launcher executable once: `chmod +x /roms/ports/DavMP3.sh`, then refresh the game list in EmulationStation. DavMP3 appears in the Ports menu.
 4. Put music in `/roms/music` (or change the folder in Settings).
 
-The launcher makes the programs in `/opt/davmp3` executable by itself, because the GitHub zip does not keep the execute bit.
+The launcher finds the app from its own folder (the `davmp3` folder beside it), so `/roms` or `/roms2` does not matter. It makes the programs in `davmp3` executable by itself, because the GitHub zip does not keep the execute bit.
 
-The zip contains: `davmp3`, `davmp3d`, `davmp3ctl`, `davmp3.sh`, `es-music.sh` and the `assets` folder (fonts).
+The `davmp3` folder contains: `davmp3`, `davmp3d`, `davmp3ctl`, `es-music.sh` and the `assets` folder (fonts).
 
 ## Starting, minimizing and exiting
 
-Start `davmp3.sh` from EmulationStation. The screen app starts the engine if it is not already running.
+Start DavMP3 from the Ports menu in EmulationStation (`DavMP3.sh`). The screen app starts the engine if it is not already running.
 
 - **Minimize** (Menu, then Minimize): the screen app closes and you return to EmulationStation. The engine keeps playing. EmulationStation's own background music is switched off while DavMP3 plays (see [EmulationStation music](#emulationstation-background-music)).
 - **Exit** (Menu, then Exit, or Select+Start): stops the music, closes the screen app and the engine. Your EmulationStation music setting is restored.
@@ -183,7 +185,7 @@ Left/Right or A change the highlighted row.
 | Audio device (ALSA) | ALSA device name (default `default`). Takes effect after Exit and a restart. |
 | Rescan library | Scan new and changed files |
 | Full rescan | Re-read every file |
-| Logging | Off by default. When On, `davmp3d.log` and `davmp3.log` (and `davmp3.stderr.log`) are written to `/opt/davmp3` |
+| Logging | Off by default. When On, `davmp3d.log` and `davmp3.log` (and `davmp3.stderr.log`) are written to the `davmp3` folder |
 | About | Version |
 
 ## Features in detail
@@ -220,9 +222,9 @@ EmulationStation keeps its settings in memory, so the launcher has to restart Em
 
 | Path | Purpose |
 | --- | --- |
-| `/opt/davmp3/` | The program (see Install) |
-| `/opt/davmp3/davmp3.sh` | Launcher (copy it anywhere) |
-| `/opt/davmp3/es-music.sh` | Helper that changes the EmulationStation music setting |
+| `/roms/ports/davmp3/` | The program (see Install; `/roms2/ports/` works the same) |
+| `/roms/ports/DavMP3.sh` | Launcher, beside the `davmp3` folder |
+| `/roms/ports/davmp3/es-music.sh` | Helper that changes the EmulationStation music setting |
 | `/roms/music/` | Default music folder |
 | `/roms/music/playlists/` | Default playlists folder (`.m3u8`) |
 | `/home/ark/.local/share/DavMP3/settings.ini` | Settings (below) |
@@ -247,7 +249,7 @@ Written the first time the player starts. Each line is `name=number`, where the 
 
 **Logging is off by default**, so no log files are written. To report a problem, first turn it on in Settings > Logging (the `logging` key in `settings.ini`), repeat the problem, then send the log files. Switching it on takes effect at once for both programs. Turn it off again afterwards.
 
-When on, logs are written to `/opt/davmp3/`:
+When on, logs are written to the `davmp3` folder (for example `/roms/ports/davmp3/`):
 
 - `davmp3d.log`: engine (audio output, route changes, memory use, visualizer timing).
 - `davmp3.log`: screen app.
@@ -257,7 +259,7 @@ Send these three files with a problem report. (`davmp3.stderr.log` is only writt
 
 - **Nothing happens when launching**: check `davmp3.stderr.log`. "Permission denied" means the program files lost their execute bit; the launcher fixes this, but the launcher itself must be executable.
 - **No sound**: check the route lines in `davmp3d.log`. The output path can be changed with `route_speaker` and `route_headphones` in `settings.ini`.
-- **Test the engine by hand**: `/opt/davmp3/davmp3ctl STATUS`, `davmp3ctl QADD /roms/music/a.mp3`, `davmp3ctl PLAY`.
+- **Test the engine by hand**: `/roms/ports/davmp3/davmp3ctl STATUS`, `davmp3ctl QADD /roms/music/a.mp3`, `davmp3ctl PLAY`.
 
 ## Developer notes
 

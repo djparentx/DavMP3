@@ -33,11 +33,13 @@ jobs:
           done
       - name: Package
         run: |
-          cmake --install build --prefix stage/davmp3
+          cmake --install build --prefix stage/ports/davmp3
+          # Ports layout: the launcher sits beside the davmp3 folder, not inside it
+          mv stage/ports/davmp3/DavMP3.sh stage/ports/DavMP3.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: davmp3-arm64
-          path: stage
+          name: davmp3-arm64-ports-build
+          path: stage/ports
       - uses: actions/upload-artifact@v4
         with:
           name: screenshots
