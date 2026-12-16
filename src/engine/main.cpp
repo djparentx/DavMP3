@@ -11,6 +11,7 @@
 #include <map>
 
 #include "common/util.h"
+#include "engine/avrcp.h"
 #include "engine/engine.h"
 
 using namespace dav;
@@ -51,6 +52,9 @@ int main() {
 
   Engine engine(cfg);
   if (!engine.start()) return 1;
+
+  AvrcpWatcher avrcp([&engine](const std::string& c) { engine.handle(c); }, dataDir() + "/settings.ini");
+  avrcp.start();
 
   std::string path = sockPath();
   unlink(path.c_str());
