@@ -70,5 +70,5 @@ add_test(NAME unit COMMAND davmp3-tests)
 
 # ---- install -------------------------------------------------------------
 install(TARGETS davmp3 davmp3d davmp3ctl RUNTIME DESTINATION .)
-install(PROGRAMS dist/davmp3.sh dist/es-music.sh DESTINATION .)
+install(PROGRAMS dist/DavMP3.sh dist/es-music.sh DESTINATION .)
 install(DIRECTORY assets/ DESTINATION assets)

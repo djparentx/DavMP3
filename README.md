@@ -20,16 +20,16 @@ A music player for DavOS (arm64, Debian Trixie, R36-class handhelds). Two progra
 
 1. Download the `davmp3-arm64` artifact from the GitHub Actions run (a file called `davmp3-arm64.zip`) and unzip it. Inside is a folder called `davmp3`.
 2. Copy that `davmp3` folder to `/opt/`, so the player is at `/opt/davmp3/`. The app always lives there.
-3. Copy `/opt/davmp3/davmp3.sh` to wherever you want to launch it from (for example the Tools folder of EmulationStation) and make that copy executable once: `chmod +x /path/to/davmp3.sh`. The launcher always uses `/opt/davmp3`, so it can be anywhere.
+3. Copy `/opt/davmp3/DavMP3.sh` to wherever you want to launch it from (for example the Tools folder of EmulationStation) and make that copy executable once: `chmod +x /path/to/DavMP3.sh`. The launcher always uses `/opt/davmp3`, so it can be anywhere.
 4. Put music in `/roms/music` (or change the folder in Settings).
 
 The launcher makes the programs in `/opt/davmp3` executable by itself, because the GitHub zip does not keep the execute bit.
 
-The zip contains: `davmp3`, `davmp3d`, `davmp3ctl`, `davmp3.sh`, `es-music.sh` and the `assets` folder (fonts).
+The zip contains: `davmp3`, `davmp3d`, `davmp3ctl`, `DavMP3.sh`, `es-music.sh` and the `assets` folder (fonts).
 
 ## Starting, minimizing and exiting
 
-Start `davmp3.sh` from EmulationStation. The screen app starts the engine if it is not already running.
+Start `DavMP3.sh` from EmulationStation. The screen app starts the engine if it is not already running.
 
 - **Minimize** (Menu, then Minimize): the screen app closes and you return to EmulationStation. The engine keeps playing. EmulationStation's own background music is switched off while DavMP3 plays (see [EmulationStation music](#emulationstation-background-music)).
 - **Exit** (Menu, then Exit, or Select+Start): stops the music, closes the screen app and the engine. Your EmulationStation music setting is restored.
@@ -221,7 +221,7 @@ EmulationStation keeps its settings in memory, so the launcher has to restart Em
 | Path | Purpose |
 | --- | --- |
 | `/opt/davmp3/` | The program (see Install) |
-| `/opt/davmp3/davmp3.sh` | Launcher (copy it anywhere) |
+| `/opt/davmp3/DavMP3.sh` | Launcher (copy it anywhere) |
 | `/opt/davmp3/es-music.sh` | Helper that changes the EmulationStation music setting |
 | `/roms/music/` | Default music folder |
 | `/roms/music/playlists/` | Default playlists folder (`.m3u8`) |
