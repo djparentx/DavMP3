@@ -283,3 +283,7 @@ The text in the code is English and is the lookup key. Each language is `assets/
 ## Bluetooth headset buttons
 
 The engine watches `/dev/input` for a device whose name contains "AVRCP" (BlueZ creates one when a headset connects, e.g. "J90 Pro (AVRCP)") and maps its play/pause, play, pause, next, previous, stop, fast-forward and rewind keys to the player. It follows the headset as it connects and disconnects and works while the UI is minimized. The user running DavMP3 must be able to read the device (group `input`). Turn it off in Settings > Controls > Bluetooth headset buttons (`avrcp=false` in `settings.ini`). With logging on, `davmp3d.log` shows `avrcp:` lines.
+
+## Music level and mute
+
+Main menu > Music level sets DavMP3's own output level (5% to 100%, 5% steps, saved). It is a software gain after the equalizer inside the engine, so it only affects DavMP3 and never the system volume or other apps. Pressing R3 mutes and unmutes DavMP3 only (not saved; the player always starts unmuted) and shows a crossed-out speaker in the header. R3 mute follows Settings > Controls > Right stick = volume, and R3 still works as Fn in the Fn+Power chord (mute happens on release, and only if Power was not pressed meanwhile).

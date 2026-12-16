@@ -40,6 +40,11 @@ void drawIcon(Gfx& g, Icon ic, R b, Col c) {
       g.arc(P(0.55f, 0.5f).x, P(0.55f, 0.5f).y, u * 0.2f, -0.9f, 0.9f, th, c);
       g.arc(P(0.55f, 0.5f).x, P(0.55f, 0.5f).y, u * 0.36f, -0.9f, 0.9f, th, c);
       break;
+    case Icon::Mute:  // speaker with a cross
+      g.poly({P(0.05f, 0.38f), P(0.28f, 0.38f), P(0.5f, 0.15f), P(0.5f, 0.85f), P(0.28f, 0.62f), P(0.05f, 0.62f)}, c);
+      g.line(P(0.62f, 0.34f).x, P(0.62f, 0.34f).y, P(0.95f, 0.66f).x, P(0.95f, 0.66f).y, th * 1.1f, c);
+      g.line(P(0.95f, 0.34f).x, P(0.95f, 0.34f).y, P(0.62f, 0.66f).x, P(0.62f, 0.66f).y, th * 1.1f, c);
+      break;
     case Icon::Headphones:
       g.arc(cx, P(0, 0.55f).y, u * 0.4f, (float)M_PI, 2 * (float)M_PI, th * 1.2f, c);
       g.rrect({(int)P(0.08f, 0.52f).x, (int)P(0.08f, 0.52f).y, (int)(u * 0.2f), (int)(u * 0.38f)}, (int)(u * 0.07f), c);

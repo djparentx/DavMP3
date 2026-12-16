@@ -193,6 +193,15 @@ void Engine::render(int16_t* out, int frames) {
 
   eq_.process(b, frames);
   vis_.push(b, frames);
+  {  // music level and mute: DavMP3's own gain, smoothed over ~50 ms so it never clicks
+    const float tgt = mute_ ? 0.f : (float)level_ / 100.f, step = 1.f / (0.05f * (float)kRate);
+    for (int i = 0; i < frames; i++) {
+      if (userGain_ < tgt) userGain_ = std::min(tgt, userGain_ + step);
+      else if (userGain_ > tgt) userGain_ = std::max(tgt, userGain_ - step);
+      b[i * 2] *= userGain_;
+      b[i * 2 + 1] *= userGain_;
+    }
+  }
   for (int i = 0; i < frames * 2; i++) out[i] = (int16_t)(clampf(b[i]) * 32767.f);
 }
 
@@ -426,6 +435,7 @@ void Engine::saveState() {
     ini.set("repeat", repeatName(repeat_));
     ini.setBool("gapless", gapless_);
     ini.setInt("crossfade", crossfadeSec_);
+    ini.setInt("level", level_);
     ini.setBool("eq_on", eq_.enabled());
     ini.set("spk_preset", spkPreset_);
     ini.set("hp_preset", hpPreset_);
@@ -467,6 +477,8 @@ void Engine::loadState() {
   repeat_ = r == "all" ? Repeat::All : r == "one" ? Repeat::One : Repeat::Off;
   gapless_ = ini.getBool("gapless", true);
   crossfadeSec_ = std::max(0, std::min(12, ini.getInt("crossfade", 0)));  // default Off
+  level_ = std::max(5, std::min(100, ini.getInt("level", 100)));
+  userGain_ = (float)level_ / 100.f;  // no fade-in from silence at start
   eq_.setEnabled(ini.getBool("eq_on", false));
   eq_.setMode(ini.getInt("eq_bands", 5) == 10 ? 10 : 5);
   spkPreset_ = ini.get("spk_preset", "Flat");
@@ -506,7 +518,7 @@ std::string Engine::statusLocked() {
     << "\tqver=" << qver_ << "\tshuffle=" << (shuffle_ ? 1 : 0) << "\trepeat=" << repeatName(repeat_)
     << "\tgapless=" << (gapless_ ? 1 : 0) << "\txf=" << crossfadeSec_ << "\teq=" << (eq_.enabled() ? 1 : 0)
     << "\tpreset=" << eqPreset_ << "\tspk=" << spkPreset_ << "\thp=" << hpPreset_ << "\troute=" << route_
-    << "\tvol=" << vol_.percent();
+    << "\tvol=" << vol_.percent() << "\tlvl=" << level_ << "\tmute=" << (mute_ ? 1 : 0);
   o << "\tgains=";
   for (int i = 0; i < eq_.bands(); i++) o << (i ? "," : "") << eq_.gains()[(size_t)i];
   o << "\tbands=" << eq_.bands();
@@ -620,6 +632,19 @@ std::string Engine::handle(const std::string& line) {
   if (cmd == "VOL") {
     std::lock_guard<std::mutex> l(mu_);
     return vol_.set(atoi(arg(1).c_str())) ? ok() : err("no mixer");
+  }
+  if (cmd == "LEVEL") {  // LEVEL 5..100: DavMP3's own output level
+    int v = atoi(arg(1).c_str());
+    if (v < 5 || v > 100) return err("level 5..100");
+    std::lock_guard<std::mutex> l(mu_);
+    level_ = v;
+    markDirtyLocked();
+    return ok();
+  }
+  if (cmd == "MUTE") {  // MUTE on|off|toggle
+    const std::string m = arg(1);
+    mute_ = m == "toggle" ? !mute_ : parseOnOff(m);
+    return ok();
   }
   if (cmd == "PLAY") return cmdPlay(a.size() > 1 ? atoi(a[1].c_str()) : -1);
   if (cmd == "PAUSE") {

@@ -235,7 +235,7 @@ const char* kVisModes[] = {"Spectrum", "Bars", "Oscilloscope", "VU Meter"};
 
 class MainMenu : public Screen {
  public:
-  enum K { EQ, SHUF, REP, SLEEP, GAP, XF, VIS, VOL, OUT, DIM, LIB, SET, MIN, EXIT };
+  enum K { EQ, SHUF, REP, SLEEP, GAP, XF, VIS, VOL, OUT, DIM, LVL, LIB, SET, MIN, EXIT };
   int sel = 0;
   bool overlay() const override { return true; }
 
@@ -245,7 +245,7 @@ class MainMenu : public Screen {
         {EQ, Icon::Eq, "Equalizer"}, {SHUF, Icon::Shuffle, "Shuffle"}, {REP, Icon::Repeat, "Repeat Mode"},
         {SLEEP, Icon::Clock, "Sleep Timer"}, {GAP, Icon::Gapless, "Gapless Playback"}, {XF, Icon::Crossfade, "Crossfade"},
         {VIS, Icon::Bars, "Visualization"}, {VOL, Icon::Speaker, "Volume"}, {OUT, Icon::Headphones, "Audio Output"},
-        {DIM, Icon::Disc, "Dim"},
+        {DIM, Icon::Disc, "Dim"}, {LVL, Icon::Speaker, "Music level"},
         {LIB, Icon::Library, "Library"}, {SET, Icon::Gear, "Settings"}, {MIN, Icon::Minimize, "Minimize"}, {EXIT, Icon::Exit, "Exit"}};
     return r;
   }
@@ -265,6 +265,7 @@ class MainMenu : public Screen {
       case VIS: return a.visMode();
       case VOL: return a.st.vol >= 0 ? std::to_string(a.st.vol) + "%" : "";
       case OUT: return a.st.route == "hp" ? "Headphones" : "Speakers";
+      case LVL: return std::to_string(a.st.level) + "%";
       case DIM: {
         int s = a.dimSecs;
         if (s <= 0) return "Off";
@@ -297,6 +298,13 @@ class MainMenu : public Screen {
         int nx = (cur + dir + 8) % 8;
         a.cmd(std::string("SLEEP\t") + kSleepCmd[nx]);
         a.toast(i18n::f("Sleep timer: {1}", {i18n::tr(kSleepLabels[nx])}));
+        break;
+      }
+      case LVL: {  // 5% steps from 100 down to 5, wrapping
+        int steps = (a.st.level + 2) / 5;  // 1..20
+        steps = (steps - 1 + dir + 20) % 20 + 1;
+        a.st.level = steps * 5;
+        a.cmd("LEVEL\t" + std::to_string(a.st.level));
         break;
       }
       case DIM: {  // Off, then 30 s steps up to 5 min; the screen dims to 50% brightness
