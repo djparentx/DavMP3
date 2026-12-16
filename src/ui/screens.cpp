@@ -152,7 +152,7 @@ class NowPlaying : public Screen {
       R row{l.queue.x, l.queue.y + i * pitch, l.queue.w, pitch};
       bool cur = qi == a.st.idx, cursor = focus == F_QUEUE && qi == qcur;
       if (cur) g.fill(row.inset(g.px(2)), theme::sel);
-      if (cursor) g.rrectBorder(row.inset(g.px(2)), g.px(4), g.px(4), Col{230, 240, 255}, cur ? theme::sel : Col{60, 90, 140});
+      if (cursor) g.rrectBorder(row.inset(g.px(2)), g.px(4), g.px(4), Col{230, 240, 255}, cur ? theme::sel : theme::btnFocus);
       if (cur) g.poly({{(float)row.x + g.px(16), (float)row.cy() - g.px(11)}, {(float)row.x + g.px(16), (float)row.cy() + g.px(11)}, {(float)row.x + g.px(38), (float)row.cy()}}, theme::selText);
       std::string t = a.queue[(size_t)qi].title.empty() ? a.queue[(size_t)qi].path : a.queue[(size_t)qi].title;
       g.text(g.fit(t, Font::List, row.w - g.px(100)), row.x + g.px(68), row.cy() - g.fontH(Font::List) / 2, Font::List, theme::text);
@@ -328,7 +328,7 @@ class MainMenu : public Screen {
     float ph = 24 + 66 + (float)rs.size() * rowH + 2 * 18 + 22;
     R pop = g.rect(px, top, pw, ph);
     (void)f;
-    g.rrectBorder(pop, g.px(14), std::max(2, g.px(4)), Col{205, 208, 218}, theme::bgDeep);
+    g.rrectBorder(pop, g.px(14), std::max(2, g.px(4)), theme::popupBorder, theme::bgDeep);
     g.textCenter("Main Menu", pop.cx(), pop.y + g.px(18), Font::BodyBold, theme::text);
     g.fill({pop.x + g.px(16), pop.y + g.px(70), pop.w - g.px(32), std::max(2, g.px(3))}, Col{70, 130, 220});
     float y = (float)pop.y + g.px(80);
@@ -458,7 +458,7 @@ class Equalizer : public Screen {
       g.rrect({tr.x, ky, tw, tr.y + tr.h - ky}, g.px(10), fillTop);
       const int kw = nb == 10 ? 66 : 76;
       R kn{(int)cx - g.px(kw / 2.f), ky - g.px(25), g.px((float)kw), g.px(50)};
-      g.rrectBorder(kn, g.px(8), fo ? g.px(6) : g.px(3), fo ? Col{255, 255, 255} : Col{215, 220, 232}, Col{228, 232, 242});
+      g.rrectBorder(kn, g.px(8), fo ? g.px(6) : g.px(3), fo ? theme::text : theme::knobBorder, theme::knob);
       g.rrect({kn.x + g.px(10), kn.cy() - g.px(6), kn.w - g.px(20), g.px(12)}, g.px(4), a.st.eq ? theme::sel : Col{110, 120, 140});
       static const char* hz[5] = {"60 Hz", "250 Hz", "1 kHz", "4 kHz", "12 kHz"};
       static const char* nm[5] = {"Bass", "Low Mid", "Mid", "High Mid", "Treble"};
@@ -473,7 +473,7 @@ class Equalizer : public Screen {
       }
       char gv[16];
       snprintf(gv, sizeof(gv), "%+.0f", a.st.gains[i]);
-      if (fo) g.textCenter(std::string(gv) + " dB", (int)cx, g.px(198), Font::Small, Col{255, 255, 255});
+      if (fo) g.textCenter(std::string(gv) + " dB", (int)cx, g.px(198), Font::Small, theme::text);
     }
 
     // preset list
@@ -490,7 +490,7 @@ class Equalizer : public Screen {
       g.text(kPresetNames[i], row.x + g.px(l.f.k > 0.9f ? 62 : 46), row.cy() - g.fontH(Font::List) / 2, Font::List, theme::text);
     }
     auto small = [&](R b, const char* t, bool fo) {
-      g.rrectBorder(b, g.px(6), fo ? g.px(5) : g.px(3), fo ? Col{235, 242, 255} : theme::btnBorder, fo ? Col{58, 74, 104} : theme::btnFill);
+      g.rrectBorder(b, g.px(6), fo ? g.px(5) : g.px(3), fo ? Col{235, 242, 255} : theme::btnBorder, fo ? theme::btnFocus : theme::btnFill);
       g.textCenter(t, b.cx(), b.cy() - g.fontH(Font::Body) / 2, Font::Body, theme::text);
     };
     small(l.save, "Save Preset", focus == SAVE);
@@ -616,7 +616,7 @@ class QueueScreen : public Screen {
       R row{l.list.x, l.list.y + i * pitch, l.list.w, pitch};
       bool isCur = focus == 0 && qi == cur, playing = qi == a.st.idx;
       if (isCur) g.rrectBorder(row, g.px(5), picking ? g.px(5) : 0, Col{255, 190, 80}, theme::sel);
-      else if (playing) g.fill(row, Col{58, 78, 118});
+      else if (playing) g.fill(row, theme::playRow);
       char num[16];
       snprintf(num, sizeof(num), "%02d", qi + 1);
       int ry = row.cy() - g.fontH(Font::Body) / 2;
@@ -1186,6 +1186,19 @@ std::vector<ListRow> settingsRows(App& a) {
     }));
   });
   group("Playback and display");
+  {
+    static const char* names[3] = {"Default", "Dark", "Light"};
+    auto cycle = [](int d) {
+      return [d](App& ap) {
+        int t = (ap.settings.getInt("theme", 0) + d + 3) % 3;
+        ap.settings.set("theme", std::to_string(t));
+        ap.saveSettings();
+        theme::apply(t);
+      };
+    };
+    int cur = std::max(0, std::min(2, a.settings.getInt("theme", 0)));
+    add("Theme", names[cur], Icon::Disc, cycle(1), cycle(-1), cycle(1));
+  }
   add("Sleep timer turns display off", onOff(a.st.sleepDisp), Icon::Clock, [](App& ap) {
     ap.cmd(std::string("SLEEPDISPLAY\t") + (ap.st.sleepDisp ? "off" : "on"));
     ap.poll_now();
@@ -1289,14 +1302,14 @@ class VolumeScreen : public Screen {
     const float pw = 700;
     float px = (g.dw - pw * std::min(1.f, g.dw / 900.f)) / 2;
     R pop = g.rect(px, 400, pw, 220);
-    g.rrectBorder(pop, g.px(14), std::max(2, g.px(4)), Col{205, 208, 218}, theme::bgDeep);
+    g.rrectBorder(pop, g.px(14), std::max(2, g.px(4)), theme::popupBorder, theme::bgDeep);
     g.textCenter("Volume", pop.cx(), pop.y + g.px(18), Font::BodyBold, theme::text);
     drawIcon(g, Icon::Speaker, {pop.x + g.px(40), pop.y + g.px(100), g.px(48), g.px(48)}, theme::text);
     R tr{pop.x + g.px(110), pop.y + g.px(112), pop.w - g.px(110 + 150), g.px(24)};
     g.rrect(tr, g.px(10), theme::sliderTrack);
     g.rrect({tr.x, tr.y, std::max(g.px(20), tr.w * v / 100), tr.h}, g.px(10), Col{50, 130, 245});
     int kx = tr.x + tr.w * v / 100;
-    g.rrectBorder({kx - g.px(14), tr.cy() - g.px(22), g.px(28), g.px(44)}, g.px(8), g.px(3), Col{215, 220, 232}, Col{228, 232, 242});
+    g.rrectBorder({kx - g.px(14), tr.cy() - g.px(22), g.px(28), g.px(44)}, g.px(8), g.px(3), theme::knobBorder, theme::knob);
     g.textRight(std::to_string(v) + "%", pop.x + pop.w - g.px(30), pop.y + g.px(100), Font::BodyBold, theme::text);
     g.textCenter("Left/Right change   B close", pop.cx(), pop.y + g.px(170), Font::Small, theme::textDim);
   }
