@@ -83,20 +83,31 @@ void Controls::release(Act a) {
   if (held_ == a) held_ = Act::None;
 }
 
+// A stick behaves like a D-pad direction: one event on the tap, then after 380 ms repeats every 80 ms.
+void Controls::stickStep(Stick& s, int dir, Act act, int64_t now, std::vector<InputEvent>& out) {
+  if (dir == s.dir) return;
+  s.dir = dir;
+  s.rep = 0;
+  s.since = s.last = now;
+  if (dir) {
+    InputEvent ev{act, 0};
+    ev.dir = dir;
+    out.push_back(ev);
+  }
+}
+
+void Controls::stickTick(Stick& s, Act act, int64_t now, std::vector<InputEvent>& out) {
+  if (!s.dir || now - s.since <= 380 || now - s.last < 80) return;
+  s.last = now;
+  InputEvent ev{act, ++s.rep};
+  ev.dir = s.dir;
+  out.push_back(ev);
+}
+
 void Controls::tick(int64_t now, std::vector<InputEvent>& out) {
-  if (locked) stickVol_ = stickSeek_ = 0;
-  if (stickVol_ && now - lastStickVol_ >= 120) {
-    lastStickVol_ = now;
-    InputEvent ev{Act::StickVol, 0};
-    ev.dir = stickVol_;
-    out.push_back(ev);
-  }
-  if (stickSeek_ && now - lastStickSeek_ >= 120) {
-    lastStickSeek_ = now;
-    InputEvent ev{Act::StickSeek, 0};
-    ev.dir = stickSeek_;
-    out.push_back(ev);
-  }
+  if (locked) svol_.dir = sseek_.dir = 0;
+  stickTick(svol_, Act::StickVol, now, out);
+  stickTick(sseek_, Act::StickSeek, now, out);
   if (held_ == Act::None) return;
   if (now - heldSince_ > 380 && now - lastRepeat_ >= 80) {
     lastRepeat_ = now;
@@ -136,8 +147,8 @@ void Controls::translate(const SDL_Event& e, std::vector<InputEvent>& out) {
         logf("axis %d value %d dir %d", (int)e.jaxis.axis, v, dir);
       }
       if (locked) return;
-      if (e.jaxis.axis == axRY_) stickVol_ = stickVolume ? dir : 0;  // up = negative
-      if (e.jaxis.axis == axLX_) stickSeek_ = stickSeek ? dir : 0;
+      if (e.jaxis.axis == axRY_) stickStep(svol_, stickVolume ? dir : 0, Act::StickVol, now, out);  // up = negative
+      if (e.jaxis.axis == axLX_) stickStep(sseek_, stickSeek ? dir : 0, Act::StickSeek, now, out);
       return;
     }
     case SDL_JOYHATMOTION: {

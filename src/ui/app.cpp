@@ -155,6 +155,8 @@ void App::poll(bool force) {
   st.hp = str("hp", "Flat");
   st.route = str("route", "spk");
   st.vol = (int)num("vol", -1);
+  if (st.vol >= 0 && prevVol_ >= 0 && st.vol != prevVol_ && nowMs() - volSetAt_ > 600) toast("Volume " + std::to_string(st.vol) + "%");  // changed by the volume keys
+  prevVol_ = st.vol;
   st.sleep = str("sleep", "off");
   st.sleepDisp = num("sleepdisp", 0);
   st.uri = str("uri", "");
@@ -314,15 +316,23 @@ void App::handleInput(const InputEvent& e) {
     return;
   }
   if (e.a == Act::StickVol) {  // right stick up = louder
-    if (st.vol >= 0) {
-      int v = std::max(0, std::min(100, st.vol - e.dir * 2));
-      if (v != st.vol) { cmd("VOL\t" + std::to_string(v)); st.vol = v; }
+    // Step from the value the stick set last (the engine reads back a rounded value, which made down steps jump)
+    int64_t now = nowMs();
+    int base = stickVolTarget_ >= 0 && now - stickVolAt_ < 1500 ? stickVolTarget_ : st.vol;
+    if (base >= 0) {
+      int v = std::max(0, std::min(100, base - e.dir));
+      stickVolTarget_ = v;
+      stickVolAt_ = now;
+      noteVolumeSet();
+      cmd("VOL\t" + std::to_string(v));
+      st.vol = v;
       toast("Volume " + std::to_string(v) + "%");
     }
     return;
   }
   if (e.a == Act::StickSeek) {  // left stick left/right
-    cmd("SEEKREL\t" + std::to_string(e.dir * 5000));
+    int64_t step = e.repeats == 0 ? 5000 : std::min<int64_t>(60000, 3000 + (int64_t)e.repeats * 1500);  // same as the D-pad
+    cmd("SEEKREL\t" + std::to_string(e.dir * step));
     poll(true);
     return;
   }

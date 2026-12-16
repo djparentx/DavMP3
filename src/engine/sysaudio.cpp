@@ -75,7 +75,7 @@ bool VolumeReader::set(int pct) {
   long lo, hi;
   if (snd_mixer_selem_get_playback_volume_range(e, &lo, &hi) < 0 || hi <= lo) return false;
   pct = pct < 0 ? 0 : pct > 100 ? 100 : pct;
-  return snd_mixer_selem_set_playback_volume_all(e, lo + (hi - lo) * pct / 100) >= 0;
+  return snd_mixer_selem_set_playback_volume_all(e, lo + ((hi - lo) * pct + 50) / 100) >= 0;  // nearest step
 }
 
 // ---- Playback Path ----
