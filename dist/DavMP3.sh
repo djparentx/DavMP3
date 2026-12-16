@@ -31,6 +31,12 @@ rm -f "$APP/dependency-error.txt"
 export HOME=/home/ark DAVMP3_ASSETS="$APP/assets" SDL_VIDEODRIVER=KMSDRM
 export LD_LIBRARY_PATH="$APP/lib:$LD_LIBRARY_PATH"
 mkdir -p "$(dirname "$ORIG")"
+# engine runs from /tmp with / as working folder, so it holds no file or folder on the SD card (/roms2 is vfat)
+if ! pgrep -x davmp3d >/dev/null; then
+  cp -f "$APP/davmp3d" /tmp/davmp3d && chmod +x /tmp/davmp3d
+  ( cd / && setsid env HOME=/home/ark DAVMP3_ASSETS="$APP/assets" LD_LIBRARY_PATH="$LD_LIBRARY_PATH" /tmp/davmp3d </dev/null >/dev/null 2>&1 & )
+  for i in 1 2 3 4 5 6 7 8; do pgrep -x davmp3d >/dev/null && break; sleep 0.25; done
+fi
 if grep -qiE '^logging *= *(true|1|on|yes)' /home/ark/.local/share/DavMP3/settings.ini 2>/dev/null; then
   "$APP/davmp3" > /dev/null 2>> "$APP/davmp3.stderr.log"
 else
