@@ -234,7 +234,7 @@ const char* kVisModes[] = {"Spectrum", "Bars", "Oscilloscope", "VU Meter"};
 
 class MainMenu : public Screen {
  public:
-  enum K { EQ, SHUF, REP, SLEEP, GAP, XF, VIS, VOL, OUT, LIB, SET, MIN, EXIT };
+  enum K { EQ, SHUF, REP, SLEEP, GAP, XF, VIS, VOL, OUT, DIM, LIB, SET, MIN, EXIT };
   int sel = 0;
   bool overlay() const override { return true; }
 
@@ -244,6 +244,7 @@ class MainMenu : public Screen {
         {EQ, Icon::Eq, "Equalizer"}, {SHUF, Icon::Shuffle, "Shuffle"}, {REP, Icon::Repeat, "Repeat Mode"},
         {SLEEP, Icon::Clock, "Sleep Timer"}, {GAP, Icon::Gapless, "Gapless Playback"}, {XF, Icon::Crossfade, "Crossfade"},
         {VIS, Icon::Bars, "Visualization"}, {VOL, Icon::Speaker, "Volume"}, {OUT, Icon::Headphones, "Audio Output"},
+        {DIM, Icon::Disc, "Dim"},
         {LIB, Icon::Library, "Library"}, {SET, Icon::Gear, "Settings"}, {MIN, Icon::Minimize, "Minimize"}, {EXIT, Icon::Exit, "Exit"}};
     return r;
   }
@@ -263,6 +264,13 @@ class MainMenu : public Screen {
       case VIS: return a.visMode();
       case VOL: return a.st.vol >= 0 ? std::to_string(a.st.vol) + "%" : "";
       case OUT: return a.st.route == "hp" ? "Headphones" : "Speakers";
+      case DIM: {
+        int s = a.dimSecs;
+        if (s <= 0) return "Off";
+        std::string r = s >= 60 ? std::to_string(s / 60) + " min" : "";
+        if (s % 60) r += (r.empty() ? "" : " ") + std::to_string(s % 60) + " s";
+        return r;
+      }
       default: return "";
     }
   }
@@ -290,6 +298,13 @@ class MainMenu : public Screen {
         a.toast(std::string("Sleep timer: ") + kSleepLabels[nx]);
         break;
       }
+      case DIM: {  // Off, then 30 s steps up to 5 min; the screen dims to 50% brightness
+        int idx = std::max(0, std::min(10, a.dimSecs / 30));
+        a.dimSecs = ((idx + dir + 11) % 11) * 30;
+        a.settings.set("dim_seconds", std::to_string(a.dimSecs));
+        a.saveSettings();
+        break;
+      }
       case GAP: a.cmd(std::string("GAPLESS\t") + (a.st.gapless ? "off" : "on")); break;
       case XF: a.cmd("CROSSFADE\t" + std::to_string((a.st.xf + dir + 13) % 13)); break;
       case VIS: {
@@ -311,6 +326,7 @@ class MainMenu : public Screen {
       case SET: a.pop(); a.push(makeSettings()); return;
       case SLEEP: a.pop(); a.push(makeSleepTimer()); return;
       case VOL: a.push(makeVolume()); return;
+      case DIM: change(a, k, 1); return;
       case OUT: a.toast(a.st.route == "hp" ? "Headphones detected" : "Playing on the speakers"); return;
       case MIN: a.quit(); return;  // UI closes, davmp3d keeps playing
       case EXIT: a.cmd("STOP"); a.cmd("QUIT"); a.quit(); return;
@@ -1177,8 +1193,8 @@ std::vector<ListRow> settingsRows(App& a) {
   };
   add("Speaker EQ preset", a.st.spk, Icon::Speaker, cyclePreset(true, 1), cyclePreset(true, -1), cyclePreset(true, 1));
   add("Headphone EQ preset", a.st.hp, Icon::Headphones, cyclePreset(false, 1), cyclePreset(false, -1), cyclePreset(false, 1));
-  add("Audio device (ALSA)", a.settings.get("audio_device", "default"), Icon::Speaker, [](App& ap) {
-    ap.push(makeTextInput("ALSA device name", ap.settings.get("audio_device", "default"), false, [](App& a2, const std::string& p) {
+  add("Audio device (ALSA)", a.settings.get("audio_device", "auto") == "auto" ? "Auto (follow system)" : a.settings.get("audio_device", "auto"), Icon::Speaker, [](App& ap) {
+    ap.push(makeTextInput("ALSA device name, or auto", ap.settings.get("audio_device", "auto"), false, [](App& a2, const std::string& p) {
       if (p.empty()) return;
       a2.settings.set("audio_device", p);
       a2.saveSettings();

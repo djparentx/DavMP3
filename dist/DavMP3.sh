@@ -8,6 +8,7 @@ cd "$APP" || exit 1
 sudo chown -R ark:ark "$APP" 2>/dev/null
 sudo chmod -R a+rX "$APP" 2>/dev/null
 sudo chmod +x "$APP/davmp3" "$APP/davmp3d" "$APP/davmp3ctl" "$APP/es-music.sh" 2>/dev/null
+sudo perfnorm >/dev/null 2>&1   # the Ports entry runs perfmax first; let the CPU governor scale down while DavMP3 runs
 export HOME=/home/ark DAVMP3_ASSETS="$APP/assets" SDL_VIDEODRIVER=KMSDRM
 export LD_LIBRARY_PATH="$APP/lib:$LD_LIBRARY_PATH"   # the bundled FFmpeg and SDL2_ttf live in $APP/lib
 # ---- dependencies: checked on every launch. FFmpeg, SDL2_ttf (FreeType), SQLite and the C++ runtime are bundled

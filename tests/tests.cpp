@@ -1,5 +1,9 @@
 // Unit tests: EQ maths, M3U8, library scan + tags, engine gapless/crossfade/queue logic.
+#include <sys/stat.h>
 #include <unistd.h>
+
+#include <chrono>
+#include <thread>
 
 #include <cmath>
 #include <cstdio>
@@ -286,11 +290,92 @@ static void testEngine() {
   fs::remove_all(dir);
 }
 
+// ---- AutoSink: follows the system sound path ----
+struct FakeSink : dav::AudioSink {
+  std::string dev;
+  std::vector<std::string>* log;
+  FakeSink(std::string d, std::vector<std::string>* l) : dev(std::move(d)), log(l) { log->push_back("open " + dev); }
+  bool write(const int16_t*, int) override { log->push_back("write " + dev); return true; }
+  std::string name() const override { return dev; }
+};
+
+static void testAutoSink() {
+  std::vector<std::string> log;
+  bool pulseOk = true;
+  dav::AutoSink a([&](const std::string& dev) -> std::unique_ptr<dav::AudioSink> {
+    if (dev == "pulse" && !pulseOk) return nullptr;
+    return std::make_unique<FakeSink>(dev, &log);
+  });
+  int16_t buf[8] = {0};
+  CHECK(a.write(buf, 4));
+  CHECK(log.size() == 2 && log[0] == "open default" && log[1] == "write default");  // no Bluetooth: system default
+  a.setBluetooth(true);
+  CHECK(a.write(buf, 4));
+  CHECK(log.back() == "write pulse" && log[log.size() - 2] == "open pulse");        // switched to Bluetooth
+  size_t n = log.size();
+  CHECK(a.write(buf, 4) && log.size() == n + 1);                                    // no re-open on the next block
+  a.setBluetooth(false);
+  CHECK(a.write(buf, 4) && log.back() == "write default");                          // headset gone: back to default
+  pulseOk = false;
+  a.setBluetooth(true);
+  CHECK(a.write(buf, 4) && log.back() == "write default");                          // pulse unusable: falls back
+  CHECK(a.name() == "auto:default");
+
+  // watcher against a fake pactl: default sink changes while the subscribe stream keeps sending events
+  char dir[] = "/tmp/davmp3-pactl-XXXXXX";
+  CHECK(mkdtemp(dir) != nullptr);
+  std::string d = dir, sinkFile = d + "/sink";
+  { FILE* f = fopen(sinkFile.c_str(), "w"); fputs("alsa_output.platform.analog\n", f); fclose(f); }
+  { FILE* f = fopen((d + "/pactl").c_str(), "w");
+    fprintf(f, "#!/bin/bash\ncase \"$*\" in *get-default-sink*) cat %s;; *subscribe*) while true; do sleep 0.2; echo \"Event 'change' on server #0\"; done;; esac\n", sinkFile.c_str());
+    fclose(f); }
+  chmod((d + "/pactl").c_str(), 0755);
+  std::string oldPath = getenv("PATH");
+  setenv("PATH", (d + ":" + oldPath).c_str(), 1);
+  std::vector<std::string> log2;
+  {
+    dav::AutoSink w([&](const std::string& dev) -> std::unique_ptr<dav::AudioSink> { return std::make_unique<FakeSink>(dev, &log2); });
+    w.startWatcher();
+    CHECK(w.write(buf, 4) && log2.back() == "write default");
+    { FILE* f = fopen(sinkFile.c_str(), "w"); fputs("bluez_output.EE_BC.1\n", f); fclose(f); }
+    bool moved = false;
+    for (int i = 0; i < 40 && !moved; i++) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      w.write(buf, 4);
+      moved = log2.back() == "write pulse";
+    }
+    CHECK(moved);                                                                   // followed the Bluetooth sink
+  }  // destructor stops the watcher and its pactl child
+  setenv("PATH", oldPath.c_str(), 1);
+  fs::remove_all(d);
+}
+
+static void testDim() {
+  char dir[] = "/tmp/davmp3-bl-XXXXXX";
+  CHECK(mkdtemp(dir) != nullptr);
+  std::string d = dir;
+  { FILE* f = fopen((d + "/brightness").c_str(), "w"); fputs("120", f); fclose(f); }
+  setenv("DAVMP3_BACKLIGHT", d.c_str(), 1);
+  std::string orig, now;
+  CHECK(dav::dimBacklight(orig) && orig == "120");
+  dav::readFile(d + "/brightness", now);
+  CHECK(dav::trim(now) == "60");                       // 50% of the current level
+  CHECK(dav::restoreBacklight(orig));
+  dav::readFile(d + "/brightness", now);
+  CHECK(dav::trim(now) == "120");
+  { FILE* f = fopen((d + "/brightness").c_str(), "w"); fputs("0", f); fclose(f); }
+  CHECK(!dav::dimBacklight(orig));                     // screen already off: leave it alone
+  unsetenv("DAVMP3_BACKLIGHT");
+  fs::remove_all(d);
+}
+
 int main() {
   testEq();
   testPlaylist();
   testLibrary();
   testEngine();
+  testAutoSink();
+  testDim();
   printf("%d checks, %d failed\n", g_checks, g_fail);
   return g_fail ? 1 : 0;
 }

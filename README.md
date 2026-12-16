@@ -239,7 +239,7 @@ EmulationStation keeps its settings in memory, so the launcher has to restart Em
 
 ### settings.ini keys
 
-`music_dir`, `playlists_dir`, `scan_on_start` (true/false), `l1r1_tracks` (true/false, default true), `scroll_titles` (true/false, default true), `logging` (true/false, default false), `audio_device`, `visualization` (Spectrum, Bars, Oscilloscope, VU Meter), `route_speaker`, `route_headphones`. The Settings screen writes these. You can also edit the file with the player closed.
+`music_dir`, `playlists_dir`, `scan_on_start` (true/false), `l1r1_tracks` (true/false, default true), `scroll_titles` (true/false, default true), `logging` (true/false, default false), `audio_device` (`auto` = follow the system output, Bluetooth included; or an ALSA device name), `dim_seconds` (0 = off), `visualization` (Spectrum, Bars, Oscilloscope, VU Meter), `route_speaker`, `route_headphones`. The Settings screen writes these. You can also edit the file with the player closed.
 
 ### controls.cfg
 
