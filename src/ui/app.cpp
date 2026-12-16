@@ -34,6 +34,7 @@ bool esInvertButtons() {
 
 App::~App() {
   power_.stop();  // hand the Power button back to ogage
+  if (dimmed_) restoreBacklight(dimOrig_);
   if (controls.locked) screenOn();
   logf("davmp3 exit");
   artQuit_ = true;
@@ -91,6 +92,8 @@ bool App::init(const Options& o) {
   controls.l1r1Tracks = settings.getBool("l1r1_tracks", true);
   controls.stickVolume = settings.getBool("stick_volume", true);
   theme::apply(settings.getInt("theme", 0));
+  dimSecs = settings.getInt("dim_seconds", 0);
+  lastInput_ = nowMs();
   controls.stickSeek = settings.getBool("stick_seek", true);
   for (int i = 0; i < SDL_NumJoysticks(); i++) SDL_JoystickOpen(i);
 
@@ -352,18 +355,32 @@ void App::handleInput(const InputEvent& e) {
   }
 }
 
+void App::noteInput() {
+  lastInput_ = nowMs();
+  if (dimmed_) {
+    restoreBacklight(dimOrig_);
+    dimmed_ = false;
+  }
+}
+
 int App::run() {
   if (!shotDir_.empty()) return shootAll() ? 0 : 1;
   while (!quit_) {
     SDL_Event ev;
     std::vector<InputEvent> in;
+    bool touched = false;
     while (SDL_PollEvent(&ev)) {
+      if (ev.type == SDL_JOYBUTTONDOWN || ev.type == SDL_JOYHATMOTION || ev.type == SDL_KEYDOWN ||
+          (ev.type == SDL_JOYAXISMOTION && std::abs((int)ev.jaxis.value) > 13000)) touched = true;
       if (ev.type == SDL_QUIT) quit_ = true;
       else if (ev.type == SDL_JOYDEVICEADDED) SDL_JoystickOpen(ev.jdevice.which);
       else controls.translate(ev, in);
     }
     controls.tick(nowMs(), in);
+    if (touched || !in.empty()) noteInput();
     handlePower();
+    if (dimSecs > 0 && !dimmed_ && !controls.locked && nowMs() - lastInput_ > (int64_t)dimSecs * 1000)
+      dimmed_ = dimBacklight(dimOrig_);
     for (auto& e : in) handleInput(e);
     if (controls.locked) {  // screen is off: no drawing, slow polling
       SDL_Delay(120);
@@ -390,6 +407,7 @@ void App::shellBackground(const std::string& c) {
 
 void App::handlePower() {
   int n = power_.takePresses();
+  if (n > 0) noteInput();  // a dimmed screen goes back to full brightness before Power turns it off
   for (int i = 0; i < n; i++) {
     if (controls.fnHeld()) {  // Fn + Power: shutdown dialog script, like ogage does
       logf("Fn+Power: running finish.sh");

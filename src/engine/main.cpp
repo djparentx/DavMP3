@@ -44,7 +44,7 @@ int main() {
   settings.load(dataDir() + "/settings.ini");
   EngineConfig cfg;
   const char* envSink = getenv("DAVMP3_AUDIO");
-  cfg.sink = envSink && *envSink ? envSink : "alsa:" + settings.get("audio_device", "default");
+  cfg.sink = envSink && *envSink ? envSink : "alsa:" + settings.get("audio_device", "auto");
   cfg.dataDir = dataDir();
   cfg.watchJack = !getenv("DAVMP3_NO_JACK");
   cfg.applyRoute = !getenv("DAVMP3_NO_ROUTE");
