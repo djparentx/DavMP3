@@ -223,6 +223,49 @@ static int longestSilence(const std::vector<int16_t>& d, size_t from, size_t to)
   return best;
 }
 
+static double rmsOf(const std::vector<int16_t>& d, size_t from) {
+  double a = 0;
+  size_t n = 0;
+  for (size_t i = from; i < d.size(); i += 2, n++) a += (double)d[i] * d[i];
+  return n ? std::sqrt(a / (double)n) : 0;
+}
+
+static void testLevelMute() {
+  std::string dir = "/tmp/davmp3-test-lvl";
+  fs::remove_all(dir);
+  fs::create_directories(dir);
+  writeWav(dir + "/a.wav", 4.0, 300);
+  EngineConfig cfg;
+  cfg.sink = "null";
+  cfg.dataDir = dir + "/data";
+  cfg.watchJack = false;
+  cfg.applyRoute = false;
+  Engine e(cfg);
+  e.handle("QADD\t" + dir + "/a.wav\tA");
+  e.handle("PLAY\t0");
+  auto full = renderAll(e, 8192);
+  double r100 = rmsOf(full, 4096);
+  CHECK(r100 > 1000);
+  CHECK(e.handle("LEVEL\t50").rfind("OK", 0) == 0 && e.handle("LEVEL\t3").rfind("ERR", 0) == 0 && e.handle("LEVEL\t101").rfind("ERR", 0) == 0);
+  auto half = renderAll(e, 8192);
+  CHECK(std::fabs(rmsOf(half, 4096) / r100 - 0.5) < 0.05);
+  CHECK(e.handle("STATUS").find("lvl=50\tmute=0") != std::string::npos);
+  e.handle("MUTE\ton");
+  auto mute = renderAll(e, 8192);
+  CHECK(rmsOf(mute, 4096) < 5);
+  CHECK(e.handle("STATUS").find("mute=1") != std::string::npos);
+  e.handle("MUTE\ttoggle");
+  auto back = renderAll(e, 8192);
+  CHECK(std::fabs(rmsOf(back, 4096) / r100 - 0.5) < 0.05);
+  // ramp: the first samples after a change are not a step
+  e.handle("MUTE\ton");
+  std::vector<int16_t> blk(1024 * 2);
+  e.renderForTest(blk.data(), 1024);
+  int maxJump = 0;
+  for (size_t i = 1; i < 1024; i++) maxJump = std::max(maxJump, std::abs(blk[i * 2] - blk[(i - 1) * 2]));
+  CHECK(maxJump < 4000);
+}
+
 static void testEngine() {
   std::string dir = "/tmp/davmp3-test-eng";
   fs::remove_all(dir);
@@ -430,6 +473,7 @@ int main() {
   testPlaylist();
   testLibrary();
   testEngine();
+  testLevelMute();
   testAutoSink();
   testDim();
   testI18n();

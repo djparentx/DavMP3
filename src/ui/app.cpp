@@ -161,6 +161,8 @@ void App::poll(bool force) {
   st.hp = str("hp", "Flat");
   st.route = str("route", "spk");
   st.vol = (int)num("vol", -1);
+  st.level = (int)num("lvl", 100);
+  st.mute = num("mute", 0);
   if (st.vol >= 0 && prevVol_ >= 0 && st.vol != prevVol_ && nowMs() - volSetAt_ > 600) toast(i18n::f("Volume {1}%", {std::to_string(st.vol)}));  // changed by the volume keys
   prevVol_ = st.vol;
   st.sleep = str("sleep", "off");
@@ -321,6 +323,12 @@ void App::handleInput(const InputEvent& e) {
     quit_ = true;
     return;
   }
+  if (e.a == Act::Mute) {
+    cmd("MUTE\ttoggle");
+    st.mute = !st.mute;
+    toast(st.mute ? "Muted" : "Unmuted");
+    return;
+  }
   if (e.a == Act::StickVol) {  // right stick up = louder
     // Step from the value the stick set last (the engine reads back a rounded value, which made down steps jump)
     int64_t now = nowMs();
@@ -411,6 +419,7 @@ void App::handlePower() {
   int n = power_.takePresses();
   if (n > 0) noteInput();  // a dimmed screen goes back to full brightness before Power turns it off
   for (int i = 0; i < n; i++) {
+    if (controls.fnHeld()) controls.chordUsed();
     if (controls.fnHeld()) {  // Fn + Power: shutdown dialog script, like ogage does
       logf("Fn+Power: running finish.sh");
       shellBackground("finish.sh");
@@ -617,8 +626,9 @@ void App::drawHeader() {
     x -= gfx.px(19);
   }
   x -= gfx.px(60);
+  if (st.mute) drawIcon(gfx, Icon::Mute, {x, gfx.px(22), gfx.px(48), gfx.px(46)}, Col{255, 96, 96});
   if (!narrow) {
-    drawIcon(gfx, st.route == "hp" ? Icon::Headphones : Icon::Speaker, {x, gfx.px(22), gfx.px(48), gfx.px(46)}, theme::textDim);
+    if (!st.mute) drawIcon(gfx, st.route == "hp" ? Icon::Headphones : Icon::Speaker, {x, gfx.px(22), gfx.px(48), gfx.px(46)}, theme::textDim);
     if (st.shuffle) drawIcon(gfx, Icon::Shuffle, {x - gfx.px(58), gfx.px(24), gfx.px(42), gfx.px(42)}, theme::accent);
   }
   std::string sl = scanLabel();
@@ -782,6 +792,7 @@ bool App::shootAll() {
       {"settings", [&] { reset(); push(makeSettings()); }},
       {"sleep-timer", [&] { reset(); push(makeSleepTimer()); }},
       {"volume", [&] { reset(); push(makeVolume()); }},
+      {"muted", [&] { reset(); st.mute = true; }},
       {"keyboard", [&] { reset(); push(makeTextInput("Save queue as playlist", "Road Trip", false, nullptr)); }},
       {"folders", [&] { reset(); push(makeFolders("/roms/music")); }},
       {"library", [&] { reset(); push(makeLibraryRoot()); }},
