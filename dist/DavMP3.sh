@@ -10,6 +10,12 @@ sudo chmod +x "$APP/davmp3" "$APP/davmp3d" "$APP/davmp3ctl" "$APP/es-music.sh" 2
 export HOME=/home/ark DAVMP3_ASSETS="$APP/assets" SDL_VIDEODRIVER=KMSDRM
 export LD_LIBRARY_PATH="$APP/lib:$LD_LIBRARY_PATH"
 mkdir -p "$(dirname "$ORIG")"
+# make sure the music and playlists folders exist (the ones set in Settings, else the defaults)
+SET=/home/ark/.local/share/DavMP3/settings.ini
+MUSIC=$(grep -m1 '^music_dir=' "$SET" 2>/dev/null | cut -d= -f2-); MUSIC=${MUSIC:-/roms/music}
+PLAYLISTS=$(grep -m1 '^playlists_dir=' "$SET" 2>/dev/null | cut -d= -f2-); PLAYLISTS=${PLAYLISTS:-$MUSIC/playlists}
+sudo mkdir -p "$MUSIC" "$PLAYLISTS" 2>/dev/null
+sudo chown ark:ark "$MUSIC" "$PLAYLISTS" 2>/dev/null
 if grep -qiE '^logging *= *(true|1|on|yes)' /home/ark/.local/share/DavMP3/settings.ini 2>/dev/null; then
   "$APP/davmp3" > /dev/null 2>> "$APP/davmp3.stderr.log"
 else
