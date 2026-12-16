@@ -1,0 +1,49 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-arm64:
+    # Native arm64 runner; the build itself runs in Debian Trixie, same as DavOS.
+    runs-on: ubuntu-24.04-arm
+    container: debian:trixie
+    steps:
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            git ca-certificates cmake g++ make pkg-config binutils file \
+            libsdl2-dev libsdl2-ttf-dev libavformat-dev libavcodec-dev libavutil-dev \
+            libswresample-dev libswscale-dev libsqlite3-dev libasound2-dev zlib1g-dev
+      - uses: actions/checkout@v4
+      - name: Configure and build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j"$(nproc)"
+      - name: Unit tests
+        run: ctest --test-dir build --output-on-failure
+      - name: Screenshots at all four resolutions
+        run: |
+          for size in 640x480 1024x768 1280x720 720x720; do
+            SDL_VIDEODRIVER=offscreen DAVMP3_ASSETS="$PWD/assets" DAVMP3_DATA=/tmp/davmp3-ci \
+              DAVMP3_LOGDIR=/tmp ./build/davmp3 --screenshots screenshots --size "$size"
+          done
+      - name: Package
+        run: |
+          cmake --install build --prefix stage/davmp3
+          { echo "== readelf NEEDED =="; for b in davmp3 davmp3d davmp3ctl; do echo "-- $b"; readelf -d stage/davmp3/$b | grep NEEDED; done; } > stage/linked-libraries.txt
+          cat stage/linked-libraries.txt
+          tar -C stage -czf davmp3-arm64.tar.gz davmp3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: davmp3-arm64
+          path: |
+            davmp3-arm64.tar.gz
+            stage/linked-libraries.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots/*.png

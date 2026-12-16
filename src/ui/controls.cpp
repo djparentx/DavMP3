@@ -1,0 +1,152 @@
+#include "ui/app.h"
+
+namespace dav {
+
+// Default joystick indices from the device's button map (SDL joystick order on the R36).
+static const std::pair<const char*, int> kDefaultJoy[] = {
+    {"b", 0}, {"a", 1}, {"x", 2}, {"y", 3}, {"l1", 4}, {"r1", 5}, {"l2", 6}, {"r2", 7},
+    {"up", 8}, {"down", 9}, {"left", 10}, {"right", 11}, {"select", 12}, {"start", 13}};
+
+void Controls::load(const std::string& cfgPath, bool invertAB) {
+  invert_ = invertAB;
+  joy_.clear();
+  keys_.clear();
+  Ini ini;
+  bool have = ini.load(cfgPath);
+  std::string out = "# DavMP3 controls: name=SDL joystick button index (see system_button_map).\n"
+                    "# Names: a b x y l1 r1 l2 r2 up down left right select start\n"
+                    "# Hat (D-pad) events are always accepted as well.\n";
+  for (auto& d : kDefaultJoy) {
+    int idx = have ? ini.getInt(d.first, d.second) : d.second;
+    joy_[idx] = d.first;
+    names_[d.first] = idx;
+    out += std::string(d.first) + "=" + std::to_string(idx) + "\n";
+  }
+  if (!have) writeFileAtomic(cfgPath, out);  // write defaults once so they can be edited
+  keys_[SDLK_UP] = "up";
+  keys_[SDLK_DOWN] = "down";
+  keys_[SDLK_LEFT] = "left";
+  keys_[SDLK_RIGHT] = "right";
+  keys_[SDLK_RETURN] = "a";
+  keys_[SDLK_ESCAPE] = "b";
+  keys_[SDLK_x] = "x";
+  keys_[SDLK_y] = "y";
+  keys_[SDLK_z] = "y";
+  keys_[SDLK_TAB] = "start";
+  keys_[SDLK_BACKSPACE] = "select";
+  keys_[SDLK_q] = "l1";
+  keys_[SDLK_e] = "r1";
+}
+
+Act Controls::fromName(const std::string& n0) const {
+  std::string n = n0;
+  if (invert_ && n == "a") n = "b";
+  else if (invert_ && n == "b") n = "a";
+  if (n == "up") return Act::Up;
+  if (n == "down") return Act::Down;
+  if (n == "left") return Act::Left;
+  if (n == "right") return Act::Right;
+  if (n == "a") return Act::Confirm;
+  if (n == "b") return Act::Back;
+  if (n == "x") return Act::Random;
+  if (n == "y") return Act::Fav;
+  if (n == "start") return Act::Menu;
+  if (n == "l1") return Act::L1;
+  if (n == "r1") return Act::R1;
+  return Act::None;
+}
+
+std::string Controls::label(Act a) const {
+  switch (a) {
+    case Act::Confirm: return invert_ ? "B" : "A";
+    case Act::Back: return invert_ ? "A" : "B";
+    case Act::Random: return "X";
+    case Act::Fav: return "Y";
+    default: return "";
+  }
+}
+
+void Controls::press(Act a, int64_t now, std::vector<InputEvent>& out) {
+  out.push_back({a, 0});
+  if (a == Act::Up || a == Act::Down || a == Act::Left || a == Act::Right) {
+    held_ = a;
+    heldSince_ = lastRepeat_ = now;
+    repeatCount_ = 0;
+  }
+}
+
+void Controls::release(Act a) {
+  if (held_ == a) held_ = Act::None;
+}
+
+void Controls::tick(int64_t now, std::vector<InputEvent>& out) {
+  if (held_ == Act::None) return;
+  if (now - heldSince_ > 380 && now - lastRepeat_ >= 80) {
+    lastRepeat_ = now;
+    out.push_back({held_, ++repeatCount_});
+  }
+}
+
+void Controls::translate(const SDL_Event& e, std::vector<InputEvent>& out) {
+  int64_t now = nowMs();
+  std::string name;
+  bool down = false;
+  static Uint8 lastHat = 0;
+  switch (e.type) {
+    case SDL_JOYBUTTONDOWN:
+    case SDL_JOYBUTTONUP: {
+      auto it = joy_.find(e.jbutton.button);
+      if (it == joy_.end()) return;
+      name = it->second;
+      down = e.type == SDL_JOYBUTTONDOWN;
+      break;
+    }
+    case SDL_KEYDOWN:
+    case SDL_KEYUP: {
+      if (e.key.repeat) return;
+      auto it = keys_.find(e.key.keysym.sym);
+      if (it == keys_.end()) return;
+      name = it->second;
+      down = e.type == SDL_KEYDOWN;
+      break;
+    }
+    case SDL_JOYHATMOTION: {
+      Uint8 v = e.jhat.value, ch = v ^ lastHat;
+      lastHat = v;
+      struct { Uint8 bit; const char* n; } hats[] = {{SDL_HAT_UP, "up"}, {SDL_HAT_DOWN, "down"}, {SDL_HAT_LEFT, "left"}, {SDL_HAT_RIGHT, "right"}};
+      for (auto& h : hats) {
+        if (!(ch & h.bit)) continue;
+        Act a = fromName(h.n);
+        if (v & h.bit) press(a, now, out);
+        else release(a);
+      }
+      return;
+    }
+    default: return;
+  }
+  if (name == "select") {
+    if (down) {
+      select_ = true;
+      selectUsed_ = false;
+    } else {
+      if (select_ && !selectUsed_) out.push_back({Act::Vis, 0});
+      select_ = false;
+    }
+    return;
+  }
+  Act a = fromName(name);
+  if (a == Act::None) return;
+  if (!down) {
+    release(a);
+    return;
+  }
+  if (select_) {  // Select + button combos
+    selectUsed_ = true;
+    if (a == Act::Confirm) out.push_back({Act::PlayPause, 0});
+    else if (a == Act::Menu) out.push_back({Act::Exit, 0});
+    return;
+  }
+  press(a, now, out);
+}
+
+}  // namespace dav

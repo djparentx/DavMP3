@@ -1,0 +1,205 @@
+#include "ui/gfx.h"
+
+#include <cmath>
+#include <tuple>
+
+namespace dav {
+
+static SDL_Color sc(Col c) { return {c.r, c.g, c.b, c.a}; }
+static uint32_t pack(Col c) { return (uint32_t)c.r << 24 | (uint32_t)c.g << 16 | (uint32_t)c.b << 8 | c.a; }
+
+bool Gfx::init(SDL_Renderer* r, int w, int h, const std::string& assetDir) {
+  r_ = r;
+  W = w;
+  H = h;
+  assets_ = assetDir;
+  s = (float)h / 1086.f;
+  dw = (int)std::round((float)w / s);
+  if (dw > 1448 && (float)w / h < 1.4f) s = (float)w / 1448.f;  // 4:3-ish: fit width exactly
+  if ((float)w / h < 1.1f) {  // square screens: design width 1086
+    s = (float)w / 1086.f;
+  }
+  dw = (int)std::round((float)w / s);
+  if (TTF_WasInit() == 0 && TTF_Init() != 0) return false;
+  SDL_SetRenderDrawBlendMode(r_, SDL_BLENDMODE_BLEND);
+  return font(Font::Body) && font(Font::Pixel);
+}
+
+Gfx::~Gfx() {
+  for (auto& c : cache_) SDL_DestroyTexture(c.second.t);
+  for (auto& f : fonts_) TTF_CloseFont(f.second);
+  TTF_Quit();
+}
+
+// face + design pixel size per role
+static void fontSpec(Font f, const char*& file, float& size, bool& bold) {
+  bold = false;
+  switch (f) {
+    case Font::Title: file = "PixelifySans.ttf"; size = 84; bold = true; break;
+    case Font::Pixel: file = "PixelifySans.ttf"; size = 62; break;
+    case Font::PixelSmall: file = "PixelifySans.ttf"; size = 50; break;
+    case Font::Time: file = "PixelifySans.ttf"; size = 54; bold = true; break;
+    case Font::Body: file = "MPLUSRounded1c-Medium.ttf"; size = 40; break;
+    case Font::List: file = "MPLUSRounded1c-Medium.ttf"; size = 36; break;
+    case Font::BodyBold: file = "MPLUSRounded1c-Bold.ttf"; size = 38; break;
+    case Font::Small: file = "MPLUSRounded1c-Medium.ttf"; size = 30; break;
+  }
+}
+
+TTF_Font* Gfx::font(Font f) {
+  auto it = fonts_.find((int)f);
+  if (it != fonts_.end()) return it->second;
+  const char* file;
+  float size;
+  bool bold;
+  fontSpec(f, file, size, bold);
+  TTF_Font* t = TTF_OpenFont((assets_ + "/fonts/" + file).c_str(), std::max(8, px(size)));
+  if (t) {
+    if (bold) TTF_SetFontStyle(t, TTF_STYLE_BOLD);
+    TTF_SetFontHinting(t, TTF_HINTING_LIGHT);
+  }
+  fonts_[(int)f] = t;
+  return t;
+}
+
+Gfx::Tex& Gfx::cached(const std::string& t, Font f, Col c) {
+  Key k{t, (int)f, pack(c)};
+  auto it = cache_.find(k);
+  if (it != cache_.end()) return it->second;
+  if (cache_.size() > 400) {
+    for (auto& e : cache_) SDL_DestroyTexture(e.second.t);
+    cache_.clear();
+  }
+  Tex tex{nullptr, 0, 0};
+  TTF_Font* ft = font(f);
+  if (ft && !t.empty()) {
+    SDL_Surface* sf = TTF_RenderUTF8_Blended(ft, t.c_str(), sc(c));
+    if (sf) {
+      tex.t = SDL_CreateTextureFromSurface(r_, sf);
+      tex.w = sf->w;
+      tex.h = sf->h;
+      SDL_FreeSurface(sf);
+    }
+  }
+  return cache_[k] = tex;
+}
+
+int Gfx::textW(const std::string& t, Font f) {
+  int w = 0, h = 0;
+  if (TTF_Font* ft = font(f)) TTF_SizeUTF8(ft, t.c_str(), &w, &h);
+  return w;
+}
+int Gfx::fontH(Font f) { return font(f) ? TTF_FontHeight(font(f)) : 10; }
+
+int Gfx::text(const std::string& t, int x, int y, Font f, Col c) {
+  Tex& tx = cached(t, f, c);
+  if (!tx.t) return 0;
+  SDL_Rect d{x, y, tx.w, tx.h};
+  SDL_RenderCopy(r_, tx.t, nullptr, &d);
+  return tx.w;
+}
+int Gfx::textRight(const std::string& t, int xr, int y, Font f, Col c) { return text(t, xr - textW(t, f), y, f, c); }
+int Gfx::textCenter(const std::string& t, int xc, int y, Font f, Col c) { return text(t, xc - textW(t, f) / 2, y, f, c); }
+
+std::string Gfx::fit(const std::string& t, Font f, int maxW) {
+  if (textW(t, f) <= maxW) return t;
+  std::string s = t;
+  while (!s.empty()) {
+    // drop one UTF-8 code point
+    size_t i = s.size() - 1;
+    while (i > 0 && (s[i] & 0xC0) == 0x80) i--;
+    s.erase(i);
+    if (textW(s + "...", f) <= maxW) return s + "...";
+  }
+  return "";
+}
+
+void Gfx::fill(R r, Col c) {
+  SDL_SetRenderDrawColor(r_, c.r, c.g, c.b, c.a);
+  SDL_Rect q{r.x, r.y, r.w, r.h};
+  SDL_RenderFillRect(r_, &q);
+}
+
+void Gfx::vgrad(R r, Col top, Col bot) {
+  std::vector<SDL_Vertex> v(4);
+  auto mk = [&](float x, float y, Col c) { return SDL_Vertex{{x, y}, {c.r, c.g, c.b, c.a}, {0, 0}}; };
+  v[0] = mk((float)r.x, (float)r.y, top);
+  v[1] = mk((float)(r.x + r.w), (float)r.y, top);
+  v[2] = mk((float)(r.x + r.w), (float)(r.y + r.h), bot);
+  v[3] = mk((float)r.x, (float)(r.y + r.h), bot);
+  int idx[6] = {0, 1, 2, 0, 2, 3};
+  SDL_RenderGeometry(r_, nullptr, v.data(), 4, idx, 6);
+}
+
+void Gfx::poly(const std::vector<SDL_FPoint>& pts, Col c) {
+  if (pts.size() < 3) return;
+  std::vector<SDL_Vertex> v;
+  for (auto& p : pts) v.push_back({p, {c.r, c.g, c.b, c.a}, {0, 0}});
+  std::vector<int> idx;
+  for (size_t i = 1; i + 1 < pts.size(); i++) {
+    idx.push_back(0);
+    idx.push_back((int)i);
+    idx.push_back((int)i + 1);
+  }
+  SDL_RenderGeometry(r_, nullptr, v.data(), (int)v.size(), idx.data(), (int)idx.size());
+}
+
+static std::vector<SDL_FPoint> rrectPts(R r, int rad) {
+  rad = std::max(0, std::min(rad, std::min(r.w, r.h) / 2));
+  std::vector<SDL_FPoint> p;
+  const int seg = 8;
+  struct C { float cx, cy, a0; } cs[4] = {{(float)(r.x + r.w - rad), (float)(r.y + rad), -(float)M_PI / 2},
+                                          {(float)(r.x + r.w - rad), (float)(r.y + r.h - rad), 0},
+                                          {(float)(r.x + rad), (float)(r.y + r.h - rad), (float)M_PI / 2},
+                                          {(float)(r.x + rad), (float)(r.y + rad), (float)M_PI}};
+  for (auto& c : cs)
+    for (int i = 0; i <= seg; i++) {
+      float a = c.a0 + (float)M_PI / 2 * i / seg;
+      p.push_back({c.cx + std::cos(a) * rad, c.cy + std::sin(a) * rad});
+    }
+  return p;
+}
+
+void Gfx::rrect(R r, int rad, Col c) { poly(rrectPts(r, rad), c); }
+
+void Gfx::rrectBorder(R r, int rad, int bw, Col border, Col fillc) {
+  rrect(r, rad, border);
+  rrect(r.inset(bw), std::max(0, rad - bw), fillc);
+}
+
+void Gfx::line(float x1, float y1, float x2, float y2, float thick, Col c) {
+  float dx = x2 - x1, dy = y2 - y1, len = std::sqrt(dx * dx + dy * dy);
+  if (len < 0.001f) return;
+  float nx = -dy / len * thick / 2, ny = dx / len * thick / 2;
+  poly({{x1 + nx, y1 + ny}, {x2 + nx, y2 + ny}, {x2 - nx, y2 - ny}, {x1 - nx, y1 - ny}}, c);
+}
+
+void Gfx::disc(float cx, float cy, float rad, Col c) {
+  std::vector<SDL_FPoint> p;
+  for (int i = 0; i < 28; i++) {
+    float a = 2 * (float)M_PI * i / 28;
+    p.push_back({cx + std::cos(a) * rad, cy + std::sin(a) * rad});
+  }
+  poly(p, c);
+}
+
+void Gfx::arc(float cx, float cy, float rad, float a0, float a1, float thick, Col c) {
+  const int seg = 20;
+  for (int i = 0; i < seg; i++) {
+    float t0 = a0 + (a1 - a0) * i / seg, t1 = a0 + (a1 - a0) * (i + 1) / seg;
+    line(cx + std::cos(t0) * rad, cy + std::sin(t0) * rad, cx + std::cos(t1) * rad, cy + std::sin(t1) * rad, thick, c);
+  }
+}
+
+void Gfx::ring(float cx, float cy, float rad, float thick, Col c) { arc(cx, cy, rad, 0, 2 * (float)M_PI, thick, c); }
+
+SDL_Texture* Gfx::textureFromRgba(const uint8_t* rgba, int w, int h) {
+  SDL_Surface* sf = SDL_CreateRGBSurfaceWithFormatFrom((void*)rgba, w, h, 32, w * 4, SDL_PIXELFORMAT_ABGR8888);
+  if (!sf) return nullptr;
+  SDL_Texture* t = SDL_CreateTextureFromSurface(r_, sf);
+  SDL_FreeSurface(sf);
+  if (t) SDL_SetTextureScaleMode(t, SDL_ScaleModeLinear);
+  return t;
+}
+
+}  // namespace dav

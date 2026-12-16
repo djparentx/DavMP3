@@ -1,0 +1,273 @@
+// Unit tests: EQ maths, M3U8, library scan + tags, engine gapless/crossfade/queue logic.
+#include <unistd.h>
+
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+
+#include "common/util.h"
+#include "core/library.h"
+#include "core/playlist.h"
+#include "engine/engine.h"
+#include "engine/eq.h"
+
+using namespace dav;
+namespace fs = std::filesystem;
+
+static int g_fail = 0, g_checks = 0;
+#define CHECK(c)                                                         \
+  do {                                                                   \
+    g_checks++;                                                          \
+    if (!(c)) {                                                          \
+      g_fail++;                                                          \
+      printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #c);                \
+    }                                                                    \
+  } while (0)
+
+// Writes a stereo 16-bit WAV with a sine and optional INFO tags.
+static void writeWav(const std::string& path, double secs, double hz, const char* title = nullptr,
+                     const char* artist = nullptr, const char* album = nullptr, const char* track = nullptr) {
+  int n = (int)(secs * kRate);
+  std::string info;
+  auto add = [&](const char* id, const char* v) {
+    if (!v) return;
+    std::string s = v;
+    s.push_back(0);
+    if (s.size() & 1) s.push_back(0);
+    uint32_t len = (uint32_t)s.size();
+    info.append(id, 4);
+    info.append((const char*)&len, 4);
+    info += s;
+  };
+  add("INAM", title);
+  add("IART", artist);
+  add("IPRD", album);
+  add("ITRK", track);
+  FILE* f = fopen(path.c_str(), "wb");
+  uint32_t dataBytes = (uint32_t)n * 4, listBytes = info.empty() ? 0 : (uint32_t)info.size() + 4 + 8;
+  uint32_t riff = 4 + 24 + 8 + dataBytes + listBytes;
+  fwrite("RIFF", 1, 4, f);
+  fwrite(&riff, 4, 1, f);
+  fwrite("WAVEfmt ", 1, 8, f);
+  uint32_t v32 = 16;
+  uint16_t v16;
+  fwrite(&v32, 4, 1, f);
+  v16 = 1; fwrite(&v16, 2, 1, f);
+  v16 = 2; fwrite(&v16, 2, 1, f);
+  v32 = kRate; fwrite(&v32, 4, 1, f);
+  v32 = kRate * 4; fwrite(&v32, 4, 1, f);
+  v16 = 4; fwrite(&v16, 2, 1, f);
+  v16 = 16; fwrite(&v16, 2, 1, f);
+  if (!info.empty()) {
+    uint32_t l = (uint32_t)info.size() + 4;
+    fwrite("LIST", 1, 4, f);
+    fwrite(&l, 4, 1, f);
+    fwrite("INFO", 1, 4, f);
+    fwrite(info.data(), 1, info.size(), f);
+  }
+  fwrite("data", 1, 4, f);
+  fwrite(&dataBytes, 4, 1, f);
+  for (int i = 0; i < n; i++) {
+    int16_t s = (int16_t)(std::sin(2 * M_PI * hz * i / kRate) * 12000);
+    int16_t st[2] = {s, s};
+    fwrite(st, 2, 2, f);
+  }
+  fclose(f);
+}
+
+static double rmsGainAt(float hz, const std::array<float, kBands>& gains) {
+  Equalizer eq;
+  eq.setEnabled(true);
+  eq.setGains(gains);
+  std::vector<float> b((size_t)kRate * 2);
+  for (int i = 0; i < kRate; i++) b[(size_t)i * 2] = b[(size_t)i * 2 + 1] = 0.1f * (float)std::sin(2 * M_PI * hz * i / kRate);
+  eq.process(b.data(), kRate);
+  double s = 0;
+  for (int i = kRate / 2; i < kRate; i++) s += b[(size_t)i * 2] * b[(size_t)i * 2];
+  return std::sqrt(s / (kRate / 2)) / (0.1 / std::sqrt(2.0));
+}
+
+static void testEq() {
+  // +6 dB on 1 kHz: the preamp takes 6 dB off everything, so the net gain at 1 kHz is ~0 dB
+  // and a far-away frequency (60 Hz untouched band) drops by ~6 dB.
+  double at1k = rmsGainAt(1000, {0, 0, 6, 0, 0});
+  CHECK(std::fabs(20 * std::log10(at1k) - 0.0) < 0.3);
+  double at60 = rmsGainAt(60, {0, 0, 6, 0, 0});
+  CHECK(std::fabs(20 * std::log10(at60) + 6.0) < 1.5);
+  // Flat is a bit-exact bypass.
+  CHECK(std::fabs(rmsGainAt(1000, {0, 0, 0, 0, 0}) - 1.0) < 1e-6);
+  // Clamp at +-12 dB
+  Equalizer e;
+  e.setGains({30, -30, 0, 0, 0});
+  CHECK(e.gains()[0] == 12.f && e.gains()[1] == -12.f);
+  CHECK(builtinPresets().size() == 9);
+  CHECK(builtinPresets()[2].name == "Headphones");
+}
+
+static void testPlaylist() {
+  std::string dir = "/tmp/davmp3-test-pl";
+  fs::remove_all(dir);
+  Playlists pl(dir);
+  std::vector<PlaylistEntry> v = {{"/roms/music/a ü.mp3", "Tüne", "Ärtist", 215}, {"/roms/music/b.flac", "B", "", 60}};
+  CHECK(pl.save("Road Trip", v));
+  std::vector<PlaylistEntry> back;
+  CHECK(pl.load("Road Trip", back));
+  CHECK(back.size() == 2 && back[0].path == v[0].path && back[0].title == "Tüne" && back[0].artist == "Ärtist" &&
+        back[0].durSec == 215 && back[1].artist.empty());
+  CHECK(pl.list().front() == "Favorites");
+  CHECK(pl.list().size() == 2);
+  // relative entries resolve against the playlist folder
+  auto rel = parseM3u8("#EXTM3U\n../x.mp3\n", "/roms/music/playlists");
+  CHECK(rel.size() == 1 && rel[0].path == "/roms/music/x.mp3");
+  // favorites toggle
+  bool now = false;
+  CHECK(pl.toggleFavorite(v[0], &now) && now && pl.isFavorite(v[0].path));
+  CHECK(pl.toggleFavorite(v[0], &now) && !now && !pl.isFavorite(v[0].path));
+  CHECK(pl.rename("Road Trip", "Trip2") && pl.remove("Trip2"));
+  CHECK(!pl.remove("Favorites"));
+  fs::remove_all(dir);
+}
+
+static void testLibrary() {
+  std::string root = "/tmp/davmp3-test-lib";
+  fs::remove_all(root);
+  fs::remove("/tmp/davmp3-test-lib.db");
+  fs::create_directories(root + "/Artist A/Album One");
+  fs::create_directories(root + "/Artist B");
+  writeWav(root + "/Artist A/Album One/02 second.wav", 0.5, 440, "Second", "Artist A", "Album One", "2");
+  writeWav(root + "/Artist A/Album One/01 first.wav", 0.5, 440, "First", "Artist A", "Album One", "1");
+  writeWav(root + "/Artist B/song.wav", 1.0, 330, "Zed", "Artist B", "Other", "1");
+  writeWav(root + "/untagged.wav", 0.5, 220);
+  std::string notAudio = root + "/readme.txt";
+  FILE* f = fopen(notAudio.c_str(), "w"); fputs("x", f); fclose(f);
+
+  Library lib;
+  CHECK(lib.open(std::string("/tmp/davmp3-test-lib.db")));
+  ScanStats s = lib.scan(root, false);
+  CHECK(s.total == 4 && s.added == 4 && s.removed == 0);
+  CHECK(lib.trackCount() == 4);
+  auto album = lib.tracksByAlbum("Album One", "Artist A");
+  CHECK(album.size() == 2 && album[0].title == "First" && album[1].title == "Second" && album[0].trackNo == 1);
+  CHECK(album[0].durMs > 450 && album[0].durMs < 550);
+  CHECK(lib.artists().size() == 3);  // Artist A, Artist B, Unknown Artist
+  CHECK(lib.search("zed").size() == 1);
+  Track t;
+  CHECK(lib.trackByPath(root + "/untagged.wav", t) && t.title == "untagged" && t.artist == "Unknown Artist");
+  auto dir = lib.listDir(root);
+  CHECK(dir.size() == 3 && dir[0].isDir && dir[0].name == "Artist A" && dir[2].name == "untagged.wav");
+  auto sub = lib.listDir(root + "/Artist A");
+  CHECK(sub.size() == 1 && sub[0].isDir && sub[0].name == "Album One");
+
+  // incremental: nothing changed -> nothing re-read; delete one -> removed
+  s = lib.scan(root, false);
+  CHECK(s.added == 0 && s.updated == 0 && s.removed == 0);
+  fs::remove(root + "/Artist B/song.wav");
+  s = lib.scan(root, false);
+  CHECK(s.removed == 1 && lib.trackCount() == 3);
+  s = lib.scan(root, true);
+  CHECK(s.updated == 3);
+  fs::remove_all(root);
+  fs::remove(std::string("/tmp/davmp3-test-lib.db"));
+}
+
+static std::vector<int16_t> renderAll(Engine& e, int maxFrames) {
+  std::vector<int16_t> all;
+  std::vector<int16_t> blk(1024 * 2);
+  for (int i = 0; i < maxFrames / 1024; i++) {
+    e.prefetchForTest();
+    e.renderForTest(blk.data(), 1024);
+    all.insert(all.end(), blk.begin(), blk.end());
+  }
+  return all;
+}
+
+static int longestSilence(const std::vector<int16_t>& d, size_t from, size_t to) {  // in frames, only inside audio
+  int best = 0, cur = 0;
+  for (size_t i = from; i < to; i++) {
+    if (std::abs(d[i * 2]) < 20) best = std::max(best, ++cur);
+    else cur = 0;
+  }
+  return best;
+}
+
+static void testEngine() {
+  std::string dir = "/tmp/davmp3-test-eng";
+  fs::remove_all(dir);
+  fs::create_directories(dir);
+  writeWav(dir + "/a.wav", 2.0, 300);
+  writeWav(dir + "/b.wav", 2.0, 600);
+  EngineConfig cfg;
+  cfg.sink = "null";
+  cfg.dataDir = dir + "/data";
+  cfg.watchJack = false;
+  cfg.applyRoute = false;
+  {
+    Engine e(cfg);  // not started: we drive render() by hand, no audio thread
+    CHECK(e.handle("QADD\t" + dir + "/a.wav\tA").rfind("OK", 0) == 0);
+    CHECK(e.handle("QADD\t" + dir + "/b.wav\tB").rfind("OK", 0) == 0);
+    CHECK(e.handle("QADD\t/nonexistent.mp3").rfind("OK", 0) == 0);
+    CHECK(e.handle("PLAY\t5").rfind("ERR", 0) == 0);
+    CHECK(e.handle("QREMOVE\t2").rfind("OK", 0) == 0);
+
+    // gapless: 2 s + 2 s, no silent gap at the join, total exactly 4 s of audio
+    CHECK(e.handle("PLAY\t0").rfind("OK", 0) == 0);
+    auto d = renderAll(e, 6 * kRate);
+    size_t frames = d.size() / 2, last = 0;
+    for (size_t i = 0; i < frames; i++)
+      if (std::abs(d[i * 2]) > 200) last = i;
+    CHECK(std::llabs((long long)last - 4 * kRate) < 400);
+    CHECK(longestSilence(d, 100, last - 100) < 120);  // zero crossings only
+    CHECK(e.handle("STATUS").find("state=stopped") != std::string::npos);
+
+    // crossfade 1 s: total shortens by 1 s, level stays steady through the overlap
+    e.handle("CROSSFADE\t1");
+    e.handle("PLAY\t0");
+    d = renderAll(e, 6 * kRate);
+    frames = d.size() / 2;
+    last = 0;
+    for (size_t i = 0; i < frames; i++)
+      if (std::abs(d[i * 2]) > 200) last = i;
+    CHECK(std::llabs((long long)last - 3 * kRate) < 2000);
+    // equal power: sum of two ~equal-amplitude sines never exceeds ~1.5x the single level
+    int peak = 0;
+    for (size_t i = 0; i < frames; i++) peak = std::max(peak, (int)std::abs(d[i * 2]));
+    CHECK(peak < 12000 * 1.5);
+
+    // Repeat One: never crossfades, loops the same track
+    e.handle("CROSSFADE\t1");
+    e.handle("REPEAT\tone");
+    e.handle("PLAY\t0");
+    d = renderAll(e, 5 * kRate);
+    CHECK(e.handle("STATUS").find("idx=0") != std::string::npos);
+    CHECK(e.handle("STATUS").find("state=playing") != std::string::npos);
+    e.handle("REPEAT\toff");
+
+    // queue ops keep the playing index right
+    e.handle("CROSSFADE\t0");
+    e.handle("QADD\t" + dir + "/a.wav\tA2");
+    e.handle("PLAY\t1");
+    e.handle("QMOVE\t1\t0");
+    CHECK(e.handle("STATUS").find("idx=0") != std::string::npos);
+    e.handle("QREMOVE\t2");
+    CHECK(e.handle("STATUS").find("qlen=2") != std::string::npos);
+    CHECK(e.handle("EQBAND\t9\t3").rfind("ERR", 0) == 0);
+    CHECK(e.handle("EQPRESET\tRock").rfind("OK", 0) == 0);
+    CHECK(e.handle("STATUS").find("gains=4,1,-2,2,4") != std::string::npos);
+    CHECK(e.handle("EQSAVE\t1").rfind("OK", 0) == 0);
+    CHECK(e.handle("EQPRESET\tCustom 1").rfind("OK", 0) == 0);
+    CHECK(e.handle("STATUS").find("gains=4,1,-2,2,4") != std::string::npos);
+    CHECK(e.handle("CROSSFADE\t13").rfind("ERR", 0) == 0);
+    CHECK(e.handle("NOPE").rfind("ERR", 0) == 0);
+  }
+  fs::remove_all(dir);
+}
+
+int main() {
+  testEq();
+  testPlaylist();
+  testLibrary();
+  testEngine();
+  printf("%d checks, %d failed\n", g_checks, g_fail);
+  return g_fail ? 1 : 0;
+}

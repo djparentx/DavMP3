@@ -1,0 +1,72 @@
+cmake_minimum_required(VERSION 3.16)
+project(DavMP3 VERSION 0.4.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+add_compile_options(-Wall -Wextra -Wno-unused-parameter)
+
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET libavformat libavcodec libavutil libswresample libswscale)
+pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
+pkg_check_modules(SDL2TTF REQUIRED IMPORTED_TARGET SDL2_ttf)
+pkg_check_modules(SQLITE REQUIRED IMPORTED_TARGET sqlite3)
+pkg_check_modules(ALSA REQUIRED IMPORTED_TARGET alsa)
+find_package(ZLIB REQUIRED)
+find_package(Threads REQUIRED)
+
+# ---- shared pieces -------------------------------------------------------
+add_library(davcommon STATIC
+  src/common/util.cpp
+  src/common/client.cpp)
+target_include_directories(davcommon PUBLIC src)
+target_link_libraries(davcommon PUBLIC Threads::Threads)
+
+# ---- engine (davmp3d) ----------------------------------------------------
+add_library(daveng STATIC
+  src/engine/decoder.cpp
+  src/engine/eq.cpp
+  src/engine/audio_sink.cpp
+  src/engine/sysaudio.cpp
+  src/engine/engine.cpp
+  src/engine/vis.cpp)
+target_link_libraries(daveng PUBLIC davcommon PkgConfig::FFMPEG PkgConfig::ALSA)
+
+add_executable(davmp3d src/engine/main.cpp)
+target_link_libraries(davmp3d PRIVATE daveng)
+
+# ---- library / playlists (used by the UI) --------------------------------
+add_library(davcore STATIC
+  src/core/library.cpp
+  src/core/playlist.cpp
+  src/core/art.cpp)
+target_link_libraries(davcore PUBLIC davcommon PkgConfig::FFMPEG PkgConfig::SQLITE)
+
+# ---- UI (davmp3) ---------------------------------------------------------
+add_executable(davmp3
+  src/ui/main.cpp
+  src/ui/gfx.cpp
+  src/ui/icons.cpp
+  src/ui/controls.cpp
+  src/ui/app.cpp
+  src/ui/screens.cpp
+  src/ui/png.cpp)
+target_link_libraries(davmp3 PRIVATE davcore PkgConfig::SDL2 PkgConfig::SDL2TTF ZLIB::ZLIB)
+
+# ---- tools ---------------------------------------------------------------
+add_executable(davmp3ctl src/tools/davmp3ctl.cpp)
+target_link_libraries(davmp3ctl PRIVATE davcommon)
+
+# ---- tests ---------------------------------------------------------------
+enable_testing()
+add_executable(davmp3-tests tests/tests.cpp)
+target_link_libraries(davmp3-tests PRIVATE daveng davcore)
+add_test(NAME unit COMMAND davmp3-tests)
+
+# ---- install -------------------------------------------------------------
+install(TARGETS davmp3 davmp3d davmp3ctl RUNTIME DESTINATION .)
+install(PROGRAMS dist/davmp3.sh DESTINATION .)
+install(DIRECTORY assets/ DESTINATION assets)
