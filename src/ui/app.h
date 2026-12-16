@@ -105,6 +105,8 @@ class App {
   int run();
   void quit() { quit_ = true; }
   void poll_now() { poll(true); }
+  int dimSecs = 0;  // "Dim" in the main menu: 0 = off, else seconds without input before the backlight halves
+  void noteInput();  // any button, stick or Power press: wakes a dimmed screen and restarts the idle timer
   void noteVolumeSet() { volSetAt_ = nowMs(); }  // the app itself changed the volume: no "outside change" toast
 
   // services used by screens
@@ -201,6 +203,9 @@ class App {
   std::string pendingKey_;
   PowerWatcher power_;
   int64_t lastLockSync_ = 0;
+  bool dimmed_ = false;
+  std::string dimOrig_;
+  int64_t lastInput_ = 0;
   int prevVol_ = -1, stickVolTarget_ = -1;  // volume seen last poll; where the stick last set it
   int64_t volSetAt_ = 0, stickVolAt_ = 0;   // when the app last changed the volume itself
   int batPct_ = -1;

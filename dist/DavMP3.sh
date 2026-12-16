@@ -8,6 +8,7 @@ cd "$APP" || exit 1
 sudo chown -R ark:ark "$APP" 2>/dev/null
 sudo chmod -R a+rX "$APP" 2>/dev/null
 sudo chmod +x "$APP/davmp3" "$APP/davmp3d" "$APP/davmp3ctl" "$APP/es-music.sh" 2>/dev/null
+sudo perfnorm >/dev/null 2>&1   # the Ports entry runs perfmax first; let the CPU governor scale down while DavMP3 runs
 # ---- dependencies: checked on every launch; installs what is missing or explains why it can't
 declare -A PKG=(
   [libSDL2-2.0.so.0]=libsdl2-2.0-0       [libSDL2_ttf-2.0.so.0]=libsdl2-ttf-2.0-0
@@ -37,12 +38,15 @@ MUSIC=$(grep -m1 '^music_dir=' "$SET" 2>/dev/null | cut -d= -f2-); MUSIC=${MUSIC
 PLAYLISTS=$(grep -m1 '^playlists_dir=' "$SET" 2>/dev/null | cut -d= -f2-); PLAYLISTS=${PLAYLISTS:-$MUSIC/playlists}
 sudo mkdir -p "$MUSIC" "$PLAYLISTS" 2>/dev/null
 sudo chown ark:ark "$MUSIC" "$PLAYLISTS" 2>/dev/null
+<<<<<<< HEAD
 # engine runs from /tmp with / as working folder, so it holds no file or folder on the SD card (/roms2 is vfat)
 if ! pgrep -x davmp3d >/dev/null; then
   cp -f "$APP/davmp3d" /tmp/davmp3d && chmod +x /tmp/davmp3d
   ( cd / && setsid env HOME=/home/ark DAVMP3_ASSETS="$APP/assets" LD_LIBRARY_PATH="$LD_LIBRARY_PATH" /tmp/davmp3d </dev/null >/dev/null 2>&1 & )
   for i in 1 2 3 4 5 6 7 8; do pgrep -x davmp3d >/dev/null && break; sleep 0.25; done
 fi
+=======
+>>>>>>> claude/project-thread-sqn5ks
 if grep -qiE '^logging *= *(true|1|on|yes)' /home/ark/.local/share/DavMP3/settings.ini 2>/dev/null; then
   "$APP/davmp3" > /dev/null 2>> "$APP/davmp3.stderr.log"
 else

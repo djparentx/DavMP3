@@ -267,6 +267,27 @@ bool screenOn() {
   return true;
 }
 
+bool dimBacklight(std::string& original) {
+  std::string path = backlightDir() + "/brightness", cur;
+  if (!readFile(path, cur)) return false;
+  int v = atoi(trim(cur).c_str());
+  if (v <= 1) return false;  // already off or at the lowest level
+  FILE* f = fopen(path.c_str(), "w");
+  if (!f) return false;
+  fputs(std::to_string(v / 2).c_str(), f);
+  fclose(f);
+  original = std::to_string(v);
+  return true;
+}
+
+bool restoreBacklight(const std::string& original) {
+  FILE* f = fopen((backlightDir() + "/brightness").c_str(), "w");
+  if (!f) return false;
+  fputs(original.c_str(), f);
+  fclose(f);
+  return true;
+}
+
 bool screenIsOff() {
   std::string cur;
   if (!readFile(backlightDir() + "/brightness", cur)) return false;
