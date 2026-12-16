@@ -32,6 +32,12 @@ if [ -n "$libs" ]; then
 fi
 rm -f "$APP/dependency-error.txt"
 mkdir -p "$(dirname "$ORIG")"
+# make sure the music and playlists folders exist (the ones set in Settings, else the defaults)
+SET=/home/ark/.local/share/DavMP3/settings.ini
+MUSIC=$(grep -m1 '^music_dir=' "$SET" 2>/dev/null | cut -d= -f2-); MUSIC=${MUSIC:-/roms/music}
+PLAYLISTS=$(grep -m1 '^playlists_dir=' "$SET" 2>/dev/null | cut -d= -f2-); PLAYLISTS=${PLAYLISTS:-$MUSIC/playlists}
+sudo mkdir -p "$MUSIC" "$PLAYLISTS" 2>/dev/null
+sudo chown ark:ark "$MUSIC" "$PLAYLISTS" 2>/dev/null
 # engine runs from /tmp with / as working folder, so it holds no file or folder on the SD card (/roms2 is vfat)
 if ! pgrep -x davmp3d >/dev/null; then
   cp -f "$APP/davmp3d" /tmp/davmp3d && chmod +x /tmp/davmp3d
