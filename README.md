@@ -102,11 +102,15 @@ A pop-up list. Up/Down move, A activates, Left/Right change the value of the hig
 
 ### Equalizer
 
-Five bands: 60 Hz (Bass), 250 Hz (Low Mid), 1 kHz (Mid), 4 kHz (High Mid), 12 kHz (Treble), each from -12 to +12 dB.
+Two modes, chosen in Settings > Equalizer bands (default 5):
+- **5 bands**: 60 Hz (Bass), 250 Hz (Low Mid), 1 kHz (Mid), 4 kHz (High Mid), 12 kHz (Treble).
+- **10 bands**: 31, 62, 125, 250, 500 Hz, 1, 2, 4, 8, 16 kHz (one octave per band). The built-in presets are the 5-band curves interpolated onto the 10 bands. Custom 1 and Custom 2 are kept separately for each mode.
 
-- **Left/Right** moves between the sliders, the preset box, the preset list and the buttons.
+Each band goes from -12 to +12 dB.
+
+- **D-pad** moves between the sliders, the preset box, the preset list and the buttons.
 - **Up/Down** on a slider changes it by 1 dB. The preset becomes "Custom".
-- **Presets**: Flat, Speaker, Headphones, Rock, Pop, Classical, Jazz, Custom 1, Custom 2. Pick with Left/Right on the preset box, with X (next preset), or with L1 / R1 (previous / next).
+- **Presets**: Flat, Speaker, Headphones, Rock, Pop, Classical, Jazz, Custom 1, Custom 2. Left/Right on the blue preset box, X (next preset) and L1 / R1 (previous / next) change the preset immediately. In the **preset list** on the right, Up/Down only move the cursor (an orange frame) and change nothing; press **A** to apply the highlighted preset.
 - **Y** or the **Save Preset** button stores the current sliders into Custom 1, or into Custom 2 when Custom 2 is the active preset.
 - **Reset** returns the sliders to Flat.
 - If the equalizer is switched off, a note on the screen tells you to turn it on in Menu > Equalizer.
@@ -136,7 +140,7 @@ In track lists, **L1 / R1** change the sort (Title, Artist, Album, Track number)
 
 ### Folders
 
-- `.. (up one level)` row and **X** both go up one level.
+- The `.. (up one level)` row and **X** both go up one folder, all the way to `/`. At `/` there is nothing above, so X only shows a message. Only folders that contain library tracks are listed. B goes back to the previous screen.
 - `<Play Folder>` row adds every track of the current folder to the queue (it only queues; it does not start playing and does not save a playlist).
 - **A** on a folder opens it, **A** on a track plays it (the queue becomes the tracks in that folder).
 - **Y** adds the highlighted track, or the whole folder when a folder row is highlighted, to a playlist you pick (or a new one).
@@ -166,6 +170,7 @@ Left/Right or A change the highlighted row.
 | Music folder | Where the library is scanned. Type a full path. Changing it starts a scan. |
 | Scan on start | Scan for new files each time the player starts |
 | L1/R1 = Previous/Next | Use the shoulder buttons for previous / next track |
+| Equalizer bands | 5 or 10 band equalizer (see Equalizer) |
 | Scroll long titles | On (default): long title, artist and album scroll on Now Playing. Off: they are cut off with "..." |
 | Speaker EQ preset | Preset used on the speakers (default Flat) |
 | Headphone EQ preset | Preset used on headphones (default Flat) |

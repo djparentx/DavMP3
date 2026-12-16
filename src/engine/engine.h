@@ -116,7 +116,7 @@ class Engine {
   Equalizer eq_;
   std::string eqPreset_ = "Flat";
   std::string spkPreset_ = "Flat", hpPreset_ = "Flat";
-  std::array<float, kBands> custom_[2]{};
+  Gains custom_[2][2]{};  // [mode 5/10][slot 1/2]
   std::string route_ = "spk";  // "spk" or "hp"
   std::string routeSpk_ = "SPK_HP", routeHp_ = "HP";  // Playback Path items
 

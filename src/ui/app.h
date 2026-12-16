@@ -58,7 +58,8 @@ struct Status {
   int idx = -1, qlen = 0, xf = 0, vol = -1;
   uint32_t qver = 0;
   bool shuffle = false, gapless = true, eq = false, sleepDisp = false;
-  float gains[5] = {0, 0, 0, 0, 0};
+  float gains[10] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+  int bands = 5;  // 5 or 10 band equalizer
 };
 struct QRow {
   std::string path, title, artist, album;

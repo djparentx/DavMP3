@@ -156,7 +156,8 @@ void App::poll(bool force) {
   st.sleepDisp = num("sleepdisp", 0);
   st.uri = str("uri", "");
   auto g = split(str("gains", "0,0,0,0,0"), ',');
-  for (int i = 0; i < 5 && i < (int)g.size(); i++) st.gains[i] = (float)atof(g[(size_t)i].c_str());
+  st.bands = num("bands", 5) == 10 ? 10 : 5;
+  for (int i = 0; i < 10; i++) st.gains[i] = i < (int)g.size() ? (float)atof(g[(size_t)i].c_str()) : 0.f;
   if (qv != st.qver || (st.qlen != (int)queue.size())) {
     st.qver = qv;
     refreshQueue();
@@ -683,17 +684,20 @@ bool App::shootAll() {
     while (stack_.size() > 1) stack_.pop_back();
     loadDemoData();
   };
+  auto eqDemo = [&](int bands) {
+    reset();
+    st.eq = true;
+    st.preset = "Headphones";
+    st.bands = bands;
+    static const float g5[5] = {5, 0, 2, 1, 3}, g10[10] = {5, 5, 3, 0, 1, 2, 2, 1, 2, 3};
+    for (int i = 0; i < 10; i++) st.gains[i] = bands == 10 ? g10[i] : (i < 5 ? g5[i] : 0.f);
+    push(makeEqualizer());
+  };
   std::vector<Shot> shots = {
       {"now-playing", [&] { reset(); }},
       {"main-menu", [&] { reset(); push(makeMainMenu()); }},
-      {"equalizer", [&] {
-         reset();
-         st.eq = true;
-         st.preset = "Headphones";
-         float g[5] = {5, 0, 2, 1, 3};
-         for (int i = 0; i < 5; i++) st.gains[i] = g[i];
-         push(makeEqualizer());
-       }},
+      {"equalizer", [&] { eqDemo(5); }},
+      {"equalizer10", [&] { eqDemo(10); }},
       {"playlist", [&] { reset(); push(makeQueueScreen()); }},
       {"visualizer", [&] { reset(); push(makeVisualizer()); }},
       {"settings", [&] { reset(); push(makeSettings()); }},

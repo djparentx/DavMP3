@@ -365,8 +365,9 @@ const char* kPresetNames[] = {"Flat", "Speaker", "Headphones", "Rock", "Pop", "C
 
 class Equalizer : public Screen {
  public:
-  enum { S0 = 0, PSEL = 5, PLIST = 6, SAVE = 7, RESET = 8, B0 = 9 };
+  enum { S0 = 0, PSEL = 10, PLIST = 11, SAVE = 12, RESET = 13, B0 = 14 };  // slots S0..S0+9 are the sliders
   int focus = S0;
+  int pcur = 0;  // cursor in the preset list; only A applies it
 
   int presetIndex(App& a) {
     for (int i = 0; i < 9; i++) if (a.st.preset == kPresetNames[i]) return i;
@@ -384,11 +385,15 @@ class Equalizer : public Screen {
     a.poll_now();
   }
 
-  struct L { R sl[5], psel, plist, save, reset, btn[4], panel; Fx f; float ydB(float db) const { return 247 + (12 - db) / 24.f * 435; } };
-  L layout(Gfx& g) {
+  struct L { R sl[10], psel, plist, save, reset, btn[4], panel; Fx f; float ydB(float db) const { return 247 + (12 - db) / 24.f * 435; } };
+  L layout(Gfx& g, int bands) {
     L l{{}, {}, {}, {}, {}, {}, {}, Fx(g)};
     static const float cxs[5] = {287, 471, 653, 836, 1019};
-    for (int i = 0; i < 5; i++) l.sl[i] = g.rect(l.f.x(cxs[i] - 70), 215, l.f.w(140), 490);
+    for (int i = 0; i < 10; i++) {
+      if (bands == 10) l.sl[i] = g.rect(l.f.x(252.f + i * 90 - 45), 215, l.f.w(90), 490);
+      else if (i < 5) l.sl[i] = g.rect(l.f.x(cxs[i] - 70), 215, l.f.w(140), 490);
+      else l.sl[i] = g.rect(0, 0, 0, 0);  // unused slot: skipped by navigation
+    }
     l.psel = g.rect(l.f.x(1085), 112, l.f.w(340), 70);
     l.plist = g.rect(l.f.x(1122), 198, l.f.w(300), 494);
     l.save = g.rect(l.f.x(1127), 705, l.f.w(295), 50);
@@ -407,7 +412,8 @@ class Equalizer : public Screen {
 
   void draw(App& a) override {
     Gfx& g = a.gfx;
-    L l = layout(g);
+    const int nb = a.st.bands;
+    L l = layout(g, nb);
     std::vector<Hint> hints = {{a.controls.label(Act::Confirm), "Select"}, {a.controls.label(Act::Back), "Back"},
                                {a.controls.label(Act::Fav), "Save Preset"}, {a.controls.label(Act::Random), "Change Preset"}, {"MENU", "Menu"}};
     a.drawChrome(hints);
@@ -435,11 +441,12 @@ class Equalizer : public Screen {
       std::string t = (d > 0 ? "+" : d < 0 ? "-" : "") + std::to_string(std::abs(d)) + " dB";
       g.textRight(t, g.px(l.f.x(165)), g.px(l.ydB((float)d)) - g.fontH(Font::Small) / 2, Font::Small, theme::text);
     }
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < nb; i++) {
       float cx = l.sl[i].cx();
       for (int d = -12; d <= 12; d += 3) {  // tick marks
         int ty = g.px(l.ydB((float)d));
-        g.fill({(int)cx - g.px(112 * l.f.k), ty - 1, g.px(22 * l.f.k), std::max(2, g.px(4))}, Col{40, 41, 44});
+        if (nb == 10) g.fill({(int)cx - g.px(48 * l.f.k), ty - 1, g.px(8 * l.f.k), std::max(2, g.px(4))}, Col{40, 41, 44});
+        else g.fill({(int)cx - g.px(112 * l.f.k), ty - 1, g.px(22 * l.f.k), std::max(2, g.px(4))}, Col{40, 41, 44});
       }
       bool fo = focus == S0 + i;
       int tw = g.px(32);
@@ -448,14 +455,21 @@ class Equalizer : public Screen {
       int ky = g.px(l.ydB(a.st.gains[i]));
       Col fillTop = a.st.eq ? Col{50, 130, 245} : Col{85, 95, 115};
       g.rrect({tr.x, ky, tw, tr.y + tr.h - ky}, g.px(10), fillTop);
-      R kn{(int)cx - g.px(38), ky - g.px(25), g.px(76), g.px(50)};
+      const int kw = nb == 10 ? 66 : 76;
+      R kn{(int)cx - g.px(kw / 2.f), ky - g.px(25), g.px((float)kw), g.px(50)};
       g.rrectBorder(kn, g.px(8), fo ? g.px(6) : g.px(3), fo ? Col{255, 255, 255} : Col{215, 220, 232}, Col{228, 232, 242});
       g.rrect({kn.x + g.px(10), kn.cy() - g.px(6), kn.w - g.px(20), g.px(12)}, g.px(4), a.st.eq ? theme::sel : Col{110, 120, 140});
       static const char* hz[5] = {"60 Hz", "250 Hz", "1 kHz", "4 kHz", "12 kHz"};
       static const char* nm[5] = {"Bass", "Low Mid", "Mid", "High Mid", "Treble"};
+      static const char* hz10[10] = {"31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"};
       Font lf = l.f.k > 0.9f ? Font::Body : Font::Small;
-      g.textCenter(hz[i], (int)cx, g.px(706), lf, theme::text);
-      g.textCenter(nm[i], (int)cx, g.px(752), lf, theme::text);
+      if (nb == 10) {
+        g.textCenter(hz10[i], (int)cx, g.px(716), lf, theme::text);
+        if (i == 0) g.textCenter("Hz", (int)cx, g.px(762), lf, theme::textDim);
+      } else {
+        g.textCenter(hz[i], (int)cx, g.px(706), lf, theme::text);
+        g.textCenter(nm[i], (int)cx, g.px(752), lf, theme::text);
+      }
       char gv[16];
       snprintf(gv, sizeof(gv), "%+.0f", a.st.gains[i]);
       if (fo) g.textCenter(std::string(gv) + " dB", (int)cx, g.px(198), Font::Small, Col{255, 255, 255});
@@ -467,10 +481,11 @@ class Equalizer : public Screen {
     for (int i = 0; i < 9; i++) {
       R row{l.plist.x + g.px(8), l.plist.y + g.px(6) + i * ((l.plist.h - g.px(12)) / 9), l.plist.w - g.px(16), (l.plist.h - g.px(12)) / 9};
       (void)pitch;
-      if (i == cur) {
+      if (i == cur) {  // the preset that is playing now
         g.fill(row, theme::sel);
         g.poly({{(float)row.x + g.px(14), (float)row.cy() - g.px(10)}, {(float)row.x + g.px(14), (float)row.cy() + g.px(10)}, {(float)row.x + g.px(34), (float)row.cy()}}, theme::selText);
       }
+      if (focus == PLIST && i == pcur) g.rrectBorder(row, g.px(4), g.px(4), Col{255, 190, 80}, i == cur ? theme::sel : theme::bgPanel);  // cursor
       g.text(kPresetNames[i], row.x + g.px(l.f.k > 0.9f ? 62 : 46), row.cy() - g.fontH(Font::List) / 2, Font::List, theme::text);
     }
     auto small = [&](R b, const char* t, bool fo) {
@@ -489,7 +504,7 @@ class Equalizer : public Screen {
   }
 
   void input(App& a, const InputEvent& e) override {
-    L l = layout(a.gfx);
+    L l = layout(a.gfx, a.st.bands);
     switch (e.a) {
       case Act::Back: a.pop(); return;
       case Act::Menu: a.push(makeMainMenu()); return;
@@ -498,7 +513,9 @@ class Equalizer : public Screen {
       case Act::L1: setPreset(a, presetIndex(a) - 1); return;
       case Act::R1: setPreset(a, presetIndex(a) + 1); return;
       case Act::Confirm:
-        if (focus == SAVE) {
+        if (focus == PLIST) {
+          setPreset(a, pcur);  // A applies the highlighted preset
+        } else if (focus == SAVE) {
           savePreset(a);
         } else if (focus == RESET) {
           a.cmd("EQRESET");
@@ -512,7 +529,7 @@ class Equalizer : public Screen {
       case Act::Up: case Act::Down: case Act::Left: case Act::Right: break;
       default: return;
     }
-    if (focus < 5 && (e.a == Act::Up || e.a == Act::Down)) {  // slider: +-1 dB
+    if (focus < a.st.bands && (e.a == Act::Up || e.a == Act::Down)) {  // slider: +-1 dB
       int i = focus;
       float g = std::max(-12.f, std::min(12.f, a.st.gains[i] + (e.a == Act::Up ? 1.f : -1.f)));
       a.st.gains[i] = g;
@@ -525,12 +542,14 @@ class Equalizer : public Screen {
       return;
     }
     if (focus == PLIST && (e.a == Act::Up || e.a == Act::Down)) {
-      int i = presetIndex(a);
-      if (e.a == Act::Up && i > 0) { setPreset(a, i - 1); return; }
-      if (e.a == Act::Down && i < 8) { setPreset(a, i + 1); return; }
+      // browsing only moves the cursor; nothing changes until A is pressed
+      if (e.a == Act::Up && pcur > 0) { pcur--; return; }
+      if (e.a == Act::Down && pcur < 8) { pcur++; return; }
     }
     if (e.repeats > 0 && focus >= B0) return;
+    int was = focus;
     focus = navigate(rects(l), focus, e.a);
+    if (focus == PLIST && was != PLIST) pcur = std::max(0, presetIndex(a));  // start at the active preset
   }
 };
 
@@ -1081,6 +1100,10 @@ std::vector<ListRow> settingsRows(App& a) {
     ap.saveSettings();
   });
   add("Scroll long titles", onOff(a.settings.getBool("scroll_titles", true)), Icon::Note, toggle("scroll_titles", true));
+  {
+    auto flip = [](App& ap) { ap.cmd(std::string("EQMODE\t") + (ap.st.bands == 10 ? "5" : "10")); ap.poll_now(); };
+    add("Equalizer bands", std::to_string(a.st.bands) + " bands", Icon::Eq, flip, flip, flip);
+  }
   auto cyclePreset = [](bool speaker, int d) {
     return [speaker, d](App& ap) {
       const std::string cur = speaker ? ap.st.spk : ap.st.hp;
@@ -1266,12 +1289,22 @@ std::unique_ptr<Screen> makeFolders(const std::string& dir) {
     for (auto& e : entries) if (!e.isDir) files.push_back(e.track);
     auto shared = std::make_shared<std::vector<Track>>(files);
     std::vector<ListRow> rows;
-    bool atRoot = dir == root || dir + "/" == root || dir == root + "/";
-    if (!atRoot) {
+    (void)root;
+    // Navigation is by path, not by the screen stack, so "up" works from anywhere and only stops at "/".
+    const bool atTop = dir.empty() || dir == "/";
+    std::string parent = dir;
+    while (parent.size() > 1 && parent.back() == '/') parent.pop_back();
+    parent = parent.rfind('/') == std::string::npos || parent.rfind('/') == 0 ? "/" : parent.substr(0, parent.rfind('/'));
+    auto goUp = [parent, atTop](App& ap) {
+      if (atTop) { ap.toast("Already at the top folder"); return; }
+      ap.pop();
+      ap.push(makeFolders(parent));
+    };
+    if (!atTop) {
       ListRow up;
       up.label = ".. (up one level)";
       up.icon = Icon::Folder;
-      up.onConfirm = [](App& ap) { ap.pop(); };
+      up.onConfirm = goUp;
       rows.push_back(up);
     }
     ListRow pf;
@@ -1292,7 +1325,7 @@ std::unique_ptr<Screen> makeFolders(const std::string& dir) {
       r.label = e.name;
       if (e.isDir) {
         r.icon = Icon::Folder;
-        std::string sub = dir + "/" + e.name;
+        std::string sub = (dir == "/" ? std::string() : (dir.back() == '/' ? dir.substr(0, dir.size() - 1) : dir)) + "/" + e.name;
         r.onConfirm = [sub](App& ap) { ap.push(makeFolders(sub)); };
         r.onY = [sub](App& ap) { addToPlaylistFlow(ap, toEntries(ap.lib.tracksUnder(sub))); };
       } else {
@@ -1315,7 +1348,7 @@ std::unique_ptr<Screen> makeFolders(const std::string& dir) {
     o.empty = "No music found here";
     o.hintX = "Up one level";
     o.hintY = "Add to playlist";
-    o.onX = [](App& ap) { ap.pop(); };
+    o.onX = goUp;
     return std::make_unique<ListScreen>(o, rows);
   });
 }

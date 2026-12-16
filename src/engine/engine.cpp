@@ -28,8 +28,7 @@ bool parseOnOff(const std::string& s) {
 }  // namespace
 
 Engine::Engine(const EngineConfig& cfg) : cfg_(cfg) {
-  custom_[0].fill(0);
-  custom_[1].fill(0);
+  for (auto& m : custom_) for (auto& s : m) s.fill(0);
 }
 
 Engine::~Engine() { stop(); }
@@ -384,11 +383,12 @@ int Engine::pickPrevLocked() {
 // ---------------------------------------------------------------- presets / eq / route
 
 Preset Engine::presetLocked(const std::string& name) const {
-  const auto& all = builtinPresets();
+  const int m = eq_.bands() == 10 ? 1 : 0;
+  const auto& all = builtinPresets(eq_.bands());
   for (size_t i = 0; i < all.size(); i++) {
     if (all[i].name == name) {
-      if (name == "Custom 1") return {name, custom_[0]};
-      if (name == "Custom 2") return {name, custom_[1]};
+      if (name == "Custom 1") return {name, custom_[m][0]};
+      if (name == "Custom 2") return {name, custom_[m][1]};
       return all[i];
     }
   }
@@ -430,11 +430,14 @@ void Engine::saveState() {
     ini.set("spk_preset", spkPreset_);
     ini.set("hp_preset", hpPreset_);
     ini.setBool("sleep_display_off", sleepDisplayOff_);
-    for (int s = 0; s < 2; s++) {
-      std::string v;
-      for (int i = 0; i < kBands; i++) v += (i ? "," : "") + std::to_string(custom_[s][(size_t)i]);
-      ini.set("custom" + std::to_string(s + 1), v);
-    }
+    ini.setInt("eq_bands", eq_.bands());
+    for (int m = 0; m < 2; m++)
+      for (int s = 0; s < 2; s++) {
+        std::string v;
+        const int n = m ? 10 : 5;
+        for (int i = 0; i < n; i++) v += (i ? "," : "") + std::to_string(custom_[m][s][(size_t)i]);
+        ini.set((m ? "custom10_" : "custom") + std::to_string(s + 1), v);  // "custom1/2" = 5-band slots
+      }
     for (auto& it : queue_)
       q += sanitize(it.path) + "\t" + sanitize(it.title) + "\t" + sanitize(it.artist) + "\t" + sanitize(it.album) +
            "\t" + std::to_string(it.durMs) + "\n";
@@ -465,13 +468,15 @@ void Engine::loadState() {
   gapless_ = ini.getBool("gapless", true);
   crossfadeSec_ = std::max(0, std::min(12, ini.getInt("crossfade", 0)));  // default Off
   eq_.setEnabled(ini.getBool("eq_on", false));
+  eq_.setMode(ini.getInt("eq_bands", 5) == 10 ? 10 : 5);
   spkPreset_ = ini.get("spk_preset", "Flat");
   hpPreset_ = ini.get("hp_preset", "Flat");
   sleepDisplayOff_ = ini.getBool("sleep_display_off", false);
-  for (int s = 0; s < 2; s++) {
-    auto parts = split(ini.get("custom" + std::to_string(s + 1), "0,0,0,0,0"), ',');
-    for (int i = 0; i < kBands && i < (int)parts.size(); i++) custom_[s][(size_t)i] = (float)atof(parts[(size_t)i].c_str());
-  }
+  for (int m = 0; m < 2; m++)
+    for (int s = 0; s < 2; s++) {
+      auto parts = split(ini.get((m ? "custom10_" : "custom") + std::to_string(s + 1), "0"), ',');
+      for (int i = 0; i < kBands && i < (int)parts.size(); i++) custom_[m][s][(size_t)i] = (float)atof(parts[(size_t)i].c_str());
+    }
   int idx = ini.getInt("idx", -1);
   int64_t pos = atoll(ini.get("pos_ms", "0").c_str());
   savedPos_ = pos;
@@ -503,7 +508,8 @@ std::string Engine::statusLocked() {
     << "\tpreset=" << eqPreset_ << "\tspk=" << spkPreset_ << "\thp=" << hpPreset_ << "\troute=" << route_
     << "\tvol=" << vol_.percent();
   o << "\tgains=";
-  for (int i = 0; i < kBands; i++) o << (i ? "," : "") << eq_.gains()[(size_t)i];
+  for (int i = 0; i < eq_.bands(); i++) o << (i ? "," : "") << eq_.gains()[(size_t)i];
+  o << "\tbands=" << eq_.bands();
   o << "\tsleep=";
   if (!sleepActive_) o << "off";
   else if (sleepEndOfTrack_) o << "track";
@@ -785,10 +791,21 @@ std::string Engine::handle(const std::string& line) {
     markDirtyLocked();
     return ok();
   }
+  if (cmd == "EQMODE") {  // EQMODE 5|10: switch between the 5- and 10-band equalizer
+    int n = atoi(arg(1).c_str());
+    if (n != 5 && n != 10) return err("5 or 10");
+    std::lock_guard<std::mutex> l(mu_);
+    if (eq_.bands() != n) {
+      eq_.setMode(n);
+      applyEqLocked();  // keeps the current preset name; custom slots are per mode
+      markDirtyLocked();
+    }
+    return ok();
+  }
   if (cmd == "EQBAND") {
     int i = atoi(arg(1).c_str());
-    if (i < 0 || i >= kBands) return err("band 0..4");
     std::lock_guard<std::mutex> l(mu_);
+    if (i < 0 || i >= eq_.bands()) return err("band out of range");
     auto g = eq_.gains();
     g[(size_t)i] = (float)atof(arg(2).c_str());
     eq_.setGains(g);
@@ -798,7 +815,7 @@ std::string Engine::handle(const std::string& line) {
   if (cmd == "EQPRESET") {
     std::lock_guard<std::mutex> l(mu_);
     bool known = false;
-    for (auto& p : builtinPresets()) known |= p.name == arg(1);
+    for (auto& p : builtinPresets(eq_.bands())) known |= p.name == arg(1);
     if (!known) return err("unknown preset");
     eqPreset_ = arg(1);
     applyEqLocked();
@@ -806,7 +823,7 @@ std::string Engine::handle(const std::string& line) {
   }
   if (cmd == "EQRESET") {
     std::lock_guard<std::mutex> l(mu_);
-    eq_.setGains({0, 0, 0, 0, 0});
+    eq_.setGains(Gains{});
     eqPreset_ = "Flat";
     return ok();
   }
@@ -814,7 +831,7 @@ std::string Engine::handle(const std::string& line) {
     int n = atoi(arg(1).c_str());
     if (n < 1 || n > 2) return err("slot 1..2");
     std::lock_guard<std::mutex> l(mu_);
-    custom_[n - 1] = eq_.gains();
+    custom_[eq_.bands() == 10 ? 1 : 0][n - 1] = eq_.gains();
     eqPreset_ = "Custom " + std::to_string(n);
     markDirtyLocked();
     return ok();
@@ -822,7 +839,7 @@ std::string Engine::handle(const std::string& line) {
   if (cmd == "SPKPRESET" || cmd == "HPPRESET") {
     std::lock_guard<std::mutex> l(mu_);
     bool known = false;
-    for (auto& p : builtinPresets()) known |= p.name == arg(1);
+    for (auto& p : builtinPresets(eq_.bands())) known |= p.name == arg(1);
     if (!known) return err("unknown preset");
     (cmd == "SPKPRESET" ? spkPreset_ : hpPreset_) = arg(1);
     if ((cmd == "SPKPRESET") == (route_ == "spk")) {  // active route: apply now

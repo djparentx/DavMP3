@@ -76,8 +76,9 @@ static void writeWav(const std::string& path, double secs, double hz, const char
   fclose(f);
 }
 
-static double rmsGainAt(float hz, const std::array<float, kBands>& gains) {
+static double rmsGainAt(float hz, const Gains& gains, int mode = 5) {
   Equalizer eq;
+  eq.setMode(mode);
   eq.setEnabled(true);
   eq.setGains(gains);
   std::vector<float> b((size_t)kRate * 2);
@@ -103,6 +104,26 @@ static void testEq() {
   CHECK(e.gains()[0] == 12.f && e.gains()[1] == -12.f);
   CHECK(builtinPresets().size() == 9);
   CHECK(builtinPresets()[2].name == "Headphones");
+  // 10-band mode: same preset names, gains interpolated from the 5-band ones, band centres 31 Hz .. 16 kHz
+  CHECK(builtinPresets(10).size() == 9);
+  CHECK(builtinPresets(10)[2].name == "Headphones");
+  CHECK(bandHz(10, 0) == 31.f && bandHz(10, 9) == 16000.f && bandHz(5, 4) == 12000.f);
+  CHECK(builtinPresets(10)[2].gains[0] == 5.f && builtinPresets(10)[2].gains[9] == 3.f);  // ends match the 5-band curve
+  CHECK(builtinPresets(10)[0].gains[4] == 0.f);  // Flat stays flat
+  {
+    Equalizer t;
+    t.setMode(10);
+    t.setGains({0, 0, 0, 0, 0, 12, 0, 0, 0, 0});
+    CHECK(t.bands() == 10 && t.gains()[5] == 12.f);
+    t.setMode(5);
+    CHECK(t.bands() == 5 && t.gains()[5] == 0.f);
+    // 10-band: +6 dB at 1 kHz (band 5): net gain ~0 dB there, 31 Hz (band 0) drops ~6 dB with the preamp
+    double a1k = rmsGainAt(1000, {0, 0, 0, 0, 0, 6, 0, 0, 0, 0}, 10);
+    CHECK(std::fabs(20 * std::log10(a1k)) < 0.3);
+    double a8k = rmsGainAt(8000, {0, 0, 0, 0, 0, 6, 0, 0, 0, 0}, 10);
+    CHECK(std::fabs(20 * std::log10(a8k) + 6.0) < 1.5);
+    CHECK(std::fabs(rmsGainAt(1000, Gains{}, 10) - 1.0) < 1e-6);  // flat = bypass
+  }
 }
 
 static void testPlaylist() {
