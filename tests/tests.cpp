@@ -1,6 +1,8 @@
 // Unit tests: EQ maths, M3U8, library scan + tags, engine gapless/crossfade/queue logic.
 #include <fstream>
 #include <map>
+#include <linux/input.h>
+#include "engine/avrcp.h"
 #include "common/i18n.h"
 #include <sys/stat.h>
 #include <unistd.h>
@@ -372,6 +374,22 @@ static void testDim() {
   fs::remove_all(d);
 }
 
+static void testAvrcp() {
+  using dav::AvrcpWatcher;
+  CHECK(AvrcpWatcher::commandForKey(KEY_PLAYPAUSE) == "TOGGLE" && AvrcpWatcher::commandForKey(KEY_NEXTSONG) == "NEXT");
+  CHECK(AvrcpWatcher::commandForKey(KEY_PREVIOUSSONG) == "PREV" && AvrcpWatcher::commandForKey(KEY_STOPCD) == "STOP");
+  CHECK(AvrcpWatcher::commandForKey(KEY_A).empty());
+  std::vector<std::string> got;
+  AvrcpWatcher w([&](const std::string& c) { got.push_back(c); }, "/nonexistent");
+  w.onKey(KEY_NEXTSONG, 1, 1000);
+  w.onKey(KEY_NEXTSONG, 1, 1100);   // double press within 150 ms: dropped
+  w.onKey(KEY_NEXTSONG, 0, 1120);   // release: ignored
+  w.onKey(KEY_NEXTSONG, 2, 1130);   // auto-repeat: ignored
+  w.onKey(KEY_NEXTSONG, 1, 1400);
+  w.onKey(KEY_PLAYPAUSE, 1, 1410);
+  CHECK(got.size() == 3 && got[0] == "NEXT" && got[1] == "NEXT" && got[2] == "TOGGLE");
+}
+
 static void testI18n() {
   using namespace dav::i18n;
   CHECK(codeFromEs("ua") == "uk" && codeFromEs("br") == "br" && codeFromEs("xx") == "en");
@@ -415,6 +433,7 @@ int main() {
   testAutoSink();
   testDim();
   testI18n();
+  testAvrcp();
   printf("%d checks, %d failed\n", g_checks, g_fail);
   return g_fail ? 1 : 0;
 }

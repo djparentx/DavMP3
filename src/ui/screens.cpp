@@ -1238,6 +1238,7 @@ std::vector<ListRow> settingsRows(App& a) {
     ap.settings.setBool("stick_seek", ap.controls.stickSeek);
     ap.saveSettings();
   });
+  add("Bluetooth headset buttons", onOff(a.settings.getBool("avrcp", true)), Icon::Headphones, toggle("avrcp", true));
   group("System");
   {
     auto cycle = [](int d) {
