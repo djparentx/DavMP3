@@ -617,6 +617,10 @@ std::string Engine::handle(const std::string& line) {
     std::lock_guard<std::mutex> l(mu_);
     return ok(statusLocked());
   }
+  if (cmd == "VOL") {
+    std::lock_guard<std::mutex> l(mu_);
+    return vol_.set(atoi(arg(1).c_str())) ? ok() : err("no mixer");
+  }
   if (cmd == "PLAY") return cmdPlay(a.size() > 1 ? atoi(a[1].c_str()) : -1);
   if (cmd == "PAUSE") {
     std::lock_guard<std::mutex> l(mu_);

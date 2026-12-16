@@ -13,6 +13,7 @@ class VolumeReader {
  public:
   ~VolumeReader();
   int percent();
+  bool set(int pct);  // 0-100, same control that percent() reads
 
  private:
   bool open();

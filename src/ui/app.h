@@ -211,6 +211,7 @@ std::unique_ptr<Screen> makeLibraryRoot();
 std::unique_ptr<Screen> makeFolders(const std::string& dir);
 std::unique_ptr<Screen> makeSettings();
 std::unique_ptr<Screen> makeSleepTimer();
+std::unique_ptr<Screen> makeVolume();
 std::unique_ptr<Screen> makePlaylistsScreen();
 std::unique_ptr<Screen> makeSearch();
 std::unique_ptr<Screen> makeTextInput(const std::string& title, const std::string& initial, bool digitsOnly,
