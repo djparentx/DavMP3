@@ -1,6 +1,7 @@
 // All screens: Now Playing, Main Menu, Equalizer, Playlist (queue), Visualizer, library browsing.
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 
 #include "ui/app.h"
 
@@ -735,12 +736,14 @@ struct ListOpts {
   std::function<std::vector<ListRow>(App&, int)> resort;  // rebuild rows for a sort mode
   std::vector<std::string> sortNames;
   bool arrowsChange = false;              // Left/Right call row.onLeft/onRight (settings)
+  bool noX = false;                       // X does nothing and is not shown in the footer
 };
 
 class ListScreen : public Screen {
  public:
   ListScreen(ListOpts o, std::vector<ListRow> rows) : o_(std::move(o)), rows_(std::move(rows)) {}
   void setSort(int s) { sort_ = s; }
+  void setSel(int s) { sel_ = std::max(0, s); first_ = 0; }  // draw() scrolls it into view
 
   void draw(App& a) override {
     Gfx& g = a.gfx;
@@ -751,7 +754,7 @@ class ListScreen : public Screen {
     bool trackSel = sel_ < (int)rows_.size() && !rows_.empty() && rows_[(size_t)sel_].isTrack;
     std::vector<Hint> h = {{a.controls.label(Act::Confirm), "Select"}, {a.controls.label(Act::Back), "Back"}};
     if (!o_.hintY.empty() || trackSel) h.push_back({a.controls.label(Act::Fav), o_.hintY.empty() ? "Favorite" : o_.hintY});
-    h.push_back({a.controls.label(Act::Random), o_.hintX.empty() ? "Random" : o_.hintX});
+    if (!o_.noX) h.push_back({a.controls.label(Act::Random), o_.hintX.empty() ? "Random" : o_.hintX});
     h.push_back({"MENU", "Menu"});
     a.drawChrome(h);
     Fx f(g);
@@ -802,6 +805,7 @@ class ListScreen : public Screen {
       case Act::Back: a.pop(); return;
       case Act::Menu: a.push(makeMainMenu()); return;
       case Act::Random:
+        if (o_.noX) return;
         if (o_.onX) o_.onX(a);
         else { a.cmd("RANDOM"); a.poll_now(); }
         return;
@@ -868,6 +872,7 @@ static std::unique_ptr<Screen> savePresetScreen(App& a) {  // asks which slot ge
   ListOpts o;
   o.title = "Save preset to...";
   o.icon = Icon::Eq;
+  o.noX = true;
   return std::make_unique<ListScreen>(o, rows);
 }
 
@@ -1161,6 +1166,14 @@ std::vector<ListRow> settingsRows(App& a) {
   });
   add("Rescan library", std::to_string(a.lib.trackCount()) + " tracks", Icon::Library, [](App& ap) { ap.startScan(false); ap.toast("Scanning new and changed files"); });
   add("Full rescan", "re-read every file", Icon::Library, [](App& ap) { ap.startScan(true); ap.toast("Re-reading every file"); });
+  add("Logging", onOff(logEnabled()), Icon::Note, [](App& ap) {
+    bool on = !logEnabled();
+    ap.settings.setBool("logging", on);
+    ap.saveSettings();
+    ap.cmd(std::string("LOGGING\t") + (on ? "on" : "off"));
+    logEnable(on);
+    ap.toast(on ? "Logging on" : "Logging off");
+  });
   add("About", "DavMP3 1.0.0", Icon::Note, [](App& ap) { ap.toast("DavMP3 1.0.0, engine davmp3d + UI davmp3"); });
   return rows;
 }
@@ -1305,76 +1318,191 @@ std::unique_ptr<Screen> makeLibraryRoot() {
   return std::make_unique<ListScreen>(o, rows);
 }
 
-std::unique_ptr<Screen> makeFolders(const std::string& dir) {
-  return std::make_unique<Deferred>([dir](App& a) {
-    const std::string root = a.settings.get("music_dir", "/roms/music");
-    auto entries = a.lib.listDir(dir);
-    std::vector<Track> files;
-    for (auto& e : entries) if (!e.isDir) files.push_back(e.track);
-    auto shared = std::make_shared<std::vector<Track>>(files);
+// ---------------------------------------------------------------- folder browser (file manager style)
+namespace {
+
+namespace fsys = std::filesystem;
+
+struct FsEntry { std::string name; bool dir = false; };
+
+std::string normDir(std::string d) {
+  while (d.size() > 1 && d.back() == '/') d.pop_back();
+  return d.empty() ? "/" : d;
+}
+std::string parentOf(const std::string& d) {
+  size_t p = d.rfind('/');
+  return p == std::string::npos || p == 0 ? "/" : d.substr(0, p);
+}
+std::string baseOf(const std::string& d) { return d.substr(d.rfind('/') == std::string::npos ? 0 : d.rfind('/') + 1); }
+std::string childOf(const std::string& d, const std::string& n) { return (d == "/" ? std::string() : d) + "/" + n; }
+
+// Folders and playable audio files of one directory (dot-entries hidden). False if it cannot be read.
+bool listFs(const std::string& dir, std::vector<FsEntry>& out) {
+  std::error_code ec;
+  fsys::directory_iterator it(dir, fsys::directory_options::skip_permission_denied, ec);
+  if (ec) return false;
+  for (fsys::directory_iterator end; it != end; it.increment(ec)) {
+    if (ec) break;
+    std::string n = it->path().filename().string();
+    if (n.empty() || n[0] == '.') continue;
+    std::error_code e2;
+    if (it->is_directory(e2)) out.push_back({n, true});
+    else if (it->is_regular_file(e2) && isAudioFile(n)) out.push_back({n, false});
+  }
+  std::sort(out.begin(), out.end(), [](const FsEntry& x, const FsEntry& y) {
+    if (x.dir != y.dir) return x.dir;
+    return lower(x.name) < lower(y.name);
+  });
+  return true;
+}
+
+Track trackFor(App& a, const std::string& path) {
+  Track t;
+  if (a.lib.trackByPath(path, t)) return t;
+  t = Track{};
+  t.path = path;
+  std::string n = baseOf(path);
+  size_t dot = n.rfind('.');
+  t.title = dot == std::string::npos ? n : n.substr(0, dot);
+  return t;
+}
+
+// Every audio file in a folder and all its subfolders (hidden folders skipped, capped at 5000).
+std::vector<Track> collectAudio(App& a, const std::string& dir) {
+  std::vector<std::string> paths;
+  std::error_code ec;
+  fsys::recursive_directory_iterator it(dir, fsys::directory_options::skip_permission_denied, ec), end;
+  for (; !ec && it != end && paths.size() < 5000; it.increment(ec)) {
+    std::string n = it->path().filename().string();
+    std::error_code e2;
+    if (!n.empty() && n[0] == '.') { if (it->is_directory(e2)) it.disable_recursion_pending(); continue; }
+    if (it->is_regular_file(e2) && isAudioFile(n)) paths.push_back(it->path().string());
+  }
+  std::sort(paths.begin(), paths.end(), [](const std::string& x, const std::string& y) { return lower(x) < lower(y); });
+  std::vector<Track> out;
+  for (auto& p : paths) out.push_back(trackFor(a, p));
+  return out;
+}
+
+class FolderBrowser : public Screen {
+ public:
+  explicit FolderBrowser(std::string start) : dir_(normDir(std::move(start))) {}
+  void draw(App& a) override { ensure(a); inner_->draw(a); }
+  void input(App& a, const InputEvent& e) override {
+    ensure(a);
+    inner_->input(a, e);
+    if (!goto_.empty()) {  // navigation requested by a row: done here, after the list has finished with the key
+      std::string target = std::move(goto_), sel = std::move(gotoSel_);
+      goto_.clear();
+      gotoSel_.clear();
+      std::vector<FsEntry> probe;
+      if (!listFs(target, probe)) { a.toast("Cannot open " + baseOf(target)); return; }
+      dir_ = target;
+      build(a, sel);
+    }
+  }
+
+ private:
+  void ensure(App& a) {
+    if (inner_) return;
+    std::vector<FsEntry> probe;
+    if (!listFs(dir_, probe)) dir_ = "/";
+    build(a, "");
+  }
+
+  void build(App& a, const std::string& selectName) {
+    std::vector<FsEntry> entries;
+    listFs(dir_, entries);
     std::vector<ListRow> rows;
-    (void)root;
-    // Navigation is by path, not by the screen stack, so "up" works from anywhere and only stops at "/".
-    const bool atTop = dir.empty() || dir == "/";
-    std::string parent = dir;
-    while (parent.size() > 1 && parent.back() == '/') parent.pop_back();
-    parent = parent.rfind('/') == std::string::npos || parent.rfind('/') == 0 ? "/" : parent.substr(0, parent.rfind('/'));
-    auto goUp = [parent, atTop](App& ap) {
-      if (atTop) { ap.toast("Already at the top folder"); return; }
-      ap.pop();
-      ap.push(makeFolders(parent));
-    };
-    if (!atTop) {
+    std::vector<std::string> names;
+    auto files = std::make_shared<std::vector<Track>>();
+    for (auto& e : entries) if (!e.dir) files->push_back(trackFor(a, childOf(dir_, e.name)));
+
+    if (dir_ != "/") {
       ListRow up;
       up.label = ".. (up one level)";
       up.icon = Icon::Folder;
-      up.onConfirm = goUp;
+      up.onConfirm = [this](App&) { up_(); };
       rows.push_back(up);
+      names.push_back("..");
     }
     ListRow pf;
     pf.label = "<Play Folder>";
-    pf.sub = "queue everything in here";
+    pf.sub = "this folder and subfolders";
     pf.icon = Icon::Play;
-    pf.onConfirm = [dir](App& ap) {
-      auto ts = ap.lib.tracksUnder(dir);
-      if (ts.empty()) { ap.toast("No tracks in this folder"); return; }
+    const std::string here = dir_;
+    pf.onConfirm = [here](App& ap) {
+      auto ts = collectAudio(ap, here);
+      if (ts.empty()) { ap.toast("No music in this folder"); return; }
       ap.playTracks(ts, 0);
-      ap.popToRoot();
+      ap.toast("Playing " + std::to_string(ts.size()) + " tracks");
     };
-    pf.onY = [dir](App& ap) { addToPlaylistFlow(ap, toEntries(ap.lib.tracksUnder(dir))); };
+    pf.onY = [here](App& ap) { addToPlaylistFlow(ap, toEntries(collectAudio(ap, here))); };
     rows.push_back(pf);
-    size_t ti = 0;
+    names.push_back("<Play Folder>");
+
+    size_t fi = 0;
     for (auto& e : entries) {
       ListRow r;
-      r.label = e.name;
-      if (e.isDir) {
+      names.push_back(e.name);
+      if (e.dir) {
+        const std::string child = childOf(dir_, e.name);
+        r.label = e.name;
         r.icon = Icon::Folder;
-        std::string sub = (dir == "/" ? std::string() : (dir.back() == '/' ? dir.substr(0, dir.size() - 1) : dir)) + "/" + e.name;
-        r.onConfirm = [sub](App& ap) { ap.push(makeFolders(sub)); };
-        r.onY = [sub](App& ap) { addToPlaylistFlow(ap, toEntries(ap.lib.tracksUnder(sub))); };
+        r.onConfirm = [this, child](App&) { goto_ = child; };
+        r.onY = [child](App& ap) { addToPlaylistFlow(ap, toEntries(collectAudio(ap, child))); };
       } else {
+        const Track t = (*files)[fi];
+        const size_t idx = fi++;
+        r.label = t.title.empty() ? e.name : t.title;
+        r.sub = (t.artist.empty() ? std::string() : t.artist + "   ") + (t.durMs ? fmtTime(t.durMs) : std::string());
         r.icon = Icon::Note;
-        r.label = e.track.title.empty() ? e.name : e.track.title;
-        r.sub = e.track.artist + "   " + fmtTime(e.track.durMs);
         r.isTrack = true;
-        r.entry = {e.track.path, e.track.title, e.track.artist, e.track.durMs / 1000};
-        size_t idx = ti++;
-        r.onConfirm = [shared, idx](App& ap) { ap.playTracks(*shared, (int)idx); ap.popToRoot(); };
-        Track t = e.track;
+        r.entry = {t.path, t.title, t.artist, t.durMs / 1000};
+        r.onConfirm = [files, idx](App& ap) {
+          ap.playTracks(*files, (int)idx);
+          ap.toast("Playing: " + ((*files)[idx].title.empty() ? std::string("track") : (*files)[idx].title));
+        };
         r.onY = [t](App& ap) { addToPlaylistFlow(ap, toEntries({t})); };
       }
       rows.push_back(r);
     }
-    std::string name = dir.substr(dir.rfind('/') == std::string::npos ? 0 : dir.rfind('/') + 1);
+
     ListOpts o;
-    o.title = name.empty() ? "Folders" : name;
     o.icon = Icon::Folder;
-    o.empty = "No music found here";
+    o.empty = "No folders or audio files here";
     o.hintX = "Up one level";
     o.hintY = "Add to playlist";
-    o.onX = goUp;
-    return std::make_unique<ListScreen>(o, rows);
-  });
-}
+    o.onX = [this](App& ap) {
+      if (dir_ == "/") ap.toast("Already at the top folder");
+      else up_();
+    };
+    // Title is the path; when it is too long the left part is cut: ".../Music/Rock"
+    std::string title = dir_;
+    const int maxW = a.gfx.W - a.gfx.px(260);
+    while (a.gfx.textW(title, Font::Time) > maxW && title.size() > 8) {
+      size_t sl = title.find('/', title.size() > 3 && title.compare(0, 4, ".../") == 0 ? 4 : 1);
+      if (sl == std::string::npos) break;
+      title = ".../" + title.substr(sl + 1);
+    }
+    o.title = title;
+    auto scr = std::make_unique<ListScreen>(o, rows);
+    for (size_t i = 0; i < names.size(); i++)
+      if (!selectName.empty() && names[i] == selectName) { scr->setSel((int)i); break; }
+    inner_ = std::move(scr);
+  }
+
+  void up_() {
+    goto_ = parentOf(dir_);
+    gotoSel_ = baseOf(dir_);  // the cursor lands on the folder we came from
+  }
+
+  std::string dir_, goto_, gotoSel_;
+  std::unique_ptr<ListScreen> inner_;
+};
+
+}  // namespace
+
+std::unique_ptr<Screen> makeFolders(const std::string& dir) { return std::make_unique<FolderBrowser>(dir); }
 
 }  // namespace dav

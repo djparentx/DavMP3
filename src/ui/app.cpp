@@ -86,6 +86,7 @@ bool App::init(const Options& o) {
   }
 
   settings.load(dataDir() + "/settings.ini");
+  logEnable(settings.getBool("logging", false));
   controls.load(dataDir() + "/controls.cfg", esInvertButtons());
   controls.l1r1Tracks = settings.getBool("l1r1_tracks", false);
   for (int i = 0; i < SDL_NumJoysticks(); i++) SDL_JoystickOpen(i);
@@ -274,11 +275,28 @@ void App::startScan(bool full) {
 // ---------------------------------------------------------------- screens / input
 
 void App::push(std::unique_ptr<Screen> s) {
+  if (dispatching_) {
+    auto h = std::make_shared<std::unique_ptr<Screen>>(std::move(s));
+    pendingOps_.push_back([this, h] { stack_.push_back(std::move(*h)); epoch++; });
+    return;
+  }
   stack_.push_back(std::move(s));
   epoch++;
 }
 void App::pop() {
+  if (dispatching_) {
+    pendingOps_.push_back([this] { pop(); });
+    return;
+  }
   if (stack_.size() > 1) stack_.pop_back();
+  epoch++;
+}
+void App::popToRoot() {
+  if (dispatching_) {
+    pendingOps_.push_back([this] { popToRoot(); });
+    return;
+  }
+  while (stack_.size() > 1) stack_.pop_back();
   epoch++;
 }
 void App::toast(const std::string& m) {
@@ -298,7 +316,14 @@ void App::handleInput(const InputEvent& e) {
     poll(true);
     return;
   }
-  if (Screen* t = top()) t->input(*this, e);
+  if (Screen* t = top()) {
+    dispatching_ = true;
+    t->input(*this, e);
+    dispatching_ = false;
+    auto ops = std::move(pendingOps_);  // apply screen changes now that the callback has returned
+    pendingOps_.clear();
+    for (auto& op : ops) op();
+  }
 }
 
 int App::run() {

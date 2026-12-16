@@ -140,10 +140,14 @@ In track lists, **L1 / R1** change the sort (Title, Artist, Album, Track number)
 
 ### Folders
 
-- The `.. (up one level)` row and **X** both go up one folder, all the way to `/`. At `/` there is nothing above, so X only shows a message. Only folders that contain library tracks are listed. B goes back to the previous screen.
-- `<Play Folder>` row adds every track of the current folder to the queue (it only queues; it does not start playing and does not save a playlist).
-- **A** on a folder opens it, **A** on a track plays it (the queue becomes the tracks in that folder).
-- **Y** adds the highlighted track, or the whole folder when a folder row is highlighted, to a playlist you pick (or a new one).
+A file browser for the real filesystem, like a file manager. It always starts in the music folder from Settings (`/roms/music` by default) and stays on one screen. You can go up as far as `/`. Only folders and compatible audio files (`.mp3 .flac .ogg .opus .wav .aac .m4a`) are shown; names starting with a dot are hidden. The title shows the current path.
+
+- **A** on a folder opens it. **A** on `.. (up one level)` or **X** goes up one folder. The cursor lands on the folder you just left. At `/` there is nothing above, so X only shows a message.
+- **B** leaves Folders (back to the previous screen). Moving through folders never leaves the screen.
+- **A** on a track plays it; the queue becomes all the audio files in that folder, starting at that track. You stay in Folders.
+- **`<Play Folder>`** plays every audio file in this folder and all subfolders (up to 5000), in path order.
+- **Y** adds the highlighted track, or the whole folder (with subfolders) when a folder is highlighted, to a playlist you pick (or a new one).
+- Titles and artists come from the library when the file has been scanned; otherwise the file name is shown.
 
 ### Playlists
 
@@ -179,6 +183,7 @@ Left/Right or A change the highlighted row.
 | Audio device (ALSA) | ALSA device name (default `default`). Takes effect after Exit and a restart. |
 | Rescan library | Scan new and changed files |
 | Full rescan | Re-read every file |
+| Logging | Off by default. When On, `davmp3d.log` and `davmp3.log` (and `davmp3.stderr.log`) are written to `/opt/davmp3` |
 | About | Version |
 
 ## Features in detail
@@ -228,7 +233,7 @@ EmulationStation keeps its settings in memory, so the launcher has to restart Em
 
 ### settings.ini keys
 
-`music_dir`, `playlists_dir`, `scan_on_start` (true/false), `l1r1_tracks` (true/false), `scroll_titles` (true/false, default true), `audio_device`, `visualization` (Spectrum, Bars, Oscilloscope, VU Meter), `route_speaker`, `route_headphones`. The Settings screen writes these. You can also edit the file with the player closed.
+`music_dir`, `playlists_dir`, `scan_on_start` (true/false), `l1r1_tracks` (true/false), `scroll_titles` (true/false, default true), `logging` (true/false, default false), `audio_device`, `visualization` (Spectrum, Bars, Oscilloscope, VU Meter), `route_speaker`, `route_headphones`. The Settings screen writes these. You can also edit the file with the player closed.
 
 ### controls.cfg
 
@@ -240,13 +245,15 @@ Written the first time the player starts. Each line is `name=number`, where the 
 
 ## Logs and troubleshooting
 
-Logs are written to `/opt/davmp3/`:
+**Logging is off by default**, so no log files are written. To report a problem, first turn it on in Settings > Logging (the `logging` key in `settings.ini`), repeat the problem, then send the log files. Switching it on takes effect at once for both programs. Turn it off again afterwards.
+
+When on, logs are written to `/opt/davmp3/`:
 
 - `davmp3d.log`: engine (audio output, route changes, memory use, visualizer timing).
 - `davmp3.log`: screen app.
 - `davmp3.stderr.log`: errors from the launcher.
 
-If you report a problem, send these three files.
+Send these three files with a problem report. (`davmp3.stderr.log` is only written by the launcher when logging was on at launch.)
 
 - **Nothing happens when launching**: check `davmp3.stderr.log`. "Permission denied" means the program files lost their execute bit; the launcher fixes this, but the launcher itself must be executable.
 - **No sound**: check the route lines in `davmp3d.log`. The output path can be changed with `route_speaker` and `route_headphones` in `settings.ini`.

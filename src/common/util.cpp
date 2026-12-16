@@ -1,11 +1,13 @@
 #include "common/util.h"
 
 #include <fcntl.h>
+#include <atomic>
 #include <sys/stat.h>
 #include <unistd.h>
 
 #include <algorithm>
 #include <chrono>
+#include <atomic>
 #include <cstdarg>
 #include <cerrno>
 #include <cstdio>
@@ -195,14 +197,28 @@ bool Ini::getBool(const std::string& k, bool def) const {
 // ---- logging ----
 static FILE* g_log = nullptr;
 static std::mutex g_logMu;
+static std::string g_logPath;
+static std::atomic<bool> g_logOn{false};  // logging is off until switched on
 
 void logOpen(const std::string& file) {
   std::lock_guard<std::mutex> l(g_logMu);
   if (g_log) fclose(g_log);
-  g_log = fopen(file.c_str(), "a");
+  g_log = nullptr;
+  g_logPath = file;
+  if (g_logOn) g_log = fopen(file.c_str(), "a");
 }
 
+void logEnable(bool on) {
+  std::lock_guard<std::mutex> l(g_logMu);
+  g_logOn = on;
+  if (on && !g_log && !g_logPath.empty()) g_log = fopen(g_logPath.c_str(), "a");
+  if (!on && g_log) { fclose(g_log); g_log = nullptr; }
+}
+
+bool logEnabled() { return g_logOn; }
+
 void logf(const char* fmt, ...) {
+  if (!g_logOn) return;
   char msg[1024];
   va_list ap;
   va_start(ap, fmt);

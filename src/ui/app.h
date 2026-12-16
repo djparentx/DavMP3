@@ -112,9 +112,11 @@ class App {
   VisData vis;
   bool demo = false;
 
+  // While a button press is being handled, screen changes are queued and applied afterwards, so a screen
+  // is never destroyed while its own callback is still running.
   void push(std::unique_ptr<Screen> s);
   void pop();
-  void popToRoot() { while (stack_.size() > 1) stack_.pop_back(); epoch++; }
+  void popToRoot();
   uint32_t epoch = 0;  // bumps on every push/pop so list screens can refresh themselves
   Screen* top() { return stack_.empty() ? nullptr : stack_.back().get(); }
   void toast(const std::string& msg);
@@ -162,6 +164,8 @@ class App {
   SDL_Window* win_ = nullptr;
   SDL_Renderer* ren_ = nullptr;
   std::vector<std::unique_ptr<Screen>> stack_;
+  bool dispatching_ = false;
+  std::vector<std::function<void()>> pendingOps_;
   bool quit_ = false;
   int64_t lastPoll_ = 0, lastVisPoll_ = 0, lastPollPos_ = 0;
   std::string toast_;

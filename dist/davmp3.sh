@@ -8,7 +8,11 @@ chmod +x "$APP/davmp3" "$APP/davmp3d" "$APP/davmp3ctl" "$APP/es-music.sh" 2>/dev
 export HOME=/home/ark DAVMP3_ASSETS="$APP/assets" SDL_VIDEODRIVER=KMSDRM
 export LD_LIBRARY_PATH="$APP/lib:$LD_LIBRARY_PATH"
 mkdir -p "$(dirname "$ORIG")"
-"$APP/davmp3" > /dev/null 2>> "$APP/davmp3.stderr.log"
+if grep -qiE '^logging *= *(true|1|on|yes)' /home/ark/.local/share/DavMP3/settings.ini 2>/dev/null; then
+  "$APP/davmp3" > /dev/null 2>> "$APP/davmp3.stderr.log"
+else
+  "$APP/davmp3" > /dev/null 2>&1   # logging is off by default (Settings > Logging)
+fi
 for i in 1 2 3 4 5 6 7 8; do pgrep -x davmp3d >/dev/null || break; sleep 0.25; done
 sudo systemctl restart ogage &
 printf "\033c" >> /dev/tty1

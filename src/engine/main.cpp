@@ -21,6 +21,11 @@ static void onSig(int) { g_stop = 1; }
 int main() {
   mkdirs(dataDir());
   logOpen(logDir() + "/davmp3d.log");
+  {
+    Ini s0;  // logging is off unless settings.ini says logging=true
+    s0.load(dataDir() + "/settings.ini");
+    logEnable(s0.getBool("logging", false));
+  }
   logf("davmp3d starting (pid %d)", (int)getpid());
 
   // Another engine already running? Then leave it alone.

@@ -52,7 +52,9 @@ class Ini {
 };
 
 // ---- logging ----
-void logOpen(const std::string& file);
+void logOpen(const std::string& file);  // sets the log file; nothing is written until logEnable(true)
+void logEnable(bool on);                // settings.ini "logging" (default off)
+bool logEnabled();
 void logf(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
 // ---- backlight (screen off needs no root: brightness is group-writable) ----

@@ -875,6 +875,10 @@ std::string Engine::handle(const std::string& line) {
     }
     return ok();
   }
+  if (cmd == "LOGGING") {  // LOGGING on|off: switch the log files on or off at runtime
+    logEnable(parseOnOff(arg(1)));
+    return ok();
+  }
   if (cmd == "SLEEPDISPLAY") {
     std::lock_guard<std::mutex> l(mu_);
     sleepDisplayOff_ = parseOnOff(arg(1));
