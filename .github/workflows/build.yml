@@ -9,7 +9,7 @@ jobs:
   build-arm64:
     # Native arm64 runner; the build itself runs in Debian Trixie, same as DavOS.
     runs-on: ubuntu-24.04-arm
-    container: debian:trixie
+    container: public.ecr.aws/docker/library/debian:trixie
     steps:
       - name: Install build dependencies
         run: |
