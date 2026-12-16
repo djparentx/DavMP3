@@ -45,6 +45,12 @@ void drawIcon(Gfx& g, Icon ic, R b, Col c) {
       g.rrect({(int)P(0.08f, 0.52f).x, (int)P(0.08f, 0.52f).y, (int)(u * 0.2f), (int)(u * 0.38f)}, (int)(u * 0.07f), c);
       g.rrect({(int)P(0.72f, 0.52f).x, (int)P(0.72f, 0.52f).y, (int)(u * 0.2f), (int)(u * 0.38f)}, (int)(u * 0.07f), c);
       break;
+    case Icon::Up:  // corner arrow: from the right, turn up, arrowhead pointing up
+      L(0.95f, 0.82f, 0.32f, 0.82f, th * 2.2f);
+      L(0.32f, 0.82f, 0.32f, 0.14f, th * 2.2f);
+      L(0.32f, 0.12f, 0.08f, 0.36f, th * 2.2f);
+      L(0.32f, 0.12f, 0.56f, 0.36f, th * 2.2f);
+      break;
     case Icon::Folder:
       g.rrect({(int)P(0.05f, 0.2f).x, (int)P(0.05f, 0.2f).y, (int)(u * 0.4f), (int)(u * 0.2f)}, (int)(u * 0.05f), c);
       g.rrect({(int)P(0.05f, 0.3f).x, (int)P(0.05f, 0.3f).y, (int)(u * 0.9f), (int)(u * 0.55f)}, (int)(u * 0.07f), c);

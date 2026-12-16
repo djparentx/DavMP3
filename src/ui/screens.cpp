@@ -1421,7 +1421,7 @@ class FolderBrowser : public Screen {
     if (dir_ != "/") {
       ListRow up;
       up.label = ".. (up one level)";
-      up.icon = Icon::Folder;
+      up.icon = Icon::Up;
       up.onConfirm = [this](App&) { up_(); };
       rows.push_back(up);
       names.push_back("..");

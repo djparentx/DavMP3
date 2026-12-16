@@ -96,7 +96,7 @@ class Gfx {
 
 enum class Icon {
   Note, Speaker, Headphones, Prev, Next, Play, Pause, Folder, List, Gear, Eq, Shuffle, Repeat, Clock, Gapless,
-  Crossfade, Bars, Library, Minimize, Exit, Heart, Search, Disc
+  Crossfade, Bars, Library, Minimize, Exit, Heart, Search, Disc, Up
 };
 void drawIcon(Gfx& g, Icon ic, R box, Col c);
 void drawButtonGlyph(Gfx& g, const std::string& letter, int cx, int cy, int radius);  // A/B/X/Y circle
