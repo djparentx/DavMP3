@@ -31,6 +31,8 @@ The `davmp3` folder contains: `davmp3`, `davmp3d`, `davmp3ctl`, `es-music.sh` an
 
 ## Starting, minimizing and exiting
 
+**Dependency check.** On every launch `DavMP3.sh` runs `ldd` on `davmp3` and `davmp3d`. If a library is missing it installs the matching Debian package with `sudo -n apt-get install` (needs internet and passwordless sudo). If it can't, it shows the reason on the console for 10 seconds, writes it to `davmp3/dependency-error.txt`, and exits. Libraries checked: SDL2, SDL2_ttf, SQLite, zlib, FFmpeg (avformat, avcodec, avutil, swscale, swresample) and ALSA.
+
 Start DavMP3 from the Ports menu in EmulationStation (`DavMP3.sh`). The screen app starts the engine if it is not already running.
 
 - **Minimize** (Menu, then Minimize): the screen app closes and you return to EmulationStation. The engine keeps playing. EmulationStation's own background music is switched off while DavMP3 plays (see [EmulationStation music](#emulationstation-background-music)).

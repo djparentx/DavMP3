@@ -6,6 +6,26 @@ CFG=/home/ark/.emulationstation/es_settings.cfg
 ORIG=/home/ark/.local/share/DavMP3/es_music.orig
 cd "$APP" || exit 1
 chmod +x "$APP/davmp3" "$APP/davmp3d" "$APP/davmp3ctl" "$APP/es-music.sh" 2>/dev/null
+# ---- dependencies: checked on every launch; installs what is missing or explains why it can't
+declare -A PKG=(
+  [libSDL2-2.0.so.0]=libsdl2-2.0-0       [libSDL2_ttf-2.0.so.0]=libsdl2-ttf-2.0-0
+  [libsqlite3.so.0]=libsqlite3-0         [libz.so.1]=zlib1g
+  [libavformat.so.61]=libavformat61      [libavcodec.so.61]=libavcodec61
+  [libavutil.so.59]=libavutil59          [libswscale.so.8]=libswscale8
+  [libswresample.so.5]=libswresample5    [libasound.so.2]=libasound2t64 )
+say() { printf '\033c\n\n  %s\n' "$*" >> /dev/tty1; }
+missing_libs() { ldd "$APP/davmp3" "$APP/davmp3d" 2>/dev/null | awk '/not found/ {print $1}' | sort -u; }
+fail() { say "DavMP3 cannot start: $*"; echo "$*" > "$APP/dependency-error.txt"; sleep 10; exit 1; }
+libs=$(missing_libs)
+if [ -n "$libs" ]; then
+  pk=(); for l in $libs; do [ -n "${PKG[$l]}" ] && pk+=("${PKG[$l]}") || fail "missing library $l, not in the install list"; done
+  say "DavMP3: installing missing packages: ${pk[*]}"
+  sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${pk[@]}" >> /dev/tty1 2>&1 \
+    || fail "could not install ${pk[*]}. Connect to the internet (or allow sudo without a password) and try again, or run: sudo apt-get install ${pk[*]}"
+  [ -z "$(missing_libs)" ] || fail "still missing after install: $(missing_libs | tr '\n' ' ')"
+  printf '\033c' >> /dev/tty1
+fi
+rm -f "$APP/dependency-error.txt"
 export HOME=/home/ark DAVMP3_ASSETS="$APP/assets" SDL_VIDEODRIVER=KMSDRM
 export LD_LIBRARY_PATH="$APP/lib:$LD_LIBRARY_PATH"
 mkdir -p "$(dirname "$ORIG")"
