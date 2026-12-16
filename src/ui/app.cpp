@@ -88,7 +88,7 @@ bool App::init(const Options& o) {
   settings.load(dataDir() + "/settings.ini");
   logEnable(settings.getBool("logging", false));
   controls.load(dataDir() + "/controls.cfg", esInvertButtons());
-  controls.l1r1Tracks = settings.getBool("l1r1_tracks", false);
+  controls.l1r1Tracks = settings.getBool("l1r1_tracks", true);
   controls.stickVolume = settings.getBool("stick_volume", true);
   theme::apply(settings.getInt("theme", 0));
   controls.stickSeek = settings.getBool("stick_seek", true);
