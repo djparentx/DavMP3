@@ -45,12 +45,18 @@ void drawIcon(Gfx& g, Icon ic, R b, Col c) {
       g.rrect({(int)P(0.08f, 0.52f).x, (int)P(0.08f, 0.52f).y, (int)(u * 0.2f), (int)(u * 0.38f)}, (int)(u * 0.07f), c);
       g.rrect({(int)P(0.72f, 0.52f).x, (int)P(0.72f, 0.52f).y, (int)(u * 0.2f), (int)(u * 0.38f)}, (int)(u * 0.07f), c);
       break;
-    case Icon::Up:  // corner arrow: from the right, turn up, arrowhead pointing up
-      L(0.95f, 0.82f, 0.32f, 0.82f, th * 2.2f);
-      L(0.32f, 0.82f, 0.32f, 0.14f, th * 2.2f);
-      L(0.32f, 0.12f, 0.08f, 0.36f, th * 2.2f);
-      L(0.32f, 0.12f, 0.56f, 0.36f, th * 2.2f);
+    case Icon::Up: {  // supplied "corner up right" arrow, rotated 90 deg counter-clockwise
+      static const float pv[11][2] = {{22, 30}, {47.75f, 30}, {36.75f, 19}, {48.25f, 19}, {62.25f, 33}, {47.25f, 48},
+                                      {36.75f, 48}, {47.75f, 37}, {29, 37}, {29, 59}, {22, 59}};
+      static const int tri[9][3] = {{1, 2, 3}, {1, 3, 4}, {0, 1, 4}, {4, 5, 6}, {4, 6, 7}, {0, 4, 7}, {0, 7, 8}, {10, 0, 8}, {8, 9, 10}};
+      SDL_FPoint q[11];
+      for (int i = 0; i < 11; i++) {  // (dx, dy) -> (dy, -dx) is a 90 degree counter-clockwise turn on screen
+        float dx = pv[i][0] - 42.125f, dy = pv[i][1] - 39.f;
+        q[i] = P(0.5f + dy / 44.f, 0.5f - dx / 44.f);
+      }
+      for (auto& t : tri) g.poly({q[t[0]], q[t[1]], q[t[2]]}, c);
       break;
+    }
     case Icon::Folder:
       g.rrect({(int)P(0.05f, 0.2f).x, (int)P(0.05f, 0.2f).y, (int)(u * 0.4f), (int)(u * 0.2f)}, (int)(u * 0.05f), c);
       g.rrect({(int)P(0.05f, 0.3f).x, (int)P(0.05f, 0.3f).y, (int)(u * 0.9f), (int)(u * 0.55f)}, (int)(u * 0.07f), c);
