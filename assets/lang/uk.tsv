@@ -1,0 +1,207 @@
+# DavMP3 translation: English text <TAB> translation. {1} {2} are filled in by the program.
+{1} min	{1} хв
+{1} s	{1} с
+{1} Tracks	{1} треків
+{1} tracks	{1} треків
+{1} albums, {2} tracks	{1} альбомів, {2} треків
+{1} bands	{1} смуг
+{1} min left	залишилось {1} хв
+{1} minutes	{1} хвилин
+Sleep timer: {1}	Таймер сну: {1}
+L1/R1 sort: {1}	Сортування L1/R1: {1}
+Sort: {1}	Сортування: {1}
+Save to Custom {1}	Зберегти як Свій {1}
+Saved to Custom {1}	Збережено як Свій {1}
+Added {1} to {2}	Додано {1} до {2}
+Saved playlist {1}	Плейлист {1} збережено
+Removed from {1}	Видалено з {1}
+Add {1} track to...	Додати {1} трек до...
+Add {1} tracks to...	Додати {1} треків до...
+Search: {1}	Пошук: {1}
+No matches for "{1}"	Нічого не знайдено за запитом «{1}»
+Cannot open {1}	Не вдається відкрити {1}
+Playing {1} tracks	Відтворення {1} треків
+Playing: {1}	Грає: {1}
+Delete playlist "{1}"?	Видалити плейлист «{1}»?
+Volume {1}%	Гучність {1}%
+Scanning {1}	Сканування {1}
+Repeat: {1}	Повтор: {1}
+EQ: {1}	EQ: {1}
+{1} type   {2} delete   {3} space   Start OK   {4} cancel	{1} ввід   {2} видалити   {3} пробіл   Start OK   {4} скасувати
+{1} Yes	{1} Так
+{1} No	{1} Ні
+Auto ({1})	Авто ({1})
+Playlist	Плейлист
+track	трек
+active now	активно
++ New playlist from queue	+ Новий плейлист із черги
++ New playlist...	+ Новий плейлист...
+.. (up one level)	.. (на рівень вище)
+About	Про програму
+Add to playlist	Додати до плейлиста
+Added to Favorites	Додано до обраного
+Album	Альбом
+Albums	Альбоми
+All Tracks	Усі треки
+All	Усе
+Already at the top folder	Уже в кореневій теці
+Artist	Виконавець
+Artists	Виконавці
+Audio Output	Вивід звуку
+Audio device (ALSA)	Аудіопристрій (ALSA)
+Audio	Звук
+Auto (follow system)	Авто (як у системі)
+Back	Назад
+Bars	Стовпці
+Bass	Низькі
+Cancel	Скасувати
+Change Preset	Змінити пресет
+Charging	Заряджання
+Classical	Класика
+Clear the whole queue?	Очистити всю чергу?
+Close Playlist	Закрити плейлист
+Controls	Керування
+Could not delete	Не вдалося видалити
+Could not rename	Не вдалося перейменувати
+Could not write Favorites.m3u8	Не вдалося записати Favorites.m3u8
+Could not write the playlist	Не вдалося записати плейлист
+Crossfade	Кросфейд
+Custom	Свій
+Custom 1	Свій 1
+Custom 2	Свій 2
+Custom duration...	Свій час...
+Dark	Темна
+Default	Типова
+Del	Вид.
+Deleted	Видалено
+Dim	Затемнення
+EQ is off. Turn it on in Menu > Equalizer	Еквалайзер вимкнено. Увімкніть у Меню > Еквалайзер
+Empty playlist	Порожній плейлист
+End of current track	Кінець поточного треку
+End of track	Кінець треку
+Enter 1 to 1440 minutes	Введіть від 1 до 1440 хвилин
+Equalizer bands	Смуги еквалайзера
+Equalizer	Еквалайзер
+Exit	Вихід
+Favorite	Обране
+Favorites	Обране
+Flat	Плоский
+Folders	Теки
+Full Rescan	Повне пересканування
+Full rescan	Повне пересканування
+Gapless Playback	Без пауз між треками
+Headphone EQ preset	Пресет EQ для навушників
+Headphones detected	Навушники виявлено
+Headphones	Навушники
+High Mid	Верхні середні
+Invalid name	Недопустиме ім'я
+Jazz	Джаз
+L1 move   Select+Y remove   Select+X clear	L1 перемістити   Select+Y прибрати   Select+X очистити
+L1/R1 = Previous/Next	L1/R1 = Назад/Далі
+Left stick = seek	Лівий стик = перемотування
+Left/Right change   B close	Вліво/Вправо змінити   B закрити
+Left/Right: style    Select or B: back	Вліво/Вправо: стиль    Select або B: назад
+Library	Бібліотека
+Light	Світла
+Logging off	Журнал вимкнено
+Logging on	Журнал увімкнено
+Logging	Журнал
+Low Mid	Нижні середні
+Main Menu	Головне меню
+Manual	Вручну
+Menu	Меню
+Mid	Середні
+Minimize	Згорнути
+Moving: Up/Down, A to drop	Переміщення: Вгору/Вниз, A щоб відпустити
+Music folder set; scanning	Теку з музикою задано; сканування
+Music folder	Тека з музикою
+New playlist name	Назва нового плейлиста
+Next	Далі
+No albums yet	Альбомів поки немає
+No artists yet. Menu > Library > Rescan Library	Виконавців поки немає. Меню > Бібліотека > Пересканувати бібліотеку
+No favorites yet. Press Y on a track.	Обраного поки немає. Натисніть Y на треку.
+No folders or audio files here	Тут немає тек і аудіофайлів
+No music in this folder	У цій теці немає музики
+No tracks. Menu > Library > Rescan Library	Треків немає. Меню > Бібліотека > Пересканувати бібліотеку
+Nothing here yet	Тут поки порожньо
+Nothing playing	Нічого не грає
+Nothing to add	Нічого додавати
+Off	Вимк.
+On	Увімк.
+One	Один
+Oscilloscope	Осцилограф
+Play / Pause	Грати / Пауза
+Play	Грати
+Playback and display	Відтворення та екран
+Playing on the speakers	Звук іде через динаміки
+Playlists folder changed	Теку плейлистів змінено
+Playlists folder	Тека плейлистів
+Playlists	Плейлисти
+Pop	Поп
+Preset:	Пресет:
+Previous	Назад
+Queue	Черга
+Random	Випадково
+Re-reading every file	Перечитуються всі файли
+Removed from Favorites	Видалено з обраного
+Rename playlist	Перейменувати плейлист
+Renamed	Перейменовано
+Repeat Mode	Режим повтору
+Rescan Library	Пересканувати бібліотеку
+Rescan library	Пересканувати бібліотеку
+Reset	Скинути
+Right stick = volume	Правий стик = гучність
+Rock	Рок
+Save Preset	Зберегти пресет
+Save as playlist	Зберегти як плейлист
+Save preset to...	Зберегти пресет до...
+Save queue as playlist	Зберегти чергу як плейлист
+Saved. Use Exit, then start DavMP3 again to apply	Збережено. Виберіть «Вихід» і знову запустіть DavMP3
+Scan on start	Сканувати під час запуску
+Scanning for new and changed files	Пошук нових і змінених файлів
+Scanning new and changed files	Сканування нових і змінених файлів
+Scroll long titles	Прокручувати довгі назви
+Search artist, album or track	Пошук виконавця, альбому або треку
+Search	Пошук
+Select	Вибрати
+Select+X rename   Select+Y delete	Select+X перейменувати   Select+Y видалити
+Select+Y remove	Select+Y прибрати
+Settings	Налаштування
+Shift	Shift
+SHIFT	SHIFT
+Shuffle	Перемішати
+Sleep Timer	Таймер сну
+Sleep timer in minutes	Таймер сну в хвилинах
+Sleep timer off	Таймер сну вимкнено
+Sleep timer turns display off	Таймер сну вимикає екран
+Sleep timer: end of track	Таймер сну: кінець треку
+Space	Пробіл
+Speaker EQ preset	Пресет EQ для динаміків
+Speaker	Динамік
+Speakers	Динаміки
+Spectrum	Спектр
+Status	Стан
+System	Система
+The queue is empty	Черга порожня
+Theme	Тема
+Title	Назва
+Track #	№ треку
+Treble	Високі
+Turn display off when done	Вимкнути екран після завершення
+Turn timer off	Вимкнути таймер
+Up one level	На рівень вище
+Use a full path starting with /	Вкажіть повний шлях, що починається з /
+VU Meter	VU-метр
+Visualization	Візуалізація
+Volume	Гучність
+re-read every file	перечитати всі файли
+this folder and subfolders	ця тека і підтеки
+<Play Folder>	<Грати теку>
+Language	Мова
+Auto	Авто
+15 min	15 хв
+30 min	30 хв
+45 min	45 хв
+60 min	60 хв
+90 min	90 хв
+120 min	120 хв

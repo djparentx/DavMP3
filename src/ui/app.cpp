@@ -1,6 +1,7 @@
 #include "ui/app.h"
 
 #include <algorithm>
+#include "common/i18n.h"
 #include <cmath>
 #include <cstdlib>
 #include <unistd.h>
@@ -92,6 +93,7 @@ bool App::init(const Options& o) {
   controls.l1r1Tracks = settings.getBool("l1r1_tracks", true);
   controls.stickVolume = settings.getBool("stick_volume", true);
   theme::apply(settings.getInt("theme", 0));
+  i18n::setLanguage(settings.get("language", "auto"), assetDir());
   dimSecs = settings.getInt("dim_seconds", 0);
   lastInput_ = nowMs();
   controls.stickSeek = settings.getBool("stick_seek", true);
@@ -159,7 +161,7 @@ void App::poll(bool force) {
   st.hp = str("hp", "Flat");
   st.route = str("route", "spk");
   st.vol = (int)num("vol", -1);
-  if (st.vol >= 0 && prevVol_ >= 0 && st.vol != prevVol_ && nowMs() - volSetAt_ > 600) toast("Volume " + std::to_string(st.vol) + "%");  // changed by the volume keys
+  if (st.vol >= 0 && prevVol_ >= 0 && st.vol != prevVol_ && nowMs() - volSetAt_ > 600) toast(i18n::f("Volume {1}%", {std::to_string(st.vol)}));  // changed by the volume keys
   prevVol_ = st.vol;
   st.sleep = str("sleep", "off");
   st.sleepDisp = num("sleepdisp", 0);
@@ -258,7 +260,7 @@ std::string App::trackAlbum() {
 
 std::string App::scanLabel() {
   if (!scanning_) return "";
-  return "Scanning " + std::to_string(scanDone_.load()) + "/" + std::to_string(scanTotal_.load());
+  return i18n::f("Scanning {1}", {std::to_string(scanDone_.load()) + "/" + std::to_string(scanTotal_.load())});
 }
 
 // ---------------------------------------------------------------- scan
@@ -330,7 +332,7 @@ void App::handleInput(const InputEvent& e) {
       noteVolumeSet();
       cmd("VOL\t" + std::to_string(v));
       st.vol = v;
-      toast("Volume " + std::to_string(v) + "%");
+      toast(i18n::f("Volume {1}%", {std::to_string(v)}));
     }
     return;
   }
@@ -597,12 +599,12 @@ void App::drawHeader() {
   if (!narrow) gfx.text("DavMP3", gfx.px(128), gfx.px(10), Font::Time, theme::text);
   int x = gfx.px((float)dw - 38);
   x -= drawBattery(x);
-  std::string rep = std::string("Repeat: ") + (st.repeat == "all" ? "All" : st.repeat == "one" ? "One" : "Off");
+  std::string rep = i18n::f("Repeat: {1}", {i18n::tr(st.repeat == "all" ? "All" : st.repeat == "one" ? "One" : "Off")});
   gfx.textRight(rep, x, ty, hf, theme::text);
   x -= gfx.textW(rep, hf) + gfx.px(30);
   gfx.fill({x, gfx.px(22), std::max(2, gfx.px(4)), gfx.px(46)}, theme::line);
   x -= gfx.px(30);
-  std::string eq = std::string("EQ: ") + (st.eq ? "On" : "Off");
+  std::string eq = i18n::f("EQ: {1}", {i18n::tr(st.eq ? "On" : "Off")});
   gfx.textRight(eq, x, ty, hf, st.eq ? theme::accent : theme::text);
   x -= gfx.textW(eq, hf) + gfx.px(30);
   gfx.fill({x, gfx.px(22), std::max(2, gfx.px(4)), gfx.px(46)}, theme::line);

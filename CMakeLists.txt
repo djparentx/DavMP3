@@ -21,6 +21,7 @@ find_package(Threads REQUIRED)
 # ---- shared pieces -------------------------------------------------------
 add_library(davcommon STATIC
   src/common/util.cpp
+  src/common/i18n.cpp
   src/common/client.cpp)
 target_include_directories(davcommon PUBLIC src)
 target_link_libraries(davcommon PUBLIC Threads::Threads)
@@ -66,6 +67,7 @@ target_link_libraries(davmp3ctl PRIVATE davcommon)
 enable_testing()
 add_executable(davmp3-tests tests/tests.cpp)
 target_link_libraries(davmp3-tests PRIVATE daveng davcore)
+target_compile_definitions(davmp3-tests PRIVATE DAVMP3_SRC="${CMAKE_SOURCE_DIR}")
 add_test(NAME unit COMMAND davmp3-tests)
 
 # ---- install -------------------------------------------------------------
