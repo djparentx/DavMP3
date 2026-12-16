@@ -90,6 +90,7 @@ bool App::init(const Options& o) {
   controls.load(dataDir() + "/controls.cfg", esInvertButtons());
   controls.l1r1Tracks = settings.getBool("l1r1_tracks", false);
   controls.stickVolume = settings.getBool("stick_volume", true);
+  theme::apply(settings.getInt("theme", 0));
   controls.stickSeek = settings.getBool("stick_seek", true);
   for (int i = 0; i < SDL_NumJoysticks(); i++) SDL_JoystickOpen(i);
 
@@ -418,7 +419,7 @@ void App::drawFrame() {
   if (!toast_.empty() && nowMs() < toastUntil_) {
     int w = gfx.textW(toast_, Font::Body) + gfx.px(60), h = gfx.px(76);
     R b{(gfx.W - w) / 2, gfx.H - gfx.px(200), w, h};
-    gfx.rrectBorder(b, gfx.px(16), gfx.px(3), theme::accent, Col{25, 26, 30, 240});
+    gfx.rrectBorder(b, gfx.px(16), gfx.px(3), theme::accent, Col{theme::bgDeep.r, theme::bgDeep.g, theme::bgDeep.b, 240});
     gfx.textCenter(toast_, b.cx(), b.y + (h - gfx.fontH(Font::Body)) / 2, Font::Body, theme::text);
   }
 }
@@ -592,7 +593,7 @@ void App::drawHeader() {
   for (int i = 4; i >= 0; i--) {
     int bh = gfx.px(14 + i * 8);
     R b{x - gfx.px(12), gfx.px(66) - bh, gfx.px(12), bh};
-    gfx.fill(b, i < filled ? theme::accent : Col{60, 90, 140});
+    gfx.fill(b, i < filled ? theme::accent : theme::btnFocus);
     x -= gfx.px(19);
   }
   x -= gfx.px(60);
@@ -635,7 +636,7 @@ void App::drawChrome(const std::vector<Hint>& hints, bool) {
 
 void App::drawTransportButton(R r, Icon ic, const std::string& label, bool focused, bool active) {
   Col border = focused ? Col{120, 190, 255} : theme::btnBorder;
-  Col fillc = focused ? Col{58, 74, 104} : theme::btnFill;
+  Col fillc = focused ? theme::btnFocus : theme::btnFill;
   gfx.rrectBorder(r, gfx.px(18), std::max(2, gfx.px(focused ? 6 : 4)), border, fillc);
   int ih = (int)(r.h * 0.42f);
   Col ic_c = active ? theme::accent : theme::text;
@@ -645,7 +646,7 @@ void App::drawTransportButton(R r, Icon ic, const std::string& label, bool focus
 }
 
 void App::drawScrollbar(R t, int first, int visible, int total) {
-  gfx.rrect(t, gfx.px(6), Col{34, 35, 38});
+  gfx.rrect(t, gfx.px(6), theme::sliderTrack);
   if (total <= visible || total == 0) return;
   int th = std::max(gfx.px(30), t.h * visible / total);
   int ty = t.y + (t.h - th) * first / std::max(1, total - visible);
@@ -687,7 +688,7 @@ void App::drawVis(R b, const std::string& mode) {
       gfx.fill(m, Col{20, 20, 22});
       int v = ch ? vis.right : vis.left;
       gfx.fill({m.x, m.y, m.w * v / 255, m.h}, v > 220 ? Col{240, 90, 80} : theme::accent);
-      gfx.text(ch ? "R" : "L", m.x - gfx.px(16), m.y, Font::Small, theme::textDim);
+      gfx.text(ch ? "R" : "L", m.x - gfx.px(16), m.y, Font::Small, Col{190, 192, 200});
     }
     return;
   }
