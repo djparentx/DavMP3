@@ -61,7 +61,7 @@ void logf(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 bool screenOff();   // remembers brightness, writes 0
 bool screenOn();    // restores remembered brightness
 bool screenIsOff();
-bool dimBacklight(std::string& original);            // writes half of the current brightness, returns the old one
+bool dimBacklight(std::string& original, int byPercent = 50);  // lowers the brightness by byPercent, returns the old one
 bool restoreBacklight(const std::string& original);  // writes it back
 
 // ---- engine client (used by UI and davmp3ctl) ----

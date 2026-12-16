@@ -95,6 +95,7 @@ bool App::init(const Options& o) {
   theme::apply(settings.getInt("theme", 0));
   i18n::setLanguage(settings.get("language", "auto"), assetDir());
   dimSecs = settings.getInt("dim_seconds", 0);
+  dimPercent = std::max(10, std::min(90, settings.getInt("dim_level", 70)));
   lastInput_ = nowMs();
   controls.stickSeek = settings.getBool("stick_seek", true);
   for (int i = 0; i < SDL_NumJoysticks(); i++) SDL_JoystickOpen(i);
@@ -390,7 +391,7 @@ int App::run() {
     if (touched || !in.empty()) noteInput();
     handlePower();
     if (dimSecs > 0 && !dimmed_ && !controls.locked && nowMs() - lastInput_ > (int64_t)dimSecs * 1000)
-      dimmed_ = dimBacklight(dimOrig_);
+      dimmed_ = dimBacklight(dimOrig_, dimPercent);
     for (auto& e : in) handleInput(e);
     if (controls.locked) {  // screen is off: no drawing, slow polling
       SDL_Delay(120);

@@ -267,14 +267,14 @@ bool screenOn() {
   return true;
 }
 
-bool dimBacklight(std::string& original) {
+bool dimBacklight(std::string& original, int byPercent) {
   std::string path = backlightDir() + "/brightness", cur;
   if (!readFile(path, cur)) return false;
   int v = atoi(trim(cur).c_str());
   if (v <= 1) return false;  // already off or at the lowest level
   FILE* f = fopen(path.c_str(), "w");
   if (!f) return false;
-  fputs(std::to_string(v / 2).c_str(), f);
+  fputs(std::to_string(std::max(1, v * (100 - std::max(0, std::min(95, byPercent))) / 100)).c_str(), f);
   fclose(f);
   original = std::to_string(v);
   return true;
