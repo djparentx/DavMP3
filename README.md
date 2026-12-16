@@ -18,6 +18,8 @@ A music player for DavOS (arm64, Debian Trixie, R36-class handhelds). Two progra
 
 ## Install
 
+> **Compatibility build.** This branch builds in an old Debian (glibc 2.28) and bundles FFmpeg 7.1 (audio decoders only) and SDL2_ttf with FreeType in `davmp3/lib/`, so it runs on older images such as arkos4clone as well as on DavOS. It needs the device's own SDL2 (with `SDL_RenderGeometry`, SDL 2.0.18 or newer), ALSA and zlib. The artifact is `davmp3-arm64-compatibility-build`. The launcher checks the system libraries on every launch; on an image whose apt no longer works it shows which library is missing instead of installing it.
+
 This is the Ports build: the player lives in the Ports folder, next to its launcher.
 
 1. Download the `davmp3-arm64-ports-build` artifact from the GitHub Actions run (a file called `davmp3-arm64-ports-build.zip`) and unzip it. Inside are `DavMP3.sh` and a folder called `davmp3`, side by side.

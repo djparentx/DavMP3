@@ -7,38 +7,17 @@ on:
 
 jobs:
   build-arm64:
-    # Native arm64 runner; the build itself runs in Debian Trixie, same as DavOS.
+    # Native arm64 runner. The build runs in an old Debian (buster, glibc 2.28) so the programs also run on
+    # ArkOS-based images such as arkos4clone (glibc 2.30). FFmpeg and SDL2_ttf are built from source and bundled.
     runs-on: ubuntu-24.04-arm
-    container: debian:trixie
     steps:
-      - name: Install build dependencies
-        run: |
-          apt-get update
-          apt-get install -y --no-install-recommends \
-            git ca-certificates cmake g++ make pkg-config binutils file \
-            libsdl2-dev libsdl2-ttf-dev libavformat-dev libavcodec-dev libavutil-dev \
-            libswresample-dev libswscale-dev libsqlite3-dev libasound2-dev zlib1g-dev
       - uses: actions/checkout@v4
-      - name: Configure and build
+      - name: Build, test and package inside debian:buster
         run: |
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-          cmake --build build -j"$(nproc)"
-      - name: Unit tests
-        run: ctest --test-dir build --output-on-failure
-      - name: Screenshots at all four resolutions
-        run: |
-          for size in 640x480 1024x768 1280x720 720x720; do
-            SDL_VIDEODRIVER=offscreen DAVMP3_ASSETS="$PWD/assets" DAVMP3_DATA=/tmp/davmp3-ci \
-              DAVMP3_LOGDIR=/tmp ./build/davmp3 --screenshots screenshots --size "$size"
-          done
-      - name: Package
-        run: |
-          cmake --install build --prefix stage/ports/davmp3
-          # Ports layout: the launcher sits beside the davmp3 folder, not inside it
-          mv stage/ports/davmp3/DavMP3.sh stage/ports/DavMP3.sh
+          docker run --rm -v "$PWD":/src -w /src debian:buster bash dist/compat/build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: davmp3-arm64-ports-build
+          name: davmp3-arm64-compatibility-build
           path: stage/ports
       - uses: actions/upload-artifact@v4
         with:

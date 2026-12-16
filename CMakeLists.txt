@@ -16,6 +16,23 @@ pkg_check_modules(SDL2TTF REQUIRED IMPORTED_TARGET SDL2_ttf)
 pkg_check_modules(SQLITE REQUIRED IMPORTED_TARGET sqlite3)
 pkg_check_modules(ALSA REQUIRED IMPORTED_TARGET alsa)
 find_package(ZLIB REQUIRED)
+
+# ---- compatibility build (old distros such as ArkOS-based a4c images) ---------
+# ON: libraries built by dist/compat/build.sh sit in <app>/lib and are found through the run path,
+# SQLite and the C++ runtime are linked statically, and gcc 8 gets -lstdc++fs.
+set(DAVMP3_DEPS "/opt/deps" CACHE PATH "Where dist/compat/build.sh installed the bundled libraries")
+option(DAVMP3_BUNDLED "Bundle FFmpeg and SDL2_ttf; static SQLite and C++ runtime" OFF)
+set(SQLITE_LIB PkgConfig::SQLITE)
+if(DAVMP3_BUNDLED)
+  find_library(SQLITE_STATIC NAMES libsqlite3.a REQUIRED)
+  set(SQLITE_LIB ${SQLITE_STATIC} dl m)
+  add_link_options(-static-libstdc++ -static-libgcc)
+  set(CMAKE_INSTALL_RPATH "$ORIGIN/lib")
+  set(CMAKE_BUILD_RPATH "${DAVMP3_DEPS}/lib")
+endif()
+if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS 9)
+  link_libraries(stdc++fs)  # std::filesystem lives in a separate library before gcc 9
+endif()
 find_package(Threads REQUIRED)
 
 # ---- shared pieces -------------------------------------------------------
@@ -43,7 +60,7 @@ add_library(davcore STATIC
   src/core/library.cpp
   src/core/playlist.cpp
   src/core/art.cpp)
-target_link_libraries(davcore PUBLIC davcommon PkgConfig::FFMPEG PkgConfig::SQLITE)
+target_link_libraries(davcore PUBLIC davcommon PkgConfig::FFMPEG ${SQLITE_LIB})
 
 # ---- UI (davmp3) ---------------------------------------------------------
 add_executable(davmp3
