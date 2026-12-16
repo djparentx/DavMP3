@@ -1,15 +1,27 @@
 #!/bin/bash
-# DavMP3 launcher: can be started from any directory (also through a symlink).
-DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
-cd "$DIR" || exit 1
-# Unpacking can drop the execute bit; restore it every launch.
-chmod +x "$DIR/davmp3" "$DIR/davmp3d" "$DIR/davmp3ctl" 2>/dev/null
-export HOME="${HOME:-/home/ark}"
-export DAVMP3_ASSETS="$DIR/assets"
-# KMSDRM + GLES like the other SDL apps on DavOS; override by exporting SDL_VIDEODRIVER first.
-export SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-KMSDRM}"
-export LD_LIBRARY_PATH="$DIR/lib:$LD_LIBRARY_PATH"
-LOG="$DIR/davmp3.stderr.log"
-[ -w "$DIR" ] || LOG="$HOME/.local/share/DavMP3/davmp3.stderr.log"
-mkdir -p "$(dirname "$LOG")"
-exec "$DIR/davmp3" "$@" 2>>"$LOG"
+# DavMP3 launcher. App lives in /opt/davmp3; this script can be placed anywhere.
+APP=/opt/davmp3
+CFG=/home/ark/.emulationstation/es_settings.cfg
+ORIG=/home/ark/.local/share/DavMP3/es_music.orig
+cd "$APP" || exit 1
+chmod +x "$APP/davmp3" "$APP/davmp3d" "$APP/davmp3ctl" "$APP/es-music.sh" 2>/dev/null
+export HOME=/home/ark DAVMP3_ASSETS="$APP/assets" SDL_VIDEODRIVER=KMSDRM
+export LD_LIBRARY_PATH="$APP/lib:$LD_LIBRARY_PATH"
+mkdir -p "$(dirname "$ORIG")"
+"$APP/davmp3" > /dev/null 2>> "$APP/davmp3.stderr.log"
+for i in 1 2 3 4 5 6 7 8; do pgrep -x davmp3d >/dev/null || break; sleep 0.25; done
+sudo systemctl restart ogage &
+printf "\033c" >> /dev/tty1
+cur=$(grep -o 'audio.bgmusic" value="[a-z]*' "$CFG" | sed 's/.*"//')   # empty = key absent = music on
+if pgrep -x davmp3d >/dev/null; then                    # MINIMIZE: engine still playing
+  if [ ! -f "$ORIG" ]; then
+    echo "${cur:-absent}" > "$ORIG"                     # remember the user's original state, once
+    [ "$cur" != false ] && sudo systemd-run --no-block "$APP/es-music.sh" false
+  fi
+else                                                    # EXIT: engine stopped
+  if [ -f "$ORIG" ]; then
+    o=$(cat "$ORIG"); rm -f "$ORIG"
+    [ "$o" != false ] && [ "$cur" = false ] && sudo systemd-run --no-block "$APP/es-music.sh" "$o"
+  fi
+fi
+exit 0
