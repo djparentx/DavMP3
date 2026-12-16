@@ -47,8 +47,9 @@ class Controls {
   bool invert_ = false;
   Act held_ = Act::None;
   int axLX_ = 0, axRY_ = 3;               // SDL axis numbers (override in controls.cfg: axis_lx, axis_ry)
-  int stickVol_ = 0, stickSeek_ = 0;      // current direction of each stick, 0 = centred
-  int64_t lastStickVol_ = 0, lastStickSeek_ = 0;
+  struct Stick { int dir = 0, rep = 0; int64_t since = 0, last = 0; } svol_, sseek_;  // tap, then repeat like the D-pad
+  void stickStep(Stick& s, int dir, Act act, int64_t now, std::vector<InputEvent>& out);
+  void stickTick(Stick& s, Act act, int64_t now, std::vector<InputEvent>& out);
   int64_t heldSince_ = 0, lastRepeat_ = 0;
   int repeatCount_ = 0;
   Act fromName(const std::string& n) const;
@@ -104,6 +105,7 @@ class App {
   int run();
   void quit() { quit_ = true; }
   void poll_now() { poll(true); }
+  void noteVolumeSet() { volSetAt_ = nowMs(); }  // the app itself changed the volume: no "outside change" toast
 
   // services used by screens
   Gfx gfx;
@@ -199,6 +201,8 @@ class App {
   std::string pendingKey_;
   PowerWatcher power_;
   int64_t lastLockSync_ = 0;
+  int prevVol_ = -1, stickVolTarget_ = -1;  // volume seen last poll; where the stick last set it
+  int64_t volSetAt_ = 0, stickVolAt_ = 0;   // when the app last changed the volume itself
   int batPct_ = -1;
   bool batCharging_ = false;
   int64_t batRead_ = 0;

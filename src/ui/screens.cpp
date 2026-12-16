@@ -1306,6 +1306,7 @@ class VolumeScreen : public Screen {
     if (!d) return;
     if (v < 0) v = a.st.vol < 0 ? 50 : a.st.vol;
     v = std::max(0, std::min(100, v + d));
+    a.noteVolumeSet();
     a.cmd("VOL\t" + std::to_string(v));
     a.st.vol = v;
   }
