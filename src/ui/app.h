@@ -32,7 +32,7 @@ class Controls {
   void translate(const SDL_Event& e, std::vector<InputEvent>& out);
   void tick(int64_t nowMs, std::vector<InputEvent>& out);  // key repeat
   std::string label(Act a) const;                            // "A", "B", "X", "Y"
-  bool l1r1Tracks = false;
+  bool l1r1Tracks = true;
   bool stickVolume = true, stickSeek = true;  // right stick up/down = volume, left stick left/right = seek
   bool fnHeld() const { return fn_; }  // Fn or R3: the hotkey chord used with Power
   bool locked = false;                 // screen off: ignore every button

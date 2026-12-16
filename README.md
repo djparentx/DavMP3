@@ -59,7 +59,7 @@ The names below are the default labels. If EmulationStation has A/B swapped (`In
 | Select + A | Play / pause |
 | Select + Start | Exit (stops the music) |
 | Select + Y, Select + X | Extra actions in lists, shown in the screen's footer |
-| L1 / R1 | Previous / next track, **only if** Settings > "L1/R1 = Previous/Next" is On (it is Off by default). In lists with a sort order they change the sort. In the Equalizer they change the preset. |
+| L1 / R1 | Previous / next track, **only if** Settings > "L1/R1 = Previous/Next" is On (it is On by default). In lists with a sort order they change the sort. In the Equalizer they change the preset. |
 | Power button | Turn the screen off and lock the buttons. Press again to wake and unlock. |
 | Fn (or R3) + Power | Runs `finish.sh`, the same as EmulationStation's power menu |
 
@@ -237,7 +237,7 @@ EmulationStation keeps its settings in memory, so the launcher has to restart Em
 
 ### settings.ini keys
 
-`music_dir`, `playlists_dir`, `scan_on_start` (true/false), `l1r1_tracks` (true/false), `scroll_titles` (true/false, default true), `logging` (true/false, default false), `audio_device`, `visualization` (Spectrum, Bars, Oscilloscope, VU Meter), `route_speaker`, `route_headphones`. The Settings screen writes these. You can also edit the file with the player closed.
+`music_dir`, `playlists_dir`, `scan_on_start` (true/false), `l1r1_tracks` (true/false, default true), `scroll_titles` (true/false, default true), `logging` (true/false, default false), `audio_device`, `visualization` (Spectrum, Bars, Oscilloscope, VU Meter), `route_speaker`, `route_headphones`. The Settings screen writes these. You can also edit the file with the player closed.
 
 ### controls.cfg
 
