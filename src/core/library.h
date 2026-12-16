@@ -44,6 +44,7 @@ class Library {
   std::vector<Track> tracksByArtist(const std::string& artist);
   std::vector<Track> search(const std::string& query, SortBy by = SortBy::Title);
   std::vector<DirEntry> listDir(const std::string& dir);  // subfolders (with tracks below) + tracks
+  std::vector<Track> tracksUnder(const std::string& dir);  // recursive, ordered by path
   bool trackByPath(const std::string& path, Track& out);
   bool trackById(int64_t id, Track& out);
 

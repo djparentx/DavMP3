@@ -294,6 +294,18 @@ std::vector<DirEntry> Library::listDir(const std::string& dirIn) {
   return out;
 }
 
+std::vector<Track> Library::tracksUnder(const std::string& dirIn) {
+  std::string dir = dirIn;
+  while (dir.size() > 1 && dir.back() == '/') dir.pop_back();
+  std::string prefix = dir + "/";
+  Stmt s(db_, std::string("SELECT ") + kCols + " FROM tracks WHERE substr(path,1,?)=? ORDER BY path COLLATE NOCASE");
+  s.bind(1, (int64_t)prefix.size());
+  s.bind(2, prefix);
+  std::vector<Track> out;
+  while (s.step()) out.push_back(rowToTrack(s));
+  return out;
+}
+
 bool Library::trackByPath(const std::string& path, Track& out) {
   auto v = query("path=?", {path}, "id");
   if (v.empty()) return false;

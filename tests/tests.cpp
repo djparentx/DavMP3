@@ -159,6 +159,8 @@ static void testLibrary() {
   auto sub = lib.listDir(root + "/Artist A");
   CHECK(sub.size() == 1 && sub[0].isDir && sub[0].name == "Album One");
 
+  CHECK(lib.tracksUnder(root + "/Artist A").size() == 2 && lib.tracksUnder(root).size() == 4);
+
   // incremental: nothing changed -> nothing re-read; delete one -> removed
   s = lib.scan(root, false);
   CHECK(s.added == 0 && s.updated == 0 && s.removed == 0);

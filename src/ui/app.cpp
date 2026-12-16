@@ -3,10 +3,22 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <unistd.h>
 
 namespace dav {
 
 namespace {
+Col hsv(float h, float sat, float v) {
+  float c = v * sat, hp = h / 60.f, x = c * (1.f - std::fabs(std::fmod(hp, 2.f) - 1.f)), r = 0, g = 0, b = 0;
+  if (hp < 1) { r = c; g = x; }
+  else if (hp < 2) { r = x; g = c; }
+  else if (hp < 3) { g = c; b = x; }
+  else if (hp < 4) { g = x; b = c; }
+  else if (hp < 5) { r = x; b = c; }
+  else { r = c; b = x; }
+  float m = v - c;
+  return Col{(uint8_t)((r + m) * 255), (uint8_t)((g + m) * 255), (uint8_t)((b + m) * 255)};
+}
 bool esInvertButtons() {
   for (std::string p : {homeDir() + "/.emulationstation/es_settings.cfg", std::string("/etc/emulationstation/es_settings.cfg")}) {
     std::string t;
@@ -21,6 +33,9 @@ bool esInvertButtons() {
 }  // namespace
 
 App::~App() {
+  power_.stop();  // hand the Power button back to ogage
+  if (controls.locked) screenOn();
+  logf("davmp3 exit");
   artQuit_ = true;
   if (artTh_.joinable()) artTh_.join();
   scanCancel_ = true;
@@ -86,6 +101,7 @@ bool App::init(const Options& o) {
     poll(true);
     ensureArtWorker();
     if (settings.getBool("scan_on_start", true)) startScan(false);
+    if (!getenv("DAVMP3_NO_POWER")) power_.start();
   }
   ensureArtWorker();
   push(makeNowPlaying());
@@ -137,6 +153,7 @@ void App::poll(bool force) {
   st.route = str("route", "spk");
   st.vol = (int)num("vol", -1);
   st.sleep = str("sleep", "off");
+  st.sleepDisp = num("sleepdisp", 0);
   st.uri = str("uri", "");
   auto g = split(str("gains", "0,0,0,0,0"), ',');
   for (int i = 0; i < 5 && i < (int)g.size(); i++) st.gains[i] = (float)atof(g[(size_t)i].c_str());
@@ -255,9 +272,13 @@ void App::startScan(bool full) {
 
 // ---------------------------------------------------------------- screens / input
 
-void App::push(std::unique_ptr<Screen> s) { stack_.push_back(std::move(s)); }
+void App::push(std::unique_ptr<Screen> s) {
+  stack_.push_back(std::move(s));
+  epoch++;
+}
 void App::pop() {
   if (stack_.size() > 1) stack_.pop_back();
+  epoch++;
 }
 void App::toast(const std::string& m) {
   toast_ = m;
@@ -290,13 +311,51 @@ int App::run() {
       else controls.translate(ev, in);
     }
     controls.tick(nowMs(), in);
+    handlePower();
     for (auto& e : in) handleInput(e);
+    if (controls.locked) {  // screen is off: no drawing, slow polling
+      SDL_Delay(120);
+      poll(false);
+      continue;
+    }
     poll(false);
     drawFrame();
     SDL_RenderPresent(ren_);
     SDL_Delay(6);
   }
   return 0;
+}
+
+void App::shellBackground(const std::string& c) {
+  // PATH lookup so /usr/local/bin/finish.sh (what ogage runs) is found
+  pid_t pid = fork();
+  if (pid == 0) {
+    setsid();
+    execl("/bin/sh", "sh", "-c", c.c_str(), (char*)nullptr);
+    _exit(127);
+  }
+}
+
+void App::handlePower() {
+  int n = power_.takePresses();
+  for (int i = 0; i < n; i++) {
+    if (controls.fnHeld()) {  // Fn + Power: shutdown dialog script, like ogage does
+      logf("Fn+Power: running finish.sh");
+      shellBackground("finish.sh");
+    } else if (controls.locked) {
+      screenOn();
+      controls.locked = false;
+    } else {
+      screenOff();
+      controls.locked = true;
+    }
+  }
+  int64_t now = nowMs();
+  if (now - lastLockSync_ > 1000) {  // the engine's sleep timer can also switch the display off
+    lastLockSync_ = now;
+    bool off = screenIsOff();
+    if (off != controls.locked && !demo) controls.locked = off;
+  }
 }
 
 void App::drawFrame() {
@@ -417,21 +476,60 @@ void App::drawArt(R box, const std::string& uri, const std::string& album) {
 
 // ---------------------------------------------------------------- shared drawing
 
+int App::drawBattery(int xr) {
+  int64_t now = nowMs();
+  if (now - batRead_ > 10000) {
+    batRead_ = now;
+    batPct_ = -1;
+    for (int i = 0; i < 4; i++) {
+      std::string base = "/sys/class/power_supply/";
+      std::string dirs[] = {"battery", "BAT0", "BAT1", "rk817-battery"};
+      std::string t, c, s;
+      std::string d = base + dirs[i];
+      if (!readFile(d + "/capacity", c)) continue;
+      batPct_ = atoi(c.c_str());
+      readFile(d + "/status", s);
+      batCharging_ = trim(s) == "Charging";
+      break;
+    }
+  }
+  if (demo) { batPct_ = 78; batCharging_ = false; }
+  if (batPct_ < 0) return 0;
+  std::string txt = std::to_string(batPct_) + "%";
+  Font f = gfx.dw < 1200 ? Font::Small : Font::Body;
+  int tw = gfx.textW(txt, f);
+  gfx.textRight(txt, xr, gfx.px(20), f, theme::text);
+  int bx = xr - tw - gfx.px(78), by = gfx.px(26), bw = gfx.px(62), bh = gfx.px(36);
+  Col c = batPct_ < 20 ? Col{235, 85, 75} : batPct_ < 40 ? Col{240, 190, 70} : Col{90, 205, 110};
+  gfx.rrectBorder({bx, by, bw, bh}, gfx.px(6), std::max(2, gfx.px(4)), theme::textDim, theme::bg);
+  gfx.fill({bx + gfx.px(10), by + gfx.px(10), bw - gfx.px(20) < 0 ? 0 : (bw - gfx.px(20)) * std::max(2, batPct_) / 100, bh - gfx.px(20)}, c);
+  gfx.fill({bx + bw, by + gfx.px(10), gfx.px(7), bh - gfx.px(20)}, theme::textDim);
+  if (batCharging_)
+    gfx.poly({{(float)bx + bw * 0.55f, (float)by - 1}, {(float)bx + bw * 0.25f, (float)by + bh * 0.55f}, {(float)bx + bw * 0.48f, (float)by + bh * 0.55f},
+              {(float)bx + bw * 0.4f, (float)by + bh + 1}, {(float)bx + bw * 0.78f, (float)by + bh * 0.4f}, {(float)bx + bw * 0.52f, (float)by + bh * 0.4f}},
+             Col{255, 245, 160});
+  return xr - bx + gfx.px(26);
+}
+
 void App::drawHeader() {
   const int dw = gfx.dw;
+  const bool narrow = dw < 1200;
+  const Font hf = narrow ? Font::Small : Font::Body;
+  const int ty = gfx.px(narrow ? 26 : 20);
   drawIcon(gfx, Icon::Note, gfx.rect(40, 18, 62, 62), theme::accent);
-  if (dw >= 1200) gfx.text("DavMP3", gfx.px(128), gfx.px(12), Font::Time, theme::text);
-  std::string rep = std::string("Repeat: ") + (st.repeat == "all" ? "All" : st.repeat == "one" ? "One" : "Off");
+  if (!narrow) gfx.text("DavMP3", gfx.px(128), gfx.px(10), Font::Time, theme::text);
   int x = gfx.px((float)dw - 38);
-  gfx.textRight(rep, x, gfx.px(20), Font::Body, theme::text);
-  x -= gfx.textW(rep, Font::Body) + gfx.px(34);
-  gfx.fill({x, gfx.px(22), std::max(2, gfx.px(4)), gfx.px(46)}, theme::line);
-  x -= gfx.px(34);
-  std::string eq = std::string("EQ: ") + (st.eq ? "On" : "Off");
-  gfx.textRight(eq, x, gfx.px(20), Font::Body, st.eq ? theme::accent : theme::text);
-  x -= gfx.textW(eq, Font::Body) + gfx.px(34);
+  x -= drawBattery(x);
+  std::string rep = std::string("Repeat: ") + (st.repeat == "all" ? "All" : st.repeat == "one" ? "One" : "Off");
+  gfx.textRight(rep, x, ty, hf, theme::text);
+  x -= gfx.textW(rep, hf) + gfx.px(30);
   gfx.fill({x, gfx.px(22), std::max(2, gfx.px(4)), gfx.px(46)}, theme::line);
   x -= gfx.px(30);
+  std::string eq = std::string("EQ: ") + (st.eq ? "On" : "Off");
+  gfx.textRight(eq, x, ty, hf, st.eq ? theme::accent : theme::text);
+  x -= gfx.textW(eq, hf) + gfx.px(30);
+  gfx.fill({x, gfx.px(22), std::max(2, gfx.px(4)), gfx.px(46)}, theme::line);
+  x -= gfx.px(26);
   int filled = st.vol < 0 ? 5 : (st.vol * 5 + 50) / 100;
   for (int i = 4; i >= 0; i--) {
     int bh = gfx.px(14 + i * 8);
@@ -440,11 +538,12 @@ void App::drawHeader() {
     x -= gfx.px(19);
   }
   x -= gfx.px(60);
-  if (dw < 1200) { /* narrow screens: no room for the route/shuffle icons */ }
-  else drawIcon(gfx, st.route == "hp" ? Icon::Headphones : Icon::Speaker, {x, gfx.px(22), gfx.px(48), gfx.px(46)}, theme::textDim);
-  if (st.shuffle && dw >= 1200) drawIcon(gfx, Icon::Shuffle, {x - gfx.px(58), gfx.px(24), gfx.px(42), gfx.px(42)}, theme::accent);
+  if (!narrow) {
+    drawIcon(gfx, st.route == "hp" ? Icon::Headphones : Icon::Speaker, {x, gfx.px(22), gfx.px(48), gfx.px(46)}, theme::textDim);
+    if (st.shuffle) drawIcon(gfx, Icon::Shuffle, {x - gfx.px(58), gfx.px(24), gfx.px(42), gfx.px(42)}, theme::accent);
+  }
   std::string sl = scanLabel();
-  if (!sl.empty()) gfx.textCenter(sl, gfx.W / 2 + gfx.px(40), gfx.px(26), Font::Small, theme::textDim);
+  if (!sl.empty()) gfx.textCenter(sl, gfx.W / 2 - gfx.px(narrow ? 80 : 0), gfx.px(26), Font::Small, theme::textDim);
   gfx.fill({gfx.px(16), gfx.px(83), gfx.W - gfx.px(32), std::max(2, gfx.px(5))}, theme::accent);
 }
 
@@ -458,14 +557,17 @@ void App::drawFooter(const std::vector<Hint>& hints) {
   for (auto& h : hints) {
     if (h.key == "MENU") continue;
     int tx = x + gfx.px(48);
-    if (tx + gfx.textW(h.label, Font::Body) > gfx.W - gfx.px(330)) break;  // keep clear of "Menu"
+    if (tx + gfx.textW(h.label, Font::Body) > gfx.W - gfx.px(300)) break;  // keep clear of "Menu"
     drawButtonGlyph(gfx, h.key, x, cy, rad);
     int w = gfx.text(h.label, tx, cy - gfx.fontH(Font::Body) / 2, Font::Body, theme::text);
-    x = tx + w + gfx.px(52) + rad;
+    x = tx + w + gfx.px(34) + rad;
   }
   int xr = gfx.W - gfx.px(32);
   int w = gfx.textRight("Menu", xr, cy - gfx.fontH(Font::Body) / 2, Font::Body, theme::text);
-  drawIcon(gfx, Icon::Gear, {xr - w - gfx.px(76), cy - gfx.px(24), gfx.px(48), gfx.px(48)}, theme::accent);
+  // Start button look: a small pill with START on it
+  R pill{xr - w - gfx.px(160), cy - gfx.px(22), gfx.px(120), gfx.px(44)};
+  gfx.rrectBorder(pill, pill.h / 2, std::max(2, gfx.px(4)), Col{190, 205, 235}, Col{20, 22, 26});
+  gfx.textCenter("START", pill.cx(), pill.cy() - gfx.fontH(Font::Small) / 2, Font::Small, Col{70, 150, 250});
 }
 
 void App::drawChrome(const std::vector<Hint>& hints, bool) {
@@ -531,17 +633,17 @@ void App::drawVis(R b, const std::string& mode) {
     }
     return;
   }
-  const int n = mode == "Bars" ? 16 : 32;
+  const int n = mode == "Bars" ? 16 : 32;  // one colour per bar
   const float bw = (float)b.w / n;
   for (int i = 0; i < n; i++) {
     int v = mode == "Bars" ? (vis.bars[i * 2] + vis.bars[i * 2 + 1]) / 2 : vis.bars[i];
     int bh = std::max(gfx.px(4), (int)((float)b.h * v / 255.f));
     int gap = std::max(1, (int)(bw * 0.18f));
     R bar{b.x + (int)(i * bw), b.y + b.h - bh, std::max(2, (int)bw - gap), bh};
-    gfx.vgrad(bar, Col{86, 168, 255}, Col{36, 110, 230});
-    // segment gaps like the mockup
+    float hue = 300.f * (float)i / (float)(n - 1);  // red -> magenta across the spectrum
+    gfx.vgrad(bar, hsv(hue, 0.45f, 1.f), hsv(hue, 0.9f, 0.85f));
     if (mode != "Bars")
-      for (int y = bar.y + bar.h - gfx.px(30); y > bar.y; y -= gfx.px(30)) gfx.fill({bar.x, y, bar.w, std::max(1, gfx.px(2))}, Col{60, 80, 120});
+      for (int y = bar.y + bar.h - gfx.px(30); y > bar.y; y -= gfx.px(30)) gfx.fill({bar.x, y, bar.w, std::max(1, gfx.px(2))}, Col{30, 30, 40, 120});
   }
 }
 
@@ -594,6 +696,11 @@ bool App::shootAll() {
        }},
       {"playlist", [&] { reset(); push(makeQueueScreen()); }},
       {"visualizer", [&] { reset(); push(makeVisualizer()); }},
+      {"settings", [&] { reset(); push(makeSettings()); }},
+      {"sleep-timer", [&] { reset(); push(makeSleepTimer()); }},
+      {"keyboard", [&] { reset(); push(makeTextInput("Save queue as playlist", "Road Trip", false, nullptr)); }},
+      {"folders", [&] { reset(); push(makeFolders("/roms/music")); }},
+      {"library", [&] { reset(); push(makeLibraryRoot()); }},
   };
   std::vector<uint8_t> px((size_t)gfx.W * gfx.H * 4);
   int n = 0;

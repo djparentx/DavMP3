@@ -40,7 +40,7 @@ std::string assetDir() {
   if (!e.empty()) return e;
   std::string d = exeDir();
   for (const char* rel : {"/assets", "/../assets", "/../../assets"})
-    if (fileExists(d + rel + "/fonts/PixelifySans.ttf")) return d + rel;
+    if (fileExists(d + rel + "/fonts/PixelOperator.ttf")) return d + rel;
   return d + "/assets";
 }
 

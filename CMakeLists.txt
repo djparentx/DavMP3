@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(DavMP3 VERSION 0.4.0 LANGUAGES CXX)
+project(DavMP3 VERSION 1.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -53,7 +53,9 @@ add_executable(davmp3
   src/ui/controls.cpp
   src/ui/app.cpp
   src/ui/screens.cpp
-  src/ui/png.cpp)
+  src/ui/png.cpp
+  src/ui/power.cpp
+  src/ui/dialogs.cpp)
 target_link_libraries(davmp3 PRIVATE davcore PkgConfig::SDL2 PkgConfig::SDL2TTF ZLIB::ZLIB)
 
 # ---- tools ---------------------------------------------------------------

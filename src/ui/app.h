@@ -14,11 +14,12 @@
 #include "core/library.h"
 #include "core/playlist.h"
 #include "ui/gfx.h"
+#include "ui/power.h"
 
 namespace dav {
 
 // ---- input ----
-enum class Act { None, Up, Down, Left, Right, Confirm, Back, Fav, Random, Menu, Vis, PlayPause, Exit, L1, R1 };
+enum class Act { None, Up, Down, Left, Right, Confirm, Back, Fav, Random, Menu, Vis, PlayPause, Exit, L1, R1, SelX, SelY };
 struct InputEvent {
   Act a = Act::None;
   int repeats = 0;  // 0 = first press, n = nth auto-repeat while held
@@ -31,11 +32,13 @@ class Controls {
   void tick(int64_t nowMs, std::vector<InputEvent>& out);  // key repeat
   std::string label(Act a) const;                            // "A", "B", "X", "Y"
   bool l1r1Tracks = false;
+  bool fnHeld() const { return fn_; }  // Fn or R3: the hotkey chord used with Power
+  bool locked = false;                 // screen off: ignore every button
 
  private:
   void press(Act a, int64_t now, std::vector<InputEvent>& out);
   void release(Act a);
-  bool select_ = false, selectUsed_ = false;
+  bool select_ = false, selectUsed_ = false, fn_ = false;
   std::map<int, std::string> joy_;       // button index -> name
   std::map<int, std::string> keys_;      // SDL keycode -> name
   std::map<std::string, int> names_;
@@ -54,7 +57,7 @@ struct Status {
   int64_t pos = 0, dur = 0;
   int idx = -1, qlen = 0, xf = 0, vol = -1;
   uint32_t qver = 0;
-  bool shuffle = false, gapless = true, eq = false;
+  bool shuffle = false, gapless = true, eq = false, sleepDisp = false;
   float gains[5] = {0, 0, 0, 0, 0};
 };
 struct QRow {
@@ -110,6 +113,8 @@ class App {
 
   void push(std::unique_ptr<Screen> s);
   void pop();
+  void popToRoot() { while (stack_.size() > 1) stack_.pop_back(); epoch++; }
+  uint32_t epoch = 0;  // bumps on every push/pop so list screens can refresh themselves
   Screen* top() { return stack_.empty() ? nullptr : stack_.back().get(); }
   void toast(const std::string& msg);
   bool cmd(const std::string& line, std::vector<std::string>* out = nullptr);
@@ -130,12 +135,15 @@ class App {
   void drawTransportButton(R r, Icon ic, const std::string& label, bool focused, bool active = false);
   void drawScrollbar(R track, int first, int visible, int total);
   void drawProgress(R bar, bool focused);
+  int drawBattery(int xr);  // returns the width used
+  bool locked() const { return controls.locked; }
   std::string trackTitle();
   std::string trackArtist();
   std::string trackAlbum();
   bool currentIsFavorite();
   std::string scanLabel();
   void startScan(bool full);
+  void shellBackground(const std::string& cmd);
   bool scanRunning() const { return scanning_; }
 
   // screenshot mode needs direct access
@@ -179,6 +187,12 @@ class App {
   std::atomic<bool> scanning_{false}, scanCancel_{false};
   std::string demoUri_;
   std::string pendingKey_;
+  PowerWatcher power_;
+  int64_t lastLockSync_ = 0;
+  int batPct_ = -1;
+  bool batCharging_ = false;
+  int64_t batRead_ = 0;
+  void handlePower();
 };
 
 // ---- screens (screens.cpp) ----
@@ -189,6 +203,15 @@ std::unique_ptr<Screen> makeQueueScreen();
 std::unique_ptr<Screen> makeVisualizer();
 std::unique_ptr<Screen> makeLibraryRoot();
 std::unique_ptr<Screen> makeFolders(const std::string& dir);
+std::unique_ptr<Screen> makeSettings();
+std::unique_ptr<Screen> makeSleepTimer();
+std::unique_ptr<Screen> makePlaylistsScreen();
+std::unique_ptr<Screen> makeSearch();
+std::unique_ptr<Screen> makeTextInput(const std::string& title, const std::string& initial, bool digitsOnly,
+                                      std::function<void(App&, const std::string&)> onDone);
+std::unique_ptr<Screen> makeConfirm(const std::string& message, std::function<void(App&)> onYes);
+// Opens a playlist picker (Favorites, saved playlists, "New playlist...") and appends `items`.
+void addToPlaylistFlow(App& a, std::vector<PlaylistEntry> items);
 
 // ---- png.cpp ----
 bool savePng(const std::string& path, const uint8_t* rgba, int w, int h);

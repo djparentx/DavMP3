@@ -44,6 +44,10 @@ bool Engine::start() {
   logf("audio sink: %s", sink_->name().c_str());
 
   {
+    Ini settings;  // optional overrides for other hardware
+    settings.load(cfg_.dataDir + "/settings.ini");
+    routeSpk_ = settings.get("route_speaker", "SPK_HP");
+    routeHp_ = settings.get("route_headphones", "HP");
     std::lock_guard<std::mutex> l(mu_);
     loadState();
   }
@@ -274,6 +278,14 @@ void Engine::tickLoop() {
       screenOff();
     }
     if (save) saveState();
+    if (now - lastRss_ > 300000) {  // memory budget check: engine target < 25 MB
+      lastRss_ = now;
+      std::string st;
+      if (readFile("/proc/self/status", st)) {
+        size_t k = st.find("VmRSS:");
+        if (k != std::string::npos) logf("memory: %s", trim(st.substr(k, st.find('\n', k) - k)).c_str());
+      }
+    }
   }
 }
 
@@ -386,8 +398,11 @@ void Engine::applyEqLocked() { eq_.setGains(presetLocked(eqPreset_).gains); }
 void Engine::applyRouteLocked(bool hp, bool fromJack) {
   route_ = hp ? "hp" : "spk";
   if (cfg_.applyRoute) {
-    bool done = setPlaybackPath(hp ? "HP" : "SPK");
-    logf("route -> %s (Playback Path %s)", hp ? "HP" : "SPK", done ? "set" : "not changed (control missing?)");
+    // On the R36 'SPK' alone is silent; 'SPK_HP' drives the speaker (measured on the device).
+    const std::string& item = hp ? routeHp_ : routeSpk_;
+    bool done = setPlaybackPath(item);
+    logf("route -> %s: Playback Path '%s' %s", hp ? "headphones" : "speaker", item.c_str(),
+         done ? "set" : "NOT changed (control or item missing?)");
   }
   eqPreset_ = hp ? hpPreset_ : spkPreset_;
   applyEqLocked();

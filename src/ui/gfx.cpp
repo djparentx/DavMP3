@@ -35,10 +35,10 @@ Gfx::~Gfx() {
 static void fontSpec(Font f, const char*& file, float& size, bool& bold) {
   bold = false;
   switch (f) {
-    case Font::Title: file = "PixelifySans.ttf"; size = 84; bold = true; break;
-    case Font::Pixel: file = "PixelifySans.ttf"; size = 62; break;
-    case Font::PixelSmall: file = "PixelifySans.ttf"; size = 50; break;
-    case Font::Time: file = "PixelifySans.ttf"; size = 54; bold = true; break;
+    case Font::Title: file = "PixelOperator-Bold.ttf"; size = 104; break;
+    case Font::Pixel: file = "PixelOperator.ttf"; size = 76; break;
+    case Font::PixelSmall: file = "PixelOperator.ttf"; size = 62; break;
+    case Font::Time: file = "PixelOperator-Bold.ttf"; size = 66; break;
     case Font::Body: file = "MPLUSRounded1c-Medium.ttf"; size = 40; break;
     case Font::List: file = "MPLUSRounded1c-Medium.ttf"; size = 36; break;
     case Font::BodyBold: file = "MPLUSRounded1c-Bold.ttf"; size = 38; break;
@@ -49,9 +49,9 @@ static void fontSpec(Font f, const char*& file, float& size, bool& bold) {
 TTF_Font* Gfx::font(Font f) {
   auto it = fonts_.find((int)f);
   if (it != fonts_.end()) return it->second;
-  const char* file;
-  float size;
-  bool bold;
+  const char* file = "PixelOperator.ttf";
+  float size = 40;
+  bool bold = false;
   fontSpec(f, file, size, bold);
   TTF_Font* t = TTF_OpenFont((assets_ + "/fonts/" + file).c_str(), std::max(8, px(size)));
   if (t) {

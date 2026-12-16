@@ -118,6 +118,7 @@ class Engine {
   std::string spkPreset_ = "Flat", hpPreset_ = "Flat";
   std::array<float, kBands> custom_[2]{};
   std::string route_ = "spk";  // "spk" or "hp"
+  std::string routeSpk_ = "SPK_HP", routeHp_ = "HP";  // Playback Path items
 
   VisTap vis_;
   VolumeReader vol_;
@@ -129,6 +130,7 @@ class Engine {
   std::mutex tickMu_;
   bool sleepDone_ = false;
   int64_t savedPos_ = 0;
+  int64_t lastRss_ = -300000;
 };
 
 }  // namespace dav

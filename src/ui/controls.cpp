@@ -5,7 +5,7 @@ namespace dav {
 // Default joystick indices from the device's button map (SDL joystick order on the R36).
 static const std::pair<const char*, int> kDefaultJoy[] = {
     {"b", 0}, {"a", 1}, {"x", 2}, {"y", 3}, {"l1", 4}, {"r1", 5}, {"l2", 6}, {"r2", 7},
-    {"up", 8}, {"down", 9}, {"left", 10}, {"right", 11}, {"select", 12}, {"start", 13}};
+    {"up", 8}, {"down", 9}, {"left", 10}, {"right", 11}, {"select", 12}, {"start", 13}, {"r3", 15}, {"fn", 16}};
 
 void Controls::load(const std::string& cfgPath, bool invertAB) {
   invert_ = invertAB;
@@ -14,7 +14,7 @@ void Controls::load(const std::string& cfgPath, bool invertAB) {
   Ini ini;
   bool have = ini.load(cfgPath);
   std::string out = "# DavMP3 controls: name=SDL joystick button index (see system_button_map).\n"
-                    "# Names: a b x y l1 r1 l2 r2 up down left right select start\n"
+                    "# Names: a b x y l1 r1 l2 r2 up down left right select start r3 fn\n"
                     "# Hat (D-pad) events are always accepted as well.\n";
   for (auto& d : kDefaultJoy) {
     int idx = have ? ini.getInt(d.first, d.second) : d.second;
@@ -103,7 +103,7 @@ void Controls::translate(const SDL_Event& e, std::vector<InputEvent>& out) {
     }
     case SDL_KEYDOWN:
     case SDL_KEYUP: {
-      if (e.key.repeat) return;
+      if (e.key.repeat || locked) return;
       auto it = keys_.find(e.key.keysym.sym);
       if (it == keys_.end()) return;
       name = it->second;
@@ -111,6 +111,7 @@ void Controls::translate(const SDL_Event& e, std::vector<InputEvent>& out) {
       break;
     }
     case SDL_JOYHATMOTION: {
+      if (locked) return;
       Uint8 v = e.jhat.value, ch = v ^ lastHat;
       lastHat = v;
       struct { Uint8 bit; const char* n; } hats[] = {{SDL_HAT_UP, "up"}, {SDL_HAT_DOWN, "down"}, {SDL_HAT_LEFT, "left"}, {SDL_HAT_RIGHT, "right"}};
@@ -124,6 +125,11 @@ void Controls::translate(const SDL_Event& e, std::vector<InputEvent>& out) {
     }
     default: return;
   }
+  if (name == "fn" || name == "r3") {
+    fn_ = down;
+    return;
+  }
+  if (locked) return;  // screen off: buttons are locked (Power is handled elsewhere)
   if (name == "select") {
     if (down) {
       select_ = true;
@@ -144,6 +150,8 @@ void Controls::translate(const SDL_Event& e, std::vector<InputEvent>& out) {
     selectUsed_ = true;
     if (a == Act::Confirm) out.push_back({Act::PlayPause, 0});
     else if (a == Act::Menu) out.push_back({Act::Exit, 0});
+    else if (a == Act::Fav) out.push_back({Act::SelY, 0});
+    else if (a == Act::Random) out.push_back({Act::SelX, 0});
     return;
   }
   press(a, now, out);
