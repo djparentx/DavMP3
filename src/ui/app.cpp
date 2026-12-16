@@ -530,10 +530,17 @@ int App::drawBattery(int xr) {
   gfx.rrectBorder({bx, by, bw, bh}, gfx.px(6), std::max(2, gfx.px(4)), theme::textDim, theme::bg);
   gfx.fill({bx + gfx.px(10), by + gfx.px(10), bw - gfx.px(20) < 0 ? 0 : (bw - gfx.px(20)) * std::max(2, batPct_) / 100, bh - gfx.px(20)}, c);
   gfx.fill({bx + bw, by + gfx.px(10), gfx.px(7), bh - gfx.px(20)}, theme::textDim);
-  if (batCharging_)
-    gfx.poly({{(float)bx + bw * 0.55f, (float)by - 1}, {(float)bx + bw * 0.25f, (float)by + bh * 0.55f}, {(float)bx + bw * 0.48f, (float)by + bh * 0.55f},
-              {(float)bx + bw * 0.4f, (float)by + bh + 1}, {(float)bx + bw * 0.78f, (float)by + bh * 0.4f}, {(float)bx + bw * 0.52f, (float)by + bh * 0.4f}},
-             Col{255, 245, 160});
+  if (batCharging_) {
+    // lightning bolt from the supplied SVG (viewBox 326.387 x 326.387), centred on the battery
+    static const float sv[6][2] = {{252.086f, 178.355f}, {171.154f, 144.27f}, {231.9f, 0.f},
+                                   {74.301f, 148.018f},  {155.236f, 182.104f}, {94.487f, 326.387f}};
+    const float s = (bh * 1.35f) / 326.387f, mx = (float)bx + bw / 2.f, my = (float)by + bh / 2.f;
+    SDL_FPoint p[6];
+    for (int i = 0; i < 6; i++) p[i] = {mx + (sv[i][0] - 163.2f) * s, my + (sv[i][1] - 163.2f) * s};
+    // gfx.poly() is a triangle fan (convex only); the bolt is concave, so it is drawn as four triangles
+    static const int tri[4][3] = {{2, 3, 1}, {3, 4, 1}, {1, 4, 0}, {4, 5, 0}};
+    for (auto& t : tri) gfx.poly({p[t[0]], p[t[1]], p[t[2]]}, Col{255, 214, 0});
+  }
   return xr - bx + gfx.px(26);
 }
 
