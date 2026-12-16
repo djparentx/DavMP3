@@ -12,9 +12,18 @@ jobs:
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
+      - name: Pull the base image (AWS public mirror first, Docker Hub as fallback)
+        run: |
+          for img in public.ecr.aws/docker/library/debian:buster debian:buster; do
+            for i in 1 2 3; do
+              docker pull "$img" && echo "$img" > /tmp/baseimg && break 2
+              sleep 5
+            done
+          done
+          test -s /tmp/baseimg
       - name: Build, test and package inside debian:buster
         run: |
-          docker run --rm -v "$PWD":/src -w /src debian:buster bash dist/compat/build.sh
+          docker run --rm -v "$PWD":/src -w /src "$(cat /tmp/baseimg)" bash dist/compat/build.sh
       - uses: actions/upload-artifact@v4
         with:
           name: davmp3-arm64-compatibility-build
