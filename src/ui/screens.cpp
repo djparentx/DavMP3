@@ -99,6 +99,8 @@ class NowPlaying : public Screen {
  public:
   enum { F_PROG = 0, F_QUEUE = 1, F_BTN = 2 };
   int focus = F_BTN + 1, qcur = 0;
+  int64_t mqT0 = 0;
+  std::string mqUri;
 
   bool wantsVis() const override { return true; }
 
@@ -117,9 +119,10 @@ class NowPlaying : public Screen {
 
     a.drawArt(l.art, a.st.uri, a.trackAlbum());
     int tw = l.infoR - l.infoX;
-    g.text(g.fit(a.trackTitle(), Font::Title, tw), l.infoX, l.titleY, Font::Title, theme::text);
-    g.text(g.fit(a.trackArtist(), Font::Pixel, tw), l.infoX, l.artistY, Font::Pixel, theme::artist);
-    int aw = g.text(g.fit(a.trackAlbum(), Font::PixelSmall, tw - g.px(70)), l.infoX, l.albumY, Font::PixelSmall, theme::text);
+    if (a.st.uri != mqUri) { mqUri = a.st.uri; mqT0 = nowMs(); }
+    g.textMarquee(a.trackTitle(), l.infoX, l.titleY, Font::Title, theme::text, tw, mqT0);
+    g.textMarquee(a.trackArtist(), l.infoX, l.artistY, Font::Pixel, theme::artist, tw, mqT0);
+    int aw = g.textMarquee(a.trackAlbum(), l.infoX, l.albumY, Font::PixelSmall, theme::text, tw - g.px(70), mqT0);
     if (a.currentIsFavorite()) drawIcon(g, Icon::Heart, {l.infoX + aw + g.px(18), l.albumY + g.px(6), g.px(46), g.px(46)}, Col{240, 90, 140});
     if (!l.square) g.fill(l.line, theme::line);
 

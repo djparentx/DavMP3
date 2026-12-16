@@ -3,6 +3,8 @@
 #include <cmath>
 #include <tuple>
 
+#include "common/util.h"
+
 namespace dav {
 
 static SDL_Color sc(Col c) { return {c.r, c.g, c.b, c.a}; }
@@ -84,6 +86,19 @@ Gfx::Tex& Gfx::cached(const std::string& t, Font f, Col c) {
     }
   }
   return cache_[k] = tex;
+}
+
+int Gfx::textMarquee(const std::string& t, int x, int y, Font f, Col c, int maxW, int64_t sinceMs) {
+  int tw = textW(t, f);
+  if (tw <= maxW) return text(t, x, y, f, c);
+  const int over = tw - maxW, speed = std::max(1, px(60));
+  const int64_t pause = 1500, scrollMs = (int64_t)over * 1000 / speed;
+  int64_t ph = (nowMs() - sinceMs) % (pause + scrollMs + pause);
+  int off = ph < pause ? 0 : ph < pause + scrollMs ? (int)((ph - pause) * speed / 1000) : over;
+  clip({x, y - 2, maxW, fontH(f) + 4});
+  text(t, x - off, y, f, c);
+  unclip();
+  return maxW;
 }
 
 int Gfx::textW(const std::string& t, Font f) {

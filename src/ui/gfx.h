@@ -71,6 +71,7 @@ class Gfx {
   int textRight(const std::string& t, int xr, int y, Font f, Col c);
   int textCenter(const std::string& t, int xc, int y, Font f, Col c);
   int textW(const std::string& t, Font f);
+  int textMarquee(const std::string& t, int x, int y, Font f, Col c, int maxW, int64_t sinceMs);
   int fontH(Font f);
   std::string fit(const std::string& t, Font f, int maxW);  // adds "..." when too wide
 
