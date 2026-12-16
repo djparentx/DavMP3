@@ -120,9 +120,13 @@ class NowPlaying : public Screen {
     a.drawArt(l.art, a.st.uri, a.trackAlbum());
     int tw = l.infoR - l.infoX;
     if (a.st.uri != mqUri) { mqUri = a.st.uri; mqT0 = nowMs(); }
-    g.textMarquee(a.trackTitle(), l.infoX, l.titleY, Font::Title, theme::text, tw, mqT0);
-    g.textMarquee(a.trackArtist(), l.infoX, l.artistY, Font::Pixel, theme::artist, tw, mqT0);
-    int aw = g.textMarquee(a.trackAlbum(), l.infoX, l.albumY, Font::PixelSmall, theme::text, tw - g.px(70), mqT0);
+    const bool scroll = a.settings.getBool("scroll_titles", true);
+    auto line = [&](const std::string& s, int y, Font f, Col c, int w) {
+      return scroll ? g.textMarquee(s, l.infoX, y, f, c, w, mqT0) : g.text(g.fit(s, f, w), l.infoX, y, f, c);
+    };
+    line(a.trackTitle(), l.titleY, Font::Title, theme::text, tw);
+    line(a.trackArtist(), l.artistY, Font::Pixel, theme::artist, tw);
+    int aw = line(a.trackAlbum(), l.albumY, Font::PixelSmall, theme::text, tw - g.px(70));
     if (a.currentIsFavorite()) drawIcon(g, Icon::Heart, {l.infoX + aw + g.px(18), l.albumY + g.px(6), g.px(46), g.px(46)}, Col{240, 90, 140});
     if (!l.square) g.fill(l.line, theme::line);
 
@@ -1076,6 +1080,7 @@ std::vector<ListRow> settingsRows(App& a) {
     ap.settings.setBool("l1r1_tracks", ap.controls.l1r1Tracks);
     ap.saveSettings();
   });
+  add("Scroll long titles", onOff(a.settings.getBool("scroll_titles", true)), Icon::Note, toggle("scroll_titles", true));
   auto cyclePreset = [](bool speaker, int d) {
     return [speaker, d](App& ap) {
       const std::string cur = speaker ? ap.st.spk : ap.st.hp;

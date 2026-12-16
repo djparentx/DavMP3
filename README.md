@@ -77,7 +77,7 @@ Shows cover art (from the file's embedded picture), title, artist, album, a hear
 - **Progress bar**: when it is highlighted, Left/Right seek. A short press jumps 5 seconds. Holding speeds up, up to 60 seconds per step.
 - **Queue peek**: highlight it, move Up/Down, and press A to jump to that track. Y favorites the highlighted queue track.
 - **Previous / Next**: press A on the button. Holding A does not keep skipping.
-- **Long titles**: if the title, artist or album is wider than its space, it scrolls (waits 1.5 s, scrolls to the end, waits 1.5 s, repeats). Shorter text stays still.
+- **Long titles**: if the title, artist or album is wider than its space, it scrolls (waits 1.5 s, scrolls to the end, waits 1.5 s, repeats). Shorter text stays still. Turn this off in Settings > Scroll long titles.
 - **Folders**: opens the folder browser. **Playlist**: opens the queue screen.
 
 ### Main Menu (Start)
@@ -166,6 +166,7 @@ Left/Right or A change the highlighted row.
 | Music folder | Where the library is scanned. Type a full path. Changing it starts a scan. |
 | Scan on start | Scan for new files each time the player starts |
 | L1/R1 = Previous/Next | Use the shoulder buttons for previous / next track |
+| Scroll long titles | On (default): long title, artist and album scroll on Now Playing. Off: they are cut off with "..." |
 | Speaker EQ preset | Preset used on the speakers (default Flat) |
 | Headphone EQ preset | Preset used on headphones (default Flat) |
 | Sleep timer turns display off | On / Off |
@@ -222,7 +223,7 @@ EmulationStation keeps its settings in memory, so the launcher has to restart Em
 
 ### settings.ini keys
 
-`music_dir`, `playlists_dir`, `scan_on_start` (true/false), `l1r1_tracks` (true/false), `audio_device`, `visualization` (Spectrum, Bars, Oscilloscope, VU Meter), `route_speaker`, `route_headphones`. The Settings screen writes these. You can also edit the file with the player closed.
+`music_dir`, `playlists_dir`, `scan_on_start` (true/false), `l1r1_tracks` (true/false), `scroll_titles` (true/false, default true), `audio_device`, `visualization` (Spectrum, Bars, Oscilloscope, VU Meter), `route_speaker`, `route_headphones`. The Settings screen writes these. You can also edit the file with the player closed.
 
 ### controls.cfg
 
