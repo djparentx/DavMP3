@@ -688,6 +688,8 @@ class Visualizer : public Screen {
       a.settings.set("visualization", kVisModes[(cur + (e.a == Act::Left ? 3 : 1)) % 4]);
       a.saveSettings();
     }
+    if (e.a == Act::L1 && a.controls.l1r1Tracks) { a.cmd("PREV"); a.poll_now(); return; }
+    if (e.a == Act::R1 && a.controls.l1r1Tracks) { a.cmd("NEXT"); a.poll_now(); return; }
     if (e.a == Act::Menu) a.push(makeMainMenu());
   }
 };

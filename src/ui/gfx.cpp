@@ -43,6 +43,8 @@ static void fontSpec(Font f, const char*& file, float& size, bool& bold) {
     case Font::List: file = "MPLUSRounded1c-Medium.ttf"; size = 36; break;
     case Font::BodyBold: file = "MPLUSRounded1c-Bold.ttf"; size = 38; break;
     case Font::Small: file = "MPLUSRounded1c-Medium.ttf"; size = 30; break;
+    case Font::Batt: file = "MPLUSRounded1c-Medium.ttf"; size = 30; break;         // 75% of Body
+    case Font::BattSmall: file = "MPLUSRounded1c-Medium.ttf"; size = 22.5f; break;  // 75% of Small
   }
 }
 

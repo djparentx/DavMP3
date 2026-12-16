@@ -52,8 +52,10 @@ VisTap::Frame VisTap::snapshot() {
     uint32_t idx = (end + (uint32_t)i) % kVisFft;  // oldest..newest
     float w = 0.5f - 0.5f * std::cos(2.f * (float)M_PI * (float)i / (kVisFft - 1));
     a[(size_t)i] = ring_[idx] * w;
-    pl = std::max(pl, std::fabs(ringL_[idx]));
-    pr = std::max(pr, std::fabs(ringR_[idx]));
+    if (i >= kVisFft - 1024) {  // level meters keep the last ~23 ms
+      pl = std::max(pl, std::fabs(ringL_[idx]));
+      pr = std::max(pr, std::fabs(ringR_[idx]));
+    }
   }
   fft(a);
   // Log-spaced bars from ~40 Hz to ~16 kHz.
@@ -73,7 +75,7 @@ VisTap::Frame VisTap::snapshot() {
   f.left = (uint8_t)(std::min(1.f, pl) * 255.f);
   f.right = (uint8_t)(std::min(1.f, pr) * 255.f);
   for (int i = 0; i < 64; i++) {
-    uint32_t idx = (end + (uint32_t)(i * (kVisFft / 64))) % kVisFft;
+    uint32_t idx = (end + (uint32_t)(kVisFft - 1024 + i * (1024 / 64))) % kVisFft;
     f.scope[(size_t)i] = (int8_t)(std::max(-1.f, std::min(1.f, ring_[idx])) * 127.f);
   }
   return f;

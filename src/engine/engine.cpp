@@ -1,5 +1,7 @@
 #include "engine/engine.h"
 
+#include <chrono>
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -864,7 +866,14 @@ std::string Engine::handle(const std::string& line) {
   }
 
   if (cmd == "VIS") {
+    auto t0 = std::chrono::steady_clock::now();
     auto f = vis_.snapshot();
+    {  // diagnostics: worst and average snapshot time (4096-point FFT), logged every 300 calls
+      static int n = 0; static int64_t sum = 0, worst = 0;
+      int64_t dt = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0).count();
+      sum += dt; worst = std::max(worst, dt);
+      if (++n == 300) { logf("vis snapshot: avg %.0f us, worst %lld us over 300 calls", (double)sum / n, (long long)worst); n = 0; sum = 0; worst = 0; }
+    }
     static const char* hex = "0123456789abcdef";
     std::string bars, scope;
     for (auto v : f.bars) {

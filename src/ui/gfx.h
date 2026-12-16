@@ -41,7 +41,7 @@ constexpr Col line{159, 163, 176};
 constexpr Col sliderTrack{30, 31, 34};
 }  // namespace theme
 
-enum class Font { Title, Pixel, PixelSmall, Body, List, BodyBold, Small, Time };
+enum class Font { Title, Pixel, PixelSmall, Body, List, BodyBold, Small, Time, Batt, BattSmall };
 
 class Gfx {
  public:

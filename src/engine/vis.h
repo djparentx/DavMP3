@@ -8,7 +8,7 @@
 namespace dav {
 
 constexpr int kVisBars = 32;
-constexpr int kVisFft = 1024;
+constexpr int kVisFft = 4096;
 
 class VisTap {
  public:

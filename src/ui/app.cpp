@@ -496,9 +496,9 @@ int App::drawBattery(int xr) {
   if (demo) { batPct_ = 78; batCharging_ = false; }
   if (batPct_ < 0) return 0;
   std::string txt = std::to_string(batPct_) + "%";
-  Font f = gfx.dw < 1200 ? Font::Small : Font::Body;
+  Font f = gfx.dw < 1200 ? Font::BattSmall : Font::Batt;
   int tw = gfx.textW(txt, f);
-  gfx.textRight(txt, xr, gfx.px(20), f, theme::text);
+  gfx.textRight(txt, xr, gfx.px(gfx.dw < 1200 ? 28 : 26), f, theme::text);
   int bx = xr - tw - gfx.px(78), by = gfx.px(26), bw = gfx.px(62), bh = gfx.px(36);
   Col c = batPct_ < 20 ? Col{235, 85, 75} : batPct_ < 40 ? Col{240, 190, 70} : Col{90, 205, 110};
   gfx.rrectBorder({bx, by, bw, bh}, gfx.px(6), std::max(2, gfx.px(4)), theme::textDim, theme::bg);
