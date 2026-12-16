@@ -1,5 +1,6 @@
 // All screens: Now Playing, Main Menu, Equalizer, Playlist (queue), Visualizer, library browsing.
 #include <algorithm>
+#include "common/i18n.h"
 #include <cmath>
 #include <filesystem>
 
@@ -257,18 +258,18 @@ class MainMenu : public Screen {
       case SLEEP: {
         if (a.st.sleep == "off") return "Off";
         if (a.st.sleep == "track") return "End of track";
-        return std::to_string((atoi(a.st.sleep.c_str()) + 59) / 60) + " min";
+        return i18n::f("{1} min", {std::to_string((atoi(a.st.sleep.c_str()) + 59) / 60)});
       }
       case GAP: return a.st.gapless ? "On" : "Off";
-      case XF: return a.st.xf ? std::to_string(a.st.xf) + " s" : "Off";
+      case XF: return a.st.xf ? i18n::f("{1} s", {std::to_string(a.st.xf)}) : "Off";
       case VIS: return a.visMode();
       case VOL: return a.st.vol >= 0 ? std::to_string(a.st.vol) + "%" : "";
       case OUT: return a.st.route == "hp" ? "Headphones" : "Speakers";
       case DIM: {
         int s = a.dimSecs;
         if (s <= 0) return "Off";
-        std::string r = s >= 60 ? std::to_string(s / 60) + " min" : "";
-        if (s % 60) r += (r.empty() ? "" : " ") + std::to_string(s % 60) + " s";
+        std::string r = s >= 60 ? i18n::f("{1} min", {std::to_string(s / 60)}) : "";
+        if (s % 60) r += (r.empty() ? "" : " ") + i18n::f("{1} s", {std::to_string(s % 60)});
         return r;
       }
       default: return "";
@@ -295,7 +296,7 @@ class MainMenu : public Screen {
         }
         int nx = (cur + dir + 8) % 8;
         a.cmd(std::string("SLEEP\t") + kSleepCmd[nx]);
-        a.toast(std::string("Sleep timer: ") + kSleepLabels[nx]);
+        a.toast(i18n::f("Sleep timer: {1}", {i18n::tr(kSleepLabels[nx])}));
         break;
       }
       case DIM: {  // Off, then 30 s steps up to 5 min; the screen dims to 50% brightness
@@ -357,9 +358,10 @@ class MainMenu : public Screen {
       bool s = (int)i == sel;
       if (s) g.fill(row, theme::sel);
       drawIcon(g, rs[i].ic, {row.x + g.px(20), row.y + g.px(5), g.px(36), g.px(36)}, theme::text);
-      g.text(rs[i].label, row.x + g.px(88), row.cy() - g.fontH(Font::Body) / 2, Font::Body, theme::text);
       std::string v = value(a, rs[i].k);
       int cx = row.x + row.w - g.px(56);
+      const int lx = row.x + g.px(88), room = cx - g.px(26) - (v.empty() ? 0 : g.textW(v, Font::Body) + g.px(16)) - lx;
+      g.text(g.fit(rs[i].label, Font::Body, room), lx, row.cy() - g.fontH(Font::Body) / 2, Font::Body, theme::text);
       if (!v.empty()) g.textRight(v, cx - g.px(26), row.cy() - g.fontH(Font::Body) / 2, Font::Body, theme::text);
       g.line((float)cx, (float)row.cy() - g.px(10), (float)cx + g.px(10), (float)row.cy(), (float)std::max(2, g.px(4)), theme::text);
       g.line((float)cx + g.px(10), (float)row.cy(), (float)cx, (float)row.cy() + g.px(10), (float)std::max(2, g.px(4)), theme::text);
@@ -614,11 +616,11 @@ class QueueScreen : public Screen {
     drawIcon(g, Icon::List, g.rect(l.f.L(548), 108, l.f.w(52), 52), theme::accent);
     {  // Pixelify draws "(" like "{", so the brackets are drawn as arcs
       int x = g.px(l.f.L(614)), y = g.px(96);
-      x += g.text("Playlist ", x, y, Font::Time, theme::text);
+      x += g.text(i18n::tr("Playlist") + " ", x, y, Font::Time, theme::text);
       float ph = (float)g.fontH(Font::Time) * 0.62f, th = std::max(2.f, (float)g.px(6));
       g.arc((float)x + ph * 0.55f, (float)y + g.fontH(Font::Time) * 0.55f, ph * 0.55f, 2.2f, 4.08f, th, theme::text);
       x += (int)(ph * 0.45f);
-      x += g.text(std::to_string(total) + " Tracks", x, y, Font::Time, theme::text);
+      x += g.text(i18n::f("{1} Tracks", {std::to_string(total)}), x, y, Font::Time, theme::text);
       g.arc((float)x - ph * 0.1f, (float)y + g.fontH(Font::Time) * 0.55f, ph * 0.55f, -0.94f, 0.94f, th, theme::text);
     }
     g.fill(g.rect(l.f.L(530), 165, l.f.R(1380) - l.f.L(530), 5), theme::accent);
@@ -782,7 +784,7 @@ class ListScreen : public Screen {
     Fx f(g);
     drawIcon(g, o_.icon, g.rect(f.x(52), 108, f.w(56), 56), theme::accent);
     std::string note = o_.note;
-    if (!o_.sortNames.empty()) note = "L1/R1 sort: " + o_.sortNames[(size_t)sort_];
+    if (!o_.sortNames.empty()) note = i18n::f("L1/R1 sort: {1}", {i18n::tr(o_.sortNames[(size_t)sort_])});
     int noteW = note.empty() ? 0 : g.textW(note, Font::Small) + g.px(30);
     g.text(g.fit(o_.title, Font::Time, g.W - g.px(260) - noteW), g.px(f.x(124)), g.px(94), Font::Time, theme::text);
     if (!note.empty()) g.textRight(note, g.W - g.px(48), g.px(118), Font::Small, theme::textDim);
@@ -862,7 +864,7 @@ class ListScreen : public Screen {
           sort_ = (sort_ + (e.a == Act::R1 ? 1 : k - 1)) % k;
           rows_ = o_.resort(a, sort_);
           sel_ = first_ = 0;
-          a.toast("Sort: " + o_.sortNames[(size_t)sort_]);
+          a.toast(i18n::f("Sort: {1}", {i18n::tr(o_.sortNames[(size_t)sort_])}));
         }
         return;
       case Act::Fav:
@@ -890,14 +892,14 @@ static std::unique_ptr<Screen> savePresetScreen(App& a) {  // asks which slot ge
   std::vector<ListRow> rows;
   for (int slot = 1; slot <= 2; slot++) {
     ListRow r;
-    r.label = "Save to Custom " + std::to_string(slot);
-    r.sub = a.st.preset == "Custom " + std::to_string(slot) ? "active now" : "";
+    r.label = i18n::f("Save to Custom {1}", {std::to_string(slot)});
+    r.sub = a.st.preset == "Custom " + std::to_string(slot) ? i18n::tr("active now") : "";
     r.icon = Icon::Eq;
     r.onConfirm = [slot](App& ap) {
       ap.cmd("EQSAVE\t" + std::to_string(slot));
       ap.poll_now();
       ap.pop();
-      ap.toast("Saved to Custom " + std::to_string(slot));
+      ap.toast(i18n::f("Saved to Custom {1}", {std::to_string(slot)}));
     };
     rows.push_back(r);
   }
@@ -931,7 +933,7 @@ void appendTo(App& a, const std::string& name, const std::vector<PlaylistEntry>&
     for (auto& c : cur) dup |= c.path == it.path;
     if (!dup) { cur.push_back(it); added++; }
   }
-  if (a.playlists->save(name, cur)) a.toast("Added " + std::to_string(added) + " to " + name);
+  if (a.playlists->save(name, cur)) a.toast(i18n::f("Added {1} to {2}", {std::to_string(added), name}));
   else a.toast("Could not write the playlist");
 }
 
@@ -946,7 +948,7 @@ void saveQueueAs(App& a) {
     if (!validName(ap, name)) return;
     std::vector<PlaylistEntry> v;
     for (auto& q : ap.queue) v.push_back({q.path, q.title, q.artist, q.dur / 1000});
-    ap.toast(ap.playlists->save(name, v) ? "Saved playlist " + name : "Could not write the playlist");
+    ap.toast(ap.playlists->save(name, v) ? i18n::f("Saved playlist {1}", {name}) : "Could not write the playlist");
   }));
 }
 
@@ -1005,7 +1007,7 @@ std::unique_ptr<Screen> albumList(App& a, const std::string& artist) {
   for (auto& al : a.lib.albums(artist)) {
     ListRow r;
     r.label = al.album;
-    r.sub = al.artist + "   " + std::to_string(al.tracks) + " tracks";
+    r.sub = al.artist + "   " + i18n::f("{1} tracks", {std::to_string(al.tracks)});
     r.icon = Icon::Disc;
     std::string album = al.album, aa = al.artist;
     r.onConfirm = [album, aa](App& ap) { ap.push(trackList(album, Icon::Disc, ap.lib.tracksByAlbum(album, aa), 3)); };
@@ -1036,7 +1038,7 @@ std::unique_ptr<Screen> playlistEntries(const std::string& name) {
       r.onSelY = [name, i](App& ap) {  // Select+Y removes the entry from this playlist
         std::vector<PlaylistEntry> cur;
         ap.playlists->load(name, cur);
-        if (i < cur.size()) { cur.erase(cur.begin() + (long)i); ap.playlists->save(name, cur); ap.toast("Removed from " + name); }
+        if (i < cur.size()) { cur.erase(cur.begin() + (long)i); ap.playlists->save(name, cur); ap.toast(i18n::f("Removed from {1}", {name})); }
       };
       rows.push_back(r);
     }
@@ -1077,7 +1079,7 @@ std::vector<ListRow> playlistRows(App& a) {
     a.playlists->load(n, v);
     ListRow r;
     r.label = n;
-    r.sub = std::to_string(v.size()) + " tracks";
+    r.sub = i18n::f("{1} tracks", {std::to_string(v.size())});
     r.icon = n == "Favorites" ? Icon::Heart : Icon::List;
     r.onConfirm = [n](App& ap) { ap.push(playlistEntries(n)); };
     if (n != "Favorites") {
@@ -1087,7 +1089,7 @@ std::vector<ListRow> playlistRows(App& a) {
         }));
       };
       r.onSelY = [n](App& ap) {
-        ap.push(makeConfirm("Delete playlist \"" + n + "\"?", [n](App& a2) { a2.toast(a2.playlists->remove(n) ? "Deleted" : "Could not delete"); a2.pop(); }));
+        ap.push(makeConfirm(i18n::f("Delete playlist \"{1}\"?", {n}), [n](App& a2) { a2.toast(a2.playlists->remove(n) ? "Deleted" : "Could not delete"); a2.pop(); }));
       };
     }
     rows.push_back(r);
@@ -1123,7 +1125,7 @@ void addToPlaylistFlow(App& a, std::vector<PlaylistEntry> items) {
     rows.push_back(r);
   }
   ListOpts o;
-  o.title = "Add " + std::to_string(shared->size()) + (shared->size() == 1 ? " track" : " tracks") + " to...";
+  o.title = i18n::f(shared->size() == 1 ? "Add {1} track to..." : "Add {1} tracks to...", {std::to_string(shared->size())});
   o.icon = Icon::List;
   a.push(std::make_unique<ListScreen>(o, rows));
 }
@@ -1175,12 +1177,12 @@ std::vector<ListRow> settingsRows(App& a) {
       a2.toast("Playlists folder changed");
     }));
   });
-  add("Rescan library", std::to_string(a.lib.trackCount()) + " tracks", Icon::Library, [](App& ap) { ap.startScan(false); ap.toast("Scanning new and changed files"); });
+  add("Rescan library", i18n::f("{1} tracks", {std::to_string(a.lib.trackCount())}), Icon::Library, [](App& ap) { ap.startScan(false); ap.toast("Scanning new and changed files"); });
   add("Full rescan", "re-read every file", Icon::Library, [](App& ap) { ap.startScan(true); ap.toast("Re-reading every file"); });
   group("Audio");
   {
     auto flip = [](App& ap) { ap.cmd(std::string("EQMODE\t") + (ap.st.bands == 10 ? "5" : "10")); ap.poll_now(); };
-    add("Equalizer bands", std::to_string(a.st.bands) + " bands", Icon::Eq, flip, flip, flip);
+    add("Equalizer bands", i18n::f("{1} bands", {std::to_string(a.st.bands)}), Icon::Eq, flip, flip, flip);
   }
   auto cyclePreset = [](bool speaker, int d) {
     return [speaker, d](App& ap) {
@@ -1237,6 +1239,24 @@ std::vector<ListRow> settingsRows(App& a) {
     ap.saveSettings();
   });
   group("System");
+  {
+    auto cycle = [](int d) {
+      return [d](App& ap) {
+        std::vector<std::string> opts = {"auto"};
+        for (auto& l : i18n::languages()) opts.push_back(l.code);
+        const std::string cur = ap.settings.get("language", "auto");
+        int i = 0;
+        for (size_t k = 0; k < opts.size(); k++) if (opts[k] == cur) i = (int)k;
+        const std::string nx = opts[(size_t)((i + d + (int)opts.size()) % (int)opts.size())];
+        ap.settings.set("language", nx);
+        ap.saveSettings();
+        i18n::setLanguage(nx, assetDir());
+      };
+    };
+    const std::string cur = a.settings.get("language", "auto");
+    const std::string shown = cur == "auto" ? i18n::f("Auto ({1})", {i18n::nativeName(i18n::current())}) : i18n::nativeName(cur);
+    add("Language", shown, Icon::Note, cycle(1), cycle(-1), cycle(1));
+  }
   add("Logging", onOff(logEnabled()), Icon::Note, [](App& ap) {
     bool on = !logEnabled();
     ap.settings.setBool("logging", on);
@@ -1254,7 +1274,7 @@ std::vector<ListRow> sleepRows(App& a) {
   std::vector<ListRow> rows;
   std::string state = "Off";
   if (a.st.sleep == "track") state = "End of track";
-  else if (a.st.sleep != "off") state = std::to_string((atoi(a.st.sleep.c_str()) + 59) / 60) + " min left";
+  else if (a.st.sleep != "off") state = i18n::f("{1} min left", {std::to_string((atoi(a.st.sleep.c_str()) + 59) / 60)});
   ListRow head;
   head.label = "Status";
   head.sub = state;
@@ -1263,10 +1283,10 @@ std::vector<ListRow> sleepRows(App& a) {
   static const char* mins[] = {"15", "30", "45", "60", "90", "120"};
   for (const char* m : mins) {
     ListRow r;
-    r.label = std::string(m) + " minutes";
+    r.label = i18n::f("{1} minutes", {m});
     r.icon = Icon::Clock;
     std::string mm = m;
-    r.onConfirm = [mm](App& ap) { ap.cmd("SLEEP\t" + mm); ap.poll_now(); ap.toast("Sleep timer: " + mm + " minutes"); };
+    r.onConfirm = [mm](App& ap) { ap.cmd("SLEEP\t" + mm); ap.poll_now(); ap.toast(i18n::f("Sleep timer: {1}", {i18n::f("{1} minutes", {mm})})); };
     rows.push_back(r);
   }
   ListRow eot;
@@ -1283,7 +1303,7 @@ std::vector<ListRow> sleepRows(App& a) {
       if (m < 1 || m > 1440) { a2.toast("Enter 1 to 1440 minutes"); return; }
       a2.cmd("SLEEP\t" + std::to_string(m));
       a2.poll_now();
-      a2.toast("Sleep timer: " + std::to_string(m) + " minutes");
+      a2.toast(i18n::f("Sleep timer: {1}", {i18n::f("{1} minutes", {std::to_string(m)})}));
     }));
   };
   rows.push_back(cust);
@@ -1382,7 +1402,7 @@ std::unique_ptr<Screen> makePlaylistsScreen() {
 std::unique_ptr<Screen> makeSearch() {
   return makeTextInput("Search artist, album or track", "", false, [](App& a, const std::string& q) {
     if (q.empty()) return;
-    a.push(trackList("Search: " + q, Icon::Search, a.lib.search(q), 0, "No matches for \"" + q + "\""));
+    a.push(trackList(i18n::f("Search: {1}", {q}), Icon::Search, a.lib.search(q), 0, i18n::f("No matches for \"{1}\"", {q})));
   });
 }
 
@@ -1401,7 +1421,7 @@ std::unique_ptr<Screen> makeLibraryRoot() {
     for (auto& ar : a.lib.artists()) {
       ListRow r;
       r.label = ar.artist;
-      r.sub = std::to_string(ar.albums) + " albums, " + std::to_string(ar.tracks) + " tracks";
+      r.sub = i18n::f("{1} albums, {2} tracks", {std::to_string(ar.albums), std::to_string(ar.tracks)});
       r.icon = Icon::Disc;
       std::string nm = ar.artist;
       r.onConfirm = [nm](App& ap) { ap.push(albumList(ap, nm)); };
@@ -1504,7 +1524,7 @@ class FolderBrowser : public Screen {
       goto_.clear();
       gotoSel_.clear();
       std::vector<FsEntry> probe;
-      if (!listFs(target, probe)) { a.toast("Cannot open " + baseOf(target)); return; }
+      if (!listFs(target, probe)) { a.toast(i18n::f("Cannot open {1}", {baseOf(target)})); return; }
       dir_ = target;
       build(a, sel);
     }
@@ -1543,7 +1563,7 @@ class FolderBrowser : public Screen {
       auto ts = collectAudio(ap, here);
       if (ts.empty()) { ap.toast("No music in this folder"); return; }
       ap.playTracks(ts, 0);
-      ap.toast("Playing " + std::to_string(ts.size()) + " tracks");
+      ap.toast(i18n::f("Playing {1} tracks", {std::to_string(ts.size())}));
     };
     pf.onY = [here](App& ap) { addToPlaylistFlow(ap, toEntries(collectAudio(ap, here))); };
     rows.push_back(pf);
@@ -1569,7 +1589,7 @@ class FolderBrowser : public Screen {
         r.entry = {t.path, t.title, t.artist, t.durMs / 1000};
         r.onConfirm = [files, idx](App& ap) {
           ap.playTracks(*files, (int)idx);
-          ap.toast("Playing: " + ((*files)[idx].title.empty() ? std::string("track") : (*files)[idx].title));
+          ap.toast(i18n::f("Playing: {1}", {(*files)[idx].title.empty() ? i18n::tr("track") : (*files)[idx].title}));
         };
         r.onY = [t](App& ap) { addToPlaylistFlow(ap, toEntries({t})); };
       }

@@ -271,3 +271,11 @@ Send these three files with a problem report. (`davmp3.stderr.log` is only writt
 - Build: `cmake -S . -B build && cmake --build build && ctest --test-dir build`.
 - The CI workflow (`.github/workflows/build.yml`) builds on an arm64 runner inside Debian Trixie, runs the tests, renders screenshots at the four resolutions, and uploads the `davmp3-arm64` and `screenshots` artifacts.
 - Fonts: Pixel Operator (CC0) for titles and M PLUS Rounded 1c (OFL) for text. See `assets/fonts/LICENSES.md`.
+
+## Languages
+
+DavMP3 follows EmulationStation's language (`Language` in `~/.emulationstation/es_settings.cfg`), then the system `LANG`, else English. Change it in Settings > System > Language (Auto or any of the 16 below; applies at once, saved as `language=` in `settings.ini`).
+
+Available: Português (Brasil) `br`, Deutsch, Ελληνικά, Español, Français, Italiano, 日本語, 한국어, Polski, Português, Русский, Svenska, Українська (`uk`, also `ua`), Tiếng Việt, 简体中文, 繁體中文.
+
+The text in the code is English and is the lookup key. Each language is `assets/lang/<code>.tsv` with one `English<TAB>translation` per line (`{1}`, `{2}` are filled in by the program). A missing line shows the English text. The translations are machine-made and have not been checked by native speakers; corrections are welcome. Korean and Chinese text, and track titles in those scripts, use subset Noto Sans CJK fonts (`assets/fonts/`).

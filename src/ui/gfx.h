@@ -114,7 +114,10 @@ class Gfx {
   void unclip() { SDL_RenderSetClipRect(r_, nullptr); }
 
  private:
-  TTF_Font* font(Font f);
+  TTF_Font* font(Font f);                          // primary face of a role
+  TTF_Font* face(Font f, int idx);                 // 0 primary, 1 M PLUS, 2 Korean, 3 Simplified, 4 Traditional
+  TTF_Font* pick(const std::string& t, Font f);    // first face that has every glyph of t
+  std::map<std::pair<int, std::string>, int> pick_;
   struct Key {
     std::string t; int f; uint32_t c;
     bool operator<(const Key& o) const { return std::tie(f, c, t) < std::tie(o.f, o.c, o.t); }
