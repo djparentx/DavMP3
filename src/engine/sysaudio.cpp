@@ -69,6 +69,15 @@ int VolumeReader::percent() {
   return (int)((v - lo) * 100 / (hi - lo));
 }
 
+bool VolumeReader::set(int pct) {
+  if (!mixer_ && !open()) return false;
+  snd_mixer_elem_t* e = (snd_mixer_elem_t*)elem_;
+  long lo, hi;
+  if (snd_mixer_selem_get_playback_volume_range(e, &lo, &hi) < 0 || hi <= lo) return false;
+  pct = pct < 0 ? 0 : pct > 100 ? 100 : pct;
+  return snd_mixer_selem_set_playback_volume_all(e, lo + (hi - lo) * pct / 100) >= 0;
+}
+
 // ---- Playback Path ----
 bool setPlaybackPath(const std::string& item) {
   const char* cards[] = {"default", "hw:0"};

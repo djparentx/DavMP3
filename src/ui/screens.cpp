@@ -44,12 +44,16 @@ int navigate(const std::vector<R>& rs, int cur, Act d) {
 
 // Squeezes/centres the 1448-wide mockup layout onto other aspect ratios.
 struct Fx {
-  float k, ox;
+  float k, ox, dg;
   explicit Fx(const Gfx& g) {
+    dg = (float)g.dw;
     if (g.dw >= 1448) { k = 1.f; ox = (g.dw - 1448) / 2.f; }
     else { k = g.dw / 1448.f; ox = 0; }
   }
   float x(float v) const { return ox + v * k; }
+  // wide screens: L() sticks to the left edge, R() to the right edge (narrow screens: same as x())
+  float L(float v) const { return dg >= 1448 ? v : x(v); }
+  float R(float v) const { return dg >= 1448 ? dg - 1448 + v : x(v); }
   float w(float v) const { return v * k; }
 };
 
@@ -90,7 +94,7 @@ NPL npLayout(Gfx& g) {
     l.tR = g.rect(iR - 180, 494, 180, 56);
     l.bar = g.rect(iX + 195, 510, iR - iX - 390, 30);
   }
-  l.spec = g.rect(m, 590, qx - 35 - m, 165);
+  l.spec = g.rect(m, (124 + A + 845) / 2 - 82.5f, qx - 35 - m, 165);  // centred between art and buttons
   float gap = 14, bw = (dw - 48 - 4 * gap) / 5;
   for (int i = 0; i < 5; i++) l.btn[i] = g.rect(24 + i * (bw + gap), 845, bw, 115);
   return l;
@@ -306,7 +310,7 @@ class MainMenu : public Screen {
       case LIB: a.pop(); a.push(makeLibraryRoot()); return;
       case SET: a.pop(); a.push(makeSettings()); return;
       case SLEEP: a.pop(); a.push(makeSleepTimer()); return;
-      case VOL: a.toast("Volume: use the hardware volume keys"); return;
+      case VOL: a.push(makeVolume()); return;
       case OUT: a.toast(a.st.route == "hp" ? "Headphones detected" : "Playing on the speakers"); return;
       case MIN: a.quit(); return;  // UI closes, davmp3d keeps playing
       case EXIT: a.cmd("STOP"); a.cmd("QUIT"); a.quit(); return;
@@ -384,16 +388,17 @@ class Equalizer : public Screen {
   struct L { R sl[10], psel, plist, save, reset, btn[4], panel; Fx f; float ydB(float db) const { return 247 + (12 - db) / 24.f * 435; } };
   L layout(Gfx& g, int bands) {
     L l{{}, {}, {}, {}, {}, {}, {}, Fx(g)};
-    static const float cxs[5] = {287, 471, 653, 836, 1019};
+    // sliders share the space between the dB scale and the preset panel (spreads out on wide screens)
+    const float rx0 = l.f.L(bands == 10 ? 207.f : 195.f), rx1 = l.f.R(bands == 10 ? 1107.f : 1110.f);
+    const float cw = (rx1 - rx0) / (float)(bands == 10 ? 10 : 5), sw = bands == 10 ? 90.f : 140.f;
     for (int i = 0; i < 10; i++) {
-      if (bands == 10) l.sl[i] = g.rect(l.f.x(252.f + i * 90 - 45), 215, l.f.w(90), 490);
-      else if (i < 5) l.sl[i] = g.rect(l.f.x(cxs[i] - 70), 215, l.f.w(140), 490);
+      if (i < bands) l.sl[i] = g.rect(rx0 + (i + 0.5f) * cw - l.f.w(sw) / 2, 215, l.f.w(sw), 490);
       else l.sl[i] = g.rect(0, 0, 0, 0);  // unused slot: skipped by navigation
     }
-    l.psel = g.rect(l.f.x(1085), 112, l.f.w(340), 70);
-    l.plist = g.rect(l.f.x(1122), 198, l.f.w(300), 494);
-    l.save = g.rect(l.f.x(1127), 705, l.f.w(295), 50);
-    l.reset = g.rect(l.f.x(1127), 762, l.f.w(295), 50);
+    l.psel = g.rect(l.f.R(1085), 112, l.f.w(340), 70);
+    l.plist = g.rect(l.f.R(1122), 198, l.f.w(300), 494);
+    l.save = g.rect(l.f.R(1127), 705, l.f.w(295), 50);
+    l.reset = g.rect(l.f.R(1127), 762, l.f.w(295), 50);
     static const float bx[4] = {24, 370, 742, 1100}, bw[4] = {322, 348, 328, 322};
     for (int i = 0; i < 4; i++) l.btn[i] = g.rect(l.f.x(bx[i]), 835, l.f.w(bw[i]), 115);
     return l;
@@ -413,10 +418,10 @@ class Equalizer : public Screen {
     std::vector<Hint> hints = {{a.controls.label(Act::Confirm), "Select"}, {a.controls.label(Act::Back), "Back"},
                                {a.controls.label(Act::Fav), "Save Preset"}, {a.controls.label(Act::Random), "Change Preset"}, {"MENU", "Menu"}};
     a.drawChrome(hints);
-    drawIcon(g, Icon::Eq, g.rect(l.f.x(52), 112, l.f.w(66), 66), theme::accent);
-    g.text("Equalizer", g.px(l.f.x(158)), g.px(104), Font::Time, theme::text);
-    if (!a.st.eq) g.text("EQ is off. Turn it on in Menu > Equalizer", g.px(l.f.x(160)), g.px(168), Font::Small, Col{240, 190, 90});
-    g.fill(g.rect(l.f.x(42), 196, l.f.w(1035), 4), theme::line);
+    drawIcon(g, Icon::Eq, g.rect(l.f.L(52), 112, l.f.w(66), 66), theme::accent);
+    g.text("Equalizer", g.px(l.f.L(158)), g.px(104), Font::Time, theme::text);
+    if (!a.st.eq) g.text("EQ is off. Turn it on in Menu > Equalizer", g.px(l.f.L(160)), g.px(168), Font::Small, Col{240, 190, 90});
+    g.fill(g.rect(l.f.L(42), 196, l.f.R(1077) - l.f.L(42), 4), theme::line);
 
     // preset selector: < Headphones >
     if (l.f.k > 0.9f) g.text("Preset:", l.psel.x - g.textW("Preset:", Font::Time) - g.px(14), l.psel.y + g.px(2), Font::Time, theme::text);
@@ -435,7 +440,7 @@ class Equalizer : public Screen {
     static const int dbs[5] = {12, 6, 0, -6, -12};
     for (int d : dbs) {
       std::string t = (d > 0 ? "+" : d < 0 ? "-" : "") + std::to_string(std::abs(d)) + " dB";
-      g.textRight(t, g.px(l.f.x(165)), g.px(l.ydB((float)d)) - g.fontH(Font::Small) / 2, Font::Small, theme::text);
+      g.textRight(t, g.px(l.f.L(165)), g.px(l.ydB((float)d)) - g.fontH(Font::Small) / 2, Font::Small, theme::text);
     }
     for (int i = 0; i < nb; i++) {
       float cx = l.sl[i].cx();
@@ -560,12 +565,12 @@ class QueueScreen : public Screen {
   struct L { R art, list, bar, spec, scroll, btn[4]; Fx f; };
   L layout(Gfx& g) {
     L l{{}, {}, {}, {}, {}, {}, Fx(g)};
-    l.art = g.rect(l.f.x(52), 120, l.f.w(397), 385);
-    if (g.dw < 1200) l.art = g.rect(l.f.x(52), 120, l.f.w(300), 300);
-    l.list = g.rect(l.f.x(530), 185, l.f.w(850), 630);
-    l.scroll = g.rect(l.f.x(1398), 187, l.f.w(18), 622);
-    l.bar = g.rect(l.f.x(42), 690, l.f.w(430), 16);
-    l.spec = g.rect(l.f.x(42), 760, l.f.w(430), 62);
+    l.art = g.rect(l.f.L(52), 120, l.f.w(397), 385);
+    if (g.dw < 1200) l.art = g.rect(l.f.L(52), 120, l.f.w(300), 300);
+    l.list = g.rect(l.f.L(530), 185, l.f.R(1380) - l.f.L(530), 630);  // grows to the right edge on wide screens
+    l.scroll = g.rect(l.f.R(1398), 187, l.f.w(18), 622);
+    l.bar = g.rect(l.f.L(42), 690, l.f.w(430), 16);
+    l.spec = g.rect(l.f.L(42), 760, l.f.w(430), 62);
     static const float bx[4] = {24, 370, 742, 1100}, bw[4] = {322, 348, 328, 322};
     for (int i = 0; i < 4; i++) l.btn[i] = g.rect(l.f.x(bx[i]), 845, l.f.w(bw[i]), 115);
     return l;
@@ -588,11 +593,11 @@ class QueueScreen : public Screen {
     g.text(fmtTime(a.livePos()), l.bar.x, l.bar.y + g.px(22), Font::Body, theme::text);
     g.textRight(fmtTime(a.st.dur), l.bar.x + l.bar.w, l.bar.y + g.px(22), Font::Body, theme::text);
     if (g.dw >= 1200) a.drawVis(l.spec, a.visMode());
-    g.fill({g.px(l.f.x(505)), g.px(115), std::max(2, g.px(3)), g.px(700)}, theme::line);
+    g.fill({g.px(l.f.L(505)), g.px(115), std::max(2, g.px(3)), g.px(700)}, theme::line);
 
-    drawIcon(g, Icon::List, g.rect(l.f.x(548), 108, l.f.w(52), 52), theme::accent);
+    drawIcon(g, Icon::List, g.rect(l.f.L(548), 108, l.f.w(52), 52), theme::accent);
     {  // Pixelify draws "(" like "{", so the brackets are drawn as arcs
-      int x = g.px(l.f.x(614)), y = g.px(96);
+      int x = g.px(l.f.L(614)), y = g.px(96);
       x += g.text("Playlist ", x, y, Font::Time, theme::text);
       float ph = (float)g.fontH(Font::Time) * 0.62f, th = std::max(2.f, (float)g.px(6));
       g.arc((float)x + ph * 0.55f, (float)y + g.fontH(Font::Time) * 0.55f, ph * 0.55f, 2.2f, 4.08f, th, theme::text);
@@ -600,7 +605,7 @@ class QueueScreen : public Screen {
       x += g.text(std::to_string(total) + " Tracks", x, y, Font::Time, theme::text);
       g.arc((float)x - ph * 0.1f, (float)y + g.fontH(Font::Time) * 0.55f, ph * 0.55f, -0.94f, 0.94f, th, theme::text);
     }
-    g.fill(g.rect(l.f.x(530), 165, l.f.w(850), 5), theme::accent);
+    g.fill(g.rect(l.f.L(530), 165, l.f.R(1380) - l.f.L(530), 5), theme::accent);
 
     int pitch = g.px(51.5f), rows = std::max(1, l.list.h / pitch);
     if (cur < first) first = cur;
@@ -1234,6 +1239,42 @@ std::vector<ListRow> sleepRows(App& a) {
 
 std::unique_ptr<Screen> makeNowPlaying() { return std::make_unique<NowPlaying>(); }
 std::unique_ptr<Screen> makeMainMenu() { return std::make_unique<MainMenu>(); }
+// ================================================================ Volume slider
+// Sets the ALSA 'Playback' control through the engine (VOL), the same control ogage changes with the hardware keys.
+class VolumeScreen : public Screen {
+ public:
+  bool overlay() const override { return true; }
+  int v = -1;
+  void draw(App& a) override {
+    Gfx& g = a.gfx;
+    if (v < 0) v = a.st.vol < 0 ? 50 : a.st.vol;
+    g.fill({0, 0, g.W, g.H}, Col{0, 0, 0, 90});
+    const float pw = 700;
+    float px = (g.dw - pw * std::min(1.f, g.dw / 900.f)) / 2;
+    R pop = g.rect(px, 400, pw, 220);
+    g.rrectBorder(pop, g.px(14), std::max(2, g.px(4)), Col{205, 208, 218}, theme::bgDeep);
+    g.textCenter("Volume", pop.cx(), pop.y + g.px(18), Font::BodyBold, theme::text);
+    drawIcon(g, Icon::Speaker, {pop.x + g.px(40), pop.y + g.px(100), g.px(48), g.px(48)}, theme::text);
+    R tr{pop.x + g.px(110), pop.y + g.px(112), pop.w - g.px(110 + 150), g.px(24)};
+    g.rrect(tr, g.px(10), theme::sliderTrack);
+    g.rrect({tr.x, tr.y, std::max(g.px(20), tr.w * v / 100), tr.h}, g.px(10), Col{50, 130, 245});
+    int kx = tr.x + tr.w * v / 100;
+    g.rrectBorder({kx - g.px(14), tr.cy() - g.px(22), g.px(28), g.px(44)}, g.px(8), g.px(3), Col{215, 220, 232}, Col{228, 232, 242});
+    g.textRight(std::to_string(v) + "%", pop.x + pop.w - g.px(30), pop.y + g.px(100), Font::BodyBold, theme::text);
+    g.textCenter("Left/Right change   B close", pop.cx(), pop.y + g.px(170), Font::Small, theme::textDim);
+  }
+  void input(App& a, const InputEvent& e) override {
+    if (e.a == Act::Back || e.a == Act::Confirm || e.a == Act::Menu) { a.pop(); return; }
+    int d = e.a == Act::Left ? -5 : e.a == Act::Right ? 5 : 0;
+    if (!d) return;
+    if (v < 0) v = a.st.vol < 0 ? 50 : a.st.vol;
+    v = std::max(0, std::min(100, v + d));
+    a.cmd("VOL\t" + std::to_string(v));
+    a.st.vol = v;
+  }
+};
+std::unique_ptr<Screen> makeVolume() { return std::make_unique<VolumeScreen>(); }
+
 std::unique_ptr<Screen> makeEqualizer() { return std::make_unique<Equalizer>(); }
 std::unique_ptr<Screen> makeSavePresetPopup(App& a) { return savePresetScreen(a); }
 std::unique_ptr<Screen> makeQueueScreen() { return std::make_unique<QueueScreen>(); }

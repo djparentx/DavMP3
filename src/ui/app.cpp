@@ -735,6 +735,7 @@ bool App::shootAll() {
       {"visualizer", [&] { reset(); push(makeVisualizer()); }},
       {"settings", [&] { reset(); push(makeSettings()); }},
       {"sleep-timer", [&] { reset(); push(makeSleepTimer()); }},
+      {"volume", [&] { reset(); push(makeVolume()); }},
       {"keyboard", [&] { reset(); push(makeTextInput("Save queue as playlist", "Road Trip", false, nullptr)); }},
       {"folders", [&] { reset(); push(makeFolders("/roms/music")); }},
       {"library", [&] { reset(); push(makeLibraryRoot()); }},
