@@ -277,3 +277,7 @@ DavMP3 follows EmulationStation's language (`Language` in `~/.emulationstation/e
 Available: Português (Brasil) `br`, Deutsch, Ελληνικά, Español, Français, Italiano, 日本語, 한국어, Polski, Português, Русский, Svenska, Українська (`uk`, also `ua`), Tiếng Việt, 简体中文, 繁體中文.
 
 The text in the code is English and is the lookup key. Each language is `assets/lang/<code>.tsv` with one `English<TAB>translation` per line (`{1}`, `{2}` are filled in by the program). A missing line shows the English text. The translations are machine-made and have not been checked by native speakers; corrections are welcome. Korean and Chinese text, and track titles in those scripts, use subset Noto Sans CJK fonts (`assets/fonts/`).
+
+## Bluetooth headset buttons
+
+The engine watches `/dev/input` for a device whose name contains "AVRCP" (BlueZ creates one when a headset connects, e.g. "J90 Pro (AVRCP)") and maps its play/pause, play, pause, next, previous, stop, fast-forward and rewind keys to the player. It follows the headset as it connects and disconnects and works while the UI is minimized. The user running DavMP3 must be able to read the device (group `input`). Turn it off in Settings > Controls > Bluetooth headset buttons (`avrcp=false` in `settings.ini`). With logging on, `davmp3d.log` shows `avrcp:` lines.

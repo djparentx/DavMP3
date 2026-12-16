@@ -31,6 +31,7 @@ add_library(daveng STATIC
   src/engine/decoder.cpp
   src/engine/eq.cpp
   src/engine/audio_sink.cpp
+  src/engine/avrcp.cpp
   src/engine/sysaudio.cpp
   src/engine/engine.cpp
   src/engine/vis.cpp)
