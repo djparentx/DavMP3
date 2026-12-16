@@ -19,7 +19,7 @@
 namespace dav {
 
 // ---- input ----
-enum class Act { None, Up, Down, Left, Right, Confirm, Back, Fav, Random, Menu, Vis, PlayPause, Exit, L1, R1, SelX, SelY, StickVol, StickSeek };
+enum class Act { None, Up, Down, Left, Right, Confirm, Back, Fav, Random, Menu, Vis, PlayPause, Exit, L1, R1, SelX, SelY, StickVol, StickSeek, Mute };
 struct InputEvent {
   Act a = Act::None;
   int repeats = 0;  // 0 = first press, n = nth auto-repeat while held
@@ -34,13 +34,14 @@ class Controls {
   std::string label(Act a) const;                            // "A", "B", "X", "Y"
   bool l1r1Tracks = true;
   bool stickVolume = true, stickSeek = true;  // right stick up/down = volume, left stick left/right = seek
+  void chordUsed() { r3Used_ = true; }  // Power was pressed while R3 was held: that was the chord, not a mute
   bool fnHeld() const { return fn_; }  // Fn or R3: the hotkey chord used with Power
   bool locked = false;                 // screen off: ignore every button
 
  private:
   void press(Act a, int64_t now, std::vector<InputEvent>& out);
   void release(Act a);
-  bool select_ = false, selectUsed_ = false, fn_ = false;
+  bool select_ = false, selectUsed_ = false, fn_ = false, r3Down_ = false, r3Used_ = false;
   std::map<int, std::string> joy_;       // button index -> name
   std::map<int, std::string> keys_;      // SDL keycode -> name
   std::map<std::string, int> names_;
@@ -61,7 +62,8 @@ struct Status {
   std::string state = "stopped", repeat = "off", preset = "Flat", spk = "Flat", hp = "Flat", route = "spk", sleep = "off",
               uri;
   int64_t pos = 0, dur = 0;
-  int idx = -1, qlen = 0, xf = 0, vol = -1;
+  int idx = -1, qlen = 0, xf = 0, vol = -1, level = 100;
+  bool mute = false;
   uint32_t qver = 0;
   bool shuffle = false, gapless = true, eq = false, sleepDisp = false;
   float gains[10] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};

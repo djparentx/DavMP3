@@ -168,6 +168,13 @@ void Controls::translate(const SDL_Event& e, std::vector<InputEvent>& out) {
   }
   if (name == "fn" || name == "r3") {
     fn_ = down;
+    if (name == "r3") {
+      if (down) { r3Down_ = true; r3Used_ = false; }
+      else if (r3Down_) {  // released: a plain click is Mute (tied to the right-stick volume setting)
+        r3Down_ = false;
+        if (stickVolume && !r3Used_ && !locked) out.push_back({Act::Mute, 0});
+      }
+    }
     return;
   }
   if (locked) return;  // screen off: buttons are locked (Power is handled elsewhere)
