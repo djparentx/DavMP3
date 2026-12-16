@@ -89,6 +89,8 @@ bool App::init(const Options& o) {
   logEnable(settings.getBool("logging", false));
   controls.load(dataDir() + "/controls.cfg", esInvertButtons());
   controls.l1r1Tracks = settings.getBool("l1r1_tracks", false);
+  controls.stickVolume = settings.getBool("stick_volume", true);
+  controls.stickSeek = settings.getBool("stick_seek", true);
   for (int i = 0; i < SDL_NumJoysticks(); i++) SDL_JoystickOpen(i);
 
   if (demo) {
@@ -309,6 +311,19 @@ void App::handleInput(const InputEvent& e) {
     cmd("STOP");  // Exit stops the music; Minimize (in the menu) keeps it playing
     cmd("QUIT");
     quit_ = true;
+    return;
+  }
+  if (e.a == Act::StickVol) {  // right stick up = louder
+    if (st.vol >= 0) {
+      int v = std::max(0, std::min(100, st.vol - e.dir * 2));
+      if (v != st.vol) { cmd("VOL\t" + std::to_string(v)); st.vol = v; }
+      toast("Volume " + std::to_string(v) + "%");
+    }
+    return;
+  }
+  if (e.a == Act::StickSeek) {  // left stick left/right
+    cmd("SEEKREL\t" + std::to_string(e.dir * 5000));
+    poll(true);
     return;
   }
   if (e.a == Act::PlayPause) {

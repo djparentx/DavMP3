@@ -726,6 +726,7 @@ struct ListRow {
   std::string label, sub;
   Icon icon = Icon::Disc;
   bool isTrack = false;
+  bool header = false;  // group title: drawn as a heading, skipped by the cursor
   PlaylistEntry entry;
   std::function<void(App&)> onConfirm, onY, onSelX, onSelY, onLeft, onRight;
 };
@@ -779,11 +780,17 @@ class ListScreen : public Screen {
       return;
     }
     sel_ = std::max(0, std::min(sel_, (int)rows_.size() - 1));
+    while (sel_ + 1 < (int)rows_.size() && rows_[(size_t)sel_].header) sel_++;  // the cursor never rests on a group title
     if (sel_ < first_) first_ = sel_;
     if (sel_ >= first_ + rowsVis_) first_ = sel_ - rowsVis_ + 1;
     for (int i = 0; i < rowsVis_ && first_ + i < (int)rows_.size(); i++) {
       const ListRow& r = rows_[(size_t)(first_ + i)];
       R row{panel.x, panel.y + i * pitch, panel.w, pitch};
+      if (r.header) {  // group title
+        g.text(r.label, row.x + g.px(24), row.cy() - g.fontH(Font::BodyBold) / 2 + g.px(1), Font::BodyBold, theme::accent);
+        g.fill({row.x + g.px(16), row.y + row.h - g.px(5), row.w - g.px(32), std::max(2, g.px(3))}, Col{70, 130, 220});
+        continue;
+      }
       bool s = first_ + i == sel_;
       if (s) g.fill(row, theme::sel);
       drawIcon(g, r.icon, {row.x + g.px(24), row.cy() - g.px(18), g.px(36), g.px(36)}, theme::text);
@@ -814,8 +821,17 @@ class ListScreen : public Screen {
         if (o_.onX) o_.onX(a);
         else { a.cmd("RANDOM"); a.poll_now(); }
         return;
-      case Act::Up: if (n) sel_ = e.repeats || sel_ > 0 ? std::max(0, sel_ - 1) : n - 1; return;
-      case Act::Down: if (n) sel_ = e.repeats || sel_ < n - 1 ? std::min(n - 1, sel_ + 1) : 0; return;
+      case Act::Up: case Act::Down: {
+        if (!n) return;
+        const int d = e.a == Act::Up ? -1 : 1;
+        int i = sel_;
+        for (int k = 0; k < n; k++) {  // step over group titles; wrap only on a fresh press
+          i += d;
+          if (i < 0 || i >= n) { if (e.repeats) return; i = (i + n) % n; }
+          if (!rows_[(size_t)i].header) { sel_ = i; return; }
+        }
+        return;
+      }
       case Act::Left:
         if (o_.arrowsChange) { if (r && r->onLeft) { r->onLeft(a); after(); } return; }
         sel_ = std::max(0, sel_ - rowsVis_);
@@ -1117,6 +1133,13 @@ std::vector<ListRow> settingsRows(App& a) {
   auto toggle = [](const char* key, bool def) {
     return [key, def](App& ap) { ap.settings.setBool(key, !ap.settings.getBool(key, def)); ap.saveSettings(); };
   };
+  auto group = [&](const std::string& name) {
+    ListRow h;
+    h.label = name;
+    h.header = true;
+    rows.push_back(h);
+  };
+  group("Library");
   add("Music folder", a.settings.get("music_dir", "/roms/music"), Icon::Folder, [](App& ap) {
     ap.push(makeTextInput("Music folder", ap.settings.get("music_dir", "/roms/music"), false, [](App& a2, const std::string& p) {
       if (p.empty() || p[0] != '/') { a2.toast("Use a full path starting with /"); return; }
@@ -1127,12 +1150,18 @@ std::vector<ListRow> settingsRows(App& a) {
     }));
   });
   add("Scan on start", onOff(a.settings.getBool("scan_on_start", true)), Icon::Library, toggle("scan_on_start", true));
-  add("L1/R1 = Previous/Next", onOff(a.controls.l1r1Tracks), Icon::Next, [](App& ap) {
-    ap.controls.l1r1Tracks = !ap.controls.l1r1Tracks;
-    ap.settings.setBool("l1r1_tracks", ap.controls.l1r1Tracks);
-    ap.saveSettings();
+  add("Playlists folder", a.settings.get("playlists_dir", "/roms/music/playlists"), Icon::List, [](App& ap) {
+    ap.push(makeTextInput("Playlists folder", ap.settings.get("playlists_dir", "/roms/music/playlists"), false, [](App& a2, const std::string& p) {
+      if (p.empty() || p[0] != '/') { a2.toast("Use a full path starting with /"); return; }
+      a2.settings.set("playlists_dir", p);
+      a2.saveSettings();
+      a2.playlists = std::make_unique<Playlists>(p);
+      a2.toast("Playlists folder changed");
+    }));
   });
-  add("Scroll long titles", onOff(a.settings.getBool("scroll_titles", true)), Icon::Note, toggle("scroll_titles", true));
+  add("Rescan library", std::to_string(a.lib.trackCount()) + " tracks", Icon::Library, [](App& ap) { ap.startScan(false); ap.toast("Scanning new and changed files"); });
+  add("Full rescan", "re-read every file", Icon::Library, [](App& ap) { ap.startScan(true); ap.toast("Re-reading every file"); });
+  group("Audio");
   {
     auto flip = [](App& ap) { ap.cmd(std::string("EQMODE\t") + (ap.st.bands == 10 ? "5" : "10")); ap.poll_now(); };
     add("Equalizer bands", std::to_string(a.st.bands) + " bands", Icon::Eq, flip, flip, flip);
@@ -1148,19 +1177,6 @@ std::vector<ListRow> settingsRows(App& a) {
   };
   add("Speaker EQ preset", a.st.spk, Icon::Speaker, cyclePreset(true, 1), cyclePreset(true, -1), cyclePreset(true, 1));
   add("Headphone EQ preset", a.st.hp, Icon::Headphones, cyclePreset(false, 1), cyclePreset(false, -1), cyclePreset(false, 1));
-  add("Sleep timer turns display off", onOff(a.st.sleepDisp), Icon::Clock, [](App& ap) {
-    ap.cmd(std::string("SLEEPDISPLAY\t") + (ap.st.sleepDisp ? "off" : "on"));
-    ap.poll_now();
-  });
-  add("Playlists folder", a.settings.get("playlists_dir", "/roms/music/playlists"), Icon::List, [](App& ap) {
-    ap.push(makeTextInput("Playlists folder", ap.settings.get("playlists_dir", "/roms/music/playlists"), false, [](App& a2, const std::string& p) {
-      if (p.empty() || p[0] != '/') { a2.toast("Use a full path starting with /"); return; }
-      a2.settings.set("playlists_dir", p);
-      a2.saveSettings();
-      a2.playlists = std::make_unique<Playlists>(p);
-      a2.toast("Playlists folder changed");
-    }));
-  });
   add("Audio device (ALSA)", a.settings.get("audio_device", "default"), Icon::Speaker, [](App& ap) {
     ap.push(makeTextInput("ALSA device name", ap.settings.get("audio_device", "default"), false, [](App& a2, const std::string& p) {
       if (p.empty()) return;
@@ -1169,8 +1185,29 @@ std::vector<ListRow> settingsRows(App& a) {
       a2.toast("Saved. Use Exit, then start DavMP3 again to apply");
     }));
   });
-  add("Rescan library", std::to_string(a.lib.trackCount()) + " tracks", Icon::Library, [](App& ap) { ap.startScan(false); ap.toast("Scanning new and changed files"); });
-  add("Full rescan", "re-read every file", Icon::Library, [](App& ap) { ap.startScan(true); ap.toast("Re-reading every file"); });
+  group("Playback and display");
+  add("Sleep timer turns display off", onOff(a.st.sleepDisp), Icon::Clock, [](App& ap) {
+    ap.cmd(std::string("SLEEPDISPLAY\t") + (ap.st.sleepDisp ? "off" : "on"));
+    ap.poll_now();
+  });
+  add("Scroll long titles", onOff(a.settings.getBool("scroll_titles", true)), Icon::Note, toggle("scroll_titles", true));
+  group("Controls");
+  add("L1/R1 = Previous/Next", onOff(a.controls.l1r1Tracks), Icon::Next, [](App& ap) {
+    ap.controls.l1r1Tracks = !ap.controls.l1r1Tracks;
+    ap.settings.setBool("l1r1_tracks", ap.controls.l1r1Tracks);
+    ap.saveSettings();
+  });
+  add("Right stick = volume", onOff(a.controls.stickVolume), Icon::Speaker, [](App& ap) {
+    ap.controls.stickVolume = !ap.controls.stickVolume;
+    ap.settings.setBool("stick_volume", ap.controls.stickVolume);
+    ap.saveSettings();
+  });
+  add("Left stick = seek", onOff(a.controls.stickSeek), Icon::Next, [](App& ap) {
+    ap.controls.stickSeek = !ap.controls.stickSeek;
+    ap.settings.setBool("stick_seek", ap.controls.stickSeek);
+    ap.saveSettings();
+  });
+  group("System");
   add("Logging", onOff(logEnabled()), Icon::Note, [](App& ap) {
     bool on = !logEnabled();
     ap.settings.setBool("logging", on);
