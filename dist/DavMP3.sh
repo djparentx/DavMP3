@@ -5,7 +5,9 @@ APP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/davmp3"
 CFG=/home/ark/.emulationstation/es_settings.cfg
 ORIG=/home/ark/.local/share/DavMP3/es_music.orig
 cd "$APP" || exit 1
-chmod +x "$APP/davmp3" "$APP/davmp3d" "$APP/davmp3ctl" "$APP/es-music.sh" 2>/dev/null
+sudo chown -R ark:ark "$APP" 2>/dev/null
+sudo chmod -R a+rX "$APP" 2>/dev/null
+sudo chmod +x "$APP/davmp3" "$APP/davmp3d" "$APP/davmp3ctl" "$APP/es-music.sh" 2>/dev/null
 # ---- dependencies: checked on every launch; installs what is missing or explains why it can't
 declare -A PKG=(
   [libSDL2-2.0.so.0]=libsdl2-2.0-0       [libSDL2_ttf-2.0.so.0]=libsdl2-ttf-2.0-0
