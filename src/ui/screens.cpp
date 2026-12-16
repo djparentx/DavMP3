@@ -235,7 +235,7 @@ const char* kVisModes[] = {"Spectrum", "Bars", "Oscilloscope", "VU Meter"};
 
 class MainMenu : public Screen {
  public:
-  enum K { EQ, SHUF, REP, SLEEP, GAP, XF, VIS, VOL, OUT, DIM, LVL, LIB, SET, MIN, EXIT };
+  enum K { EQ, SHUF, REP, SLEEP, GAP, XF, VIS, VOL, DIM, DIMLVL, LVL, LIB, SET, MIN, EXIT };
   int sel = 0;
   bool overlay() const override { return true; }
 
@@ -244,8 +244,8 @@ class MainMenu : public Screen {
     static const std::vector<Row> r = {
         {EQ, Icon::Eq, "Equalizer"}, {SHUF, Icon::Shuffle, "Shuffle"}, {REP, Icon::Repeat, "Repeat Mode"},
         {SLEEP, Icon::Clock, "Sleep Timer"}, {GAP, Icon::Gapless, "Gapless Playback"}, {XF, Icon::Crossfade, "Crossfade"},
-        {VIS, Icon::Bars, "Visualization"}, {VOL, Icon::Speaker, "Volume"}, {OUT, Icon::Headphones, "Audio Output"},
-        {DIM, Icon::Disc, "Dim"}, {LVL, Icon::Speaker, "Music level"},
+        {VIS, Icon::Bars, "Visualization"}, {VOL, Icon::Speaker, "Volume"},
+        {DIM, Icon::Disc, "Dim"}, {DIMLVL, Icon::Disc, "Dim Level"}, {LVL, Icon::Speaker, "Music level"},
         {LIB, Icon::Library, "Library"}, {SET, Icon::Gear, "Settings"}, {MIN, Icon::Minimize, "Minimize"}, {EXIT, Icon::Exit, "Exit"}};
     return r;
   }
@@ -264,7 +264,7 @@ class MainMenu : public Screen {
       case XF: return a.st.xf ? i18n::f("{1} s", {std::to_string(a.st.xf)}) : "Off";
       case VIS: return a.visMode();
       case VOL: return a.st.vol >= 0 ? std::to_string(a.st.vol) + "%" : "";
-      case OUT: return a.st.route == "hp" ? "Headphones" : "Speakers";
+      case DIMLVL: return std::to_string(a.dimPercent) + "%";
       case LVL: return std::to_string(a.st.level) + "%";
       case DIM: {
         int s = a.dimSecs;
@@ -298,6 +298,14 @@ class MainMenu : public Screen {
         int nx = (cur + dir + 8) % 8;
         a.cmd(std::string("SLEEP\t") + kSleepCmd[nx]);
         a.toast(i18n::f("Sleep timer: {1}", {i18n::tr(kSleepLabels[nx])}));
+        break;
+      }
+      case DIMLVL: {  // how much the screen dims by: 10..90% in 10% steps
+        int steps = a.dimPercent / 10;
+        steps = (steps - 1 + dir + 9) % 9 + 1;
+        a.dimPercent = steps * 10;
+        a.settings.set("dim_level", std::to_string(a.dimPercent));
+        a.saveSettings();
         break;
       }
       case LVL: {  // 5% steps from 100 down to 5, wrapping
@@ -336,7 +344,6 @@ class MainMenu : public Screen {
       case SLEEP: a.pop(); a.push(makeSleepTimer()); return;
       case VOL: a.push(makeVolume()); return;
       case DIM: change(a, k, 1); return;
-      case OUT: a.toast(a.st.route == "hp" ? "Headphones detected" : "Playing on the speakers"); return;
       case MIN: a.quit(); return;  // UI closes, davmp3d keeps playing
       case EXIT: a.cmd("STOP"); a.cmd("QUIT"); a.quit(); return;
       default: change(a, k, 1);
@@ -1203,14 +1210,6 @@ std::vector<ListRow> settingsRows(App& a) {
   };
   add("Speaker EQ preset", a.st.spk, Icon::Speaker, cyclePreset(true, 1), cyclePreset(true, -1), cyclePreset(true, 1));
   add("Headphone EQ preset", a.st.hp, Icon::Headphones, cyclePreset(false, 1), cyclePreset(false, -1), cyclePreset(false, 1));
-  add("Audio device (ALSA)", a.settings.get("audio_device", "auto") == "auto" ? "Auto (follow system)" : a.settings.get("audio_device", "auto"), Icon::Speaker, [](App& ap) {
-    ap.push(makeTextInput("ALSA device name, or auto", ap.settings.get("audio_device", "auto"), false, [](App& a2, const std::string& p) {
-      if (p.empty()) return;
-      a2.settings.set("audio_device", p);
-      a2.saveSettings();
-      a2.toast("Saved. Use Exit, then start DavMP3 again to apply");
-    }));
-  });
   group("Playback and display");
   {
     static const char* names[3] = {"Default", "Dark", "Light"};
@@ -1360,7 +1359,7 @@ class VolumeScreen : public Screen {
   }
   void input(App& a, const InputEvent& e) override {
     if (e.a == Act::Back || e.a == Act::Confirm || e.a == Act::Menu) { a.pop(); return; }
-    int d = e.a == Act::Left ? -5 : e.a == Act::Right ? 5 : 0;
+    int d = e.a == Act::Left ? -1 : e.a == Act::Right ? 1 : 0;
     if (!d) return;
     if (v < 0) v = a.st.vol < 0 ? 50 : a.st.vol;
     v = std::max(0, std::min(100, v + d));

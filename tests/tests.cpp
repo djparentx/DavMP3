@@ -411,6 +411,10 @@ static void testDim() {
   CHECK(dav::restoreBacklight(orig));
   dav::readFile(d + "/brightness", now);
   CHECK(dav::trim(now) == "120");
+  CHECK(dav::dimBacklight(orig, 70));
+  dav::readFile(d + "/brightness", now);
+  CHECK(dav::trim(now) == "36");                       // dimmed BY 70%: 30% left
+  CHECK(dav::restoreBacklight(orig));
   { FILE* f = fopen((d + "/brightness").c_str(), "w"); fputs("0", f); fclose(f); }
   CHECK(!dav::dimBacklight(orig));                     // screen already off: leave it alone
   unsetenv("DAVMP3_BACKLIGHT");
