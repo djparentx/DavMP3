@@ -22,6 +22,10 @@ void Controls::load(const std::string& cfgPath, bool invertAB) {
     names_[d.first] = idx;
     out += std::string(d.first) + "=" + std::to_string(idx) + "\n";
   }
+  axLX_ = have ? ini.getInt("axis_lx", 0) : 0;
+  axRY_ = have ? ini.getInt("axis_ry", 3) : 3;
+  out += "# Sticks: SDL axis numbers. axis_lx = left stick left/right (seek), axis_ry = right stick up/down (volume)\n"
+         "axis_lx=" + std::to_string(axLX_) + "\naxis_ry=" + std::to_string(axRY_) + "\n";
   if (!have) writeFileAtomic(cfgPath, out);  // write defaults once so they can be edited
   keys_[SDLK_UP] = "up";
   keys_[SDLK_DOWN] = "down";
@@ -80,6 +84,19 @@ void Controls::release(Act a) {
 }
 
 void Controls::tick(int64_t now, std::vector<InputEvent>& out) {
+  if (locked) stickVol_ = stickSeek_ = 0;
+  if (stickVol_ && now - lastStickVol_ >= 120) {
+    lastStickVol_ = now;
+    InputEvent ev{Act::StickVol, 0};
+    ev.dir = stickVol_;
+    out.push_back(ev);
+  }
+  if (stickSeek_ && now - lastStickSeek_ >= 120) {
+    lastStickSeek_ = now;
+    InputEvent ev{Act::StickSeek, 0};
+    ev.dir = stickSeek_;
+    out.push_back(ev);
+  }
   if (held_ == Act::None) return;
   if (now - heldSince_ > 380 && now - lastRepeat_ >= 80) {
     lastRepeat_ = now;
@@ -109,6 +126,19 @@ void Controls::translate(const SDL_Event& e, std::vector<InputEvent>& out) {
       name = it->second;
       down = e.type == SDL_KEYDOWN;
       break;
+    }
+    case SDL_JOYAXISMOTION: {
+      const int v = e.jaxis.value, dz = 13000;  // dead zone about 40% of full travel
+      const int dir = v > dz ? 1 : v < -dz ? -1 : 0;
+      static int seen[32] = {0};
+      if (e.jaxis.axis < 32 && dir != seen[e.jaxis.axis]) {  // log every change, to find the axis numbers
+        seen[e.jaxis.axis] = dir;
+        logf("axis %d value %d dir %d", (int)e.jaxis.axis, v, dir);
+      }
+      if (locked) return;
+      if (e.jaxis.axis == axRY_) stickVol_ = stickVolume ? dir : 0;  // up = negative
+      if (e.jaxis.axis == axLX_) stickSeek_ = stickSeek ? dir : 0;
+      return;
     }
     case SDL_JOYHATMOTION: {
       if (locked) return;

@@ -19,10 +19,11 @@
 namespace dav {
 
 // ---- input ----
-enum class Act { None, Up, Down, Left, Right, Confirm, Back, Fav, Random, Menu, Vis, PlayPause, Exit, L1, R1, SelX, SelY };
+enum class Act { None, Up, Down, Left, Right, Confirm, Back, Fav, Random, Menu, Vis, PlayPause, Exit, L1, R1, SelX, SelY, StickVol, StickSeek };
 struct InputEvent {
   Act a = Act::None;
   int repeats = 0;  // 0 = first press, n = nth auto-repeat while held
+  int dir = 0;      // StickVol/StickSeek: -1 = up/left, +1 = down/right
 };
 
 class Controls {
@@ -32,6 +33,7 @@ class Controls {
   void tick(int64_t nowMs, std::vector<InputEvent>& out);  // key repeat
   std::string label(Act a) const;                            // "A", "B", "X", "Y"
   bool l1r1Tracks = false;
+  bool stickVolume = true, stickSeek = true;  // right stick up/down = volume, left stick left/right = seek
   bool fnHeld() const { return fn_; }  // Fn or R3: the hotkey chord used with Power
   bool locked = false;                 // screen off: ignore every button
 
@@ -44,6 +46,9 @@ class Controls {
   std::map<std::string, int> names_;
   bool invert_ = false;
   Act held_ = Act::None;
+  int axLX_ = 0, axRY_ = 3;               // SDL axis numbers (override in controls.cfg: axis_lx, axis_ry)
+  int stickVol_ = 0, stickSeek_ = 0;      // current direction of each stick, 0 = centred
+  int64_t lastStickVol_ = 0, lastStickSeek_ = 0;
   int64_t heldSince_ = 0, lastRepeat_ = 0;
   int repeatCount_ = 0;
   Act fromName(const std::string& n) const;
