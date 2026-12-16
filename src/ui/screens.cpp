@@ -373,12 +373,7 @@ class Equalizer : public Screen {
     for (int i = 0; i < 9; i++) if (a.st.preset == kPresetNames[i]) return i;
     return -1;
   }
-  void savePreset(App& a) {  // sliders -> Custom 1, or Custom 2 when that is the active preset
-    int slot = a.st.preset == "Custom 2" ? 2 : 1;
-    a.cmd("EQSAVE\t" + std::to_string(slot));
-    a.poll_now();
-    a.toast("Saved to Custom " + std::to_string(slot));
-  }
+  void savePreset(App& a);  // defined after ListScreen
   void setPreset(App& a, int i) {
     i = (i + 9) % 9;
     a.cmd(std::string("EQPRESET\t") + kPresetNames[i]);
@@ -850,6 +845,34 @@ class ListScreen : public Screen {
   uint32_t seenEpoch_ = ~0u;
 };
 
+static std::unique_ptr<Screen> savePresetScreen(App& a) {  // asks which slot gets the current sliders
+  std::vector<ListRow> rows;
+  for (int slot = 1; slot <= 2; slot++) {
+    ListRow r;
+    r.label = "Save to Custom " + std::to_string(slot);
+    r.sub = a.st.preset == "Custom " + std::to_string(slot) ? "active now" : "";
+    r.icon = Icon::Eq;
+    r.onConfirm = [slot](App& ap) {
+      ap.cmd("EQSAVE\t" + std::to_string(slot));
+      ap.poll_now();
+      ap.pop();
+      ap.toast("Saved to Custom " + std::to_string(slot));
+    };
+    rows.push_back(r);
+  }
+  ListRow cancel;
+  cancel.label = "Cancel";
+  cancel.icon = Icon::Exit;
+  cancel.onConfirm = [](App& ap) { ap.pop(); };
+  rows.push_back(cancel);
+  ListOpts o;
+  o.title = "Save preset to...";
+  o.icon = Icon::Eq;
+  return std::make_unique<ListScreen>(o, rows);
+}
+
+void Equalizer::savePreset(App& a) { a.push(savePresetScreen(a)); }
+
 // ---------------------------------------------------------------- playlist helpers
 std::vector<PlaylistEntry> toEntries(const std::vector<Track>& ts) {
   std::vector<PlaylistEntry> v;
@@ -1199,6 +1222,7 @@ std::vector<ListRow> sleepRows(App& a) {
 std::unique_ptr<Screen> makeNowPlaying() { return std::make_unique<NowPlaying>(); }
 std::unique_ptr<Screen> makeMainMenu() { return std::make_unique<MainMenu>(); }
 std::unique_ptr<Screen> makeEqualizer() { return std::make_unique<Equalizer>(); }
+std::unique_ptr<Screen> makeSavePresetPopup(App& a) { return savePresetScreen(a); }
 std::unique_ptr<Screen> makeQueueScreen() { return std::make_unique<QueueScreen>(); }
 std::unique_ptr<Screen> makeVisualizer() { return std::make_unique<Visualizer>(); }
 

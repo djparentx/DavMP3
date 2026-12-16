@@ -163,7 +163,7 @@ void App::poll(bool force) {
     refreshQueue();
   }
   Screen* t = top();
-  if (t && t->wantsVis() && now - lastVisPoll_ >= 50) {
+  if (t && t->wantsVis() && now - lastVisPoll_ >= 33) {
     lastVisPoll_ = now;
     std::vector<std::string> vl;
     if (cmd("VIS", &vl) && !vl.empty()) {
@@ -698,6 +698,7 @@ bool App::shootAll() {
       {"main-menu", [&] { reset(); push(makeMainMenu()); }},
       {"equalizer", [&] { eqDemo(5); }},
       {"equalizer10", [&] { eqDemo(10); }},
+      {"eq-save-popup", [&] { eqDemo(5); push(makeSavePresetPopup(*this)); }},
       {"playlist", [&] { reset(); push(makeQueueScreen()); }},
       {"visualizer", [&] { reset(); push(makeVisualizer()); }},
       {"settings", [&] { reset(); push(makeSettings()); }},

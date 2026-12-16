@@ -111,7 +111,7 @@ Each band goes from -12 to +12 dB.
 - **D-pad** moves between the sliders, the preset box, the preset list and the buttons.
 - **Up/Down** on a slider changes it by 1 dB. The preset becomes "Custom".
 - **Presets**: Flat, Speaker, Headphones, Rock, Pop, Classical, Jazz, Custom 1, Custom 2. Left/Right on the blue preset box, X (next preset) and L1 / R1 (previous / next) change the preset immediately. In the **preset list** on the right, Up/Down only move the cursor (an orange frame) and change nothing; press **A** to apply the highlighted preset.
-- **Y** or the **Save Preset** button stores the current sliders into Custom 1, or into Custom 2 when Custom 2 is the active preset.
+- **Y** or the **Save Preset** button opens "Save preset to...": choose Custom 1, Custom 2 or Cancel (B). A stores the current sliders in the chosen slot (for the current band mode) and makes it the active preset.
 - **Reset** returns the sliders to Flat.
 - If the equalizer is switched off, a note on the screen tells you to turn it on in Menu > Equalizer.
 - Which preset is used on the speaker and which on headphones is chosen in Settings. The default is Flat. The player switches the preset when the output changes.

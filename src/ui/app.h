@@ -200,6 +200,7 @@ class App {
 std::unique_ptr<Screen> makeNowPlaying();
 std::unique_ptr<Screen> makeMainMenu();
 std::unique_ptr<Screen> makeEqualizer();
+std::unique_ptr<Screen> makeSavePresetPopup(App& a);
 std::unique_ptr<Screen> makeQueueScreen();
 std::unique_ptr<Screen> makeVisualizer();
 std::unique_ptr<Screen> makeLibraryRoot();
