@@ -1,0 +1,207 @@
+# DavMP3 translation: English text <TAB> translation. {1} {2} are filled in by the program.
+{1} min	{1}分鐘
+{1} s	{1}秒
+{1} Tracks	{1}首
+{1} tracks	{1}首
+{1} albums, {2} tracks	{1}張專輯,{2}首歌曲
+{1} bands	{1}段
+{1} min left	剩餘{1}分鐘
+{1} minutes	{1}分鐘
+Sleep timer: {1}	睡眠定時:{1}
+L1/R1 sort: {1}	L1/R1 排序:{1}
+Sort: {1}	排序:{1}
+Save to Custom {1}	儲存為自定義{1}
+Saved to Custom {1}	已儲存為自定義{1}
+Added {1} to {2}	已將{1}首新增到{2}
+Saved playlist {1}	已儲存播放清單{1}
+Removed from {1}	已從{1}中移除
+Add {1} track to...	將{1}首新增到...
+Add {1} tracks to...	將{1}首新增到...
+Search: {1}	搜尋:{1}
+No matches for "{1}"	沒有與“{1}”符合的結果
+Cannot open {1}	無法開啟{1}
+Playing {1} tracks	正在播放{1}首
+Playing: {1}	正在播放:{1}
+Delete playlist "{1}"?	刪除播放清單“{1}”?
+Volume {1}%	音量 {1}%
+Scanning {1}	正在掃描{1}
+Repeat: {1}	迴圈:{1}
+EQ: {1}	EQ:{1}
+{1} type   {2} delete   {3} space   Start OK   {4} cancel	{1} 輸入   {2} 刪除   {3} 空格   Start 確定   {4} 取消
+{1} Yes	{1} 是
+{1} No	{1} 否
+Auto ({1})	自動({1})
+Playlist	播放清單
+track	歌曲
+active now	當前使用
++ New playlist from queue	+ 用佇列新建播放清單
++ New playlist...	+ 新建播放清單...
+.. (up one level)	.. (返回上一級)
+About	關於
+Add to playlist	新增到播放清單
+Added to Favorites	已新增到收藏
+Album	專輯
+Albums	專輯
+All Tracks	全部歌曲
+All	全部
+Already at the top folder	已在最上層資料夾
+Artist	藝術家
+Artists	藝術家
+Audio Output	音訊輸出
+Audio device (ALSA)	音訊裝置 (ALSA)
+Audio	音訊
+Auto (follow system)	自動(跟隨系統)
+Back	返回
+Bars	條形
+Bass	低音
+Cancel	取消
+Change Preset	更換預設
+Charging	充電中
+Classical	古典
+Clear the whole queue?	清空整個佇列?
+Close Playlist	關閉播放清單
+Controls	控制
+Could not delete	無法刪除
+Could not rename	無法重新命名
+Could not write Favorites.m3u8	無法寫入 Favorites.m3u8
+Could not write the playlist	無法寫入播放清單
+Crossfade	淡入淡出
+Custom	自定義
+Custom 1	自定義1
+Custom 2	自定義2
+Custom duration...	自定義時長...
+Dark	深色
+Default	預設
+Del	刪除
+Deleted	已刪除
+Dim	調暗
+EQ is off. Turn it on in Menu > Equalizer	EQ 已關閉。請在 選單 > 均衡器 中開啟
+Empty playlist	空播放清單
+End of current track	當前歌曲結束
+End of track	歌曲結束
+Enter 1 to 1440 minutes	請輸入 1 到 1440 分鐘
+Equalizer bands	均衡器頻段
+Equalizer	均衡器
+Exit	退出
+Favorite	收藏
+Favorites	收藏
+Flat	平直
+Folders	資料夾
+Full Rescan	完整重新掃描
+Full rescan	完整重新掃描
+Gapless Playback	無縫播放
+Headphone EQ preset	耳機 EQ 預設
+Headphones detected	檢測到耳機
+Headphones	耳機
+High Mid	中高音
+Invalid name	名稱無效
+Jazz	爵士
+L1 move   Select+Y remove   Select+X clear	L1 移動   Select+Y 移除   Select+X 清空
+L1/R1 = Previous/Next	L1/R1 = 上一首/下一首
+Left stick = seek	左搖桿 = 快進快退
+Left/Right change   B close	左/右 更改   B 關閉
+Left/Right: style    Select or B: back	左/右:樣式    Select 或 B:返回
+Library	音樂庫
+Light	淺色
+Logging off	日誌 關
+Logging on	日誌 開
+Logging	日誌
+Low Mid	中低音
+Main Menu	主選單
+Manual	手動
+Menu	選單
+Mid	中音
+Minimize	最小化
+Moving: Up/Down, A to drop	移動中:上/下,按 A 放下
+Music folder set; scanning	已設定音樂資料夾;正在掃描
+Music folder	音樂資料夾
+New playlist name	新播放清單名稱
+Next	下一首
+No albums yet	還沒有專輯
+No artists yet. Menu > Library > Rescan Library	還沒有藝術家。選單 > 音樂庫 > 重新掃描音樂庫
+No favorites yet. Press Y on a track.	還沒有收藏。在歌曲上按 Y。
+No folders or audio files here	這裡沒有資料夾或音訊檔案
+No music in this folder	此資料夾中沒有音樂
+No tracks. Menu > Library > Rescan Library	沒有歌曲。選單 > 音樂庫 > 重新掃描音樂庫
+Nothing here yet	這裡還沒有內容
+Nothing playing	沒有正在播放的內容
+Nothing to add	沒有可新增的內容
+Off	關
+On	開
+One	單曲
+Oscilloscope	示波器
+Play / Pause	播放 / 暫停
+Play	播放
+Playback and display	播放與顯示
+Playing on the speakers	正在透過揚聲器播放
+Playlists folder changed	播放清單資料夾已更改
+Playlists folder	播放清單資料夾
+Playlists	播放清單
+Pop	流行
+Preset:	預設:
+Previous	上一首
+Queue	佇列
+Random	隨機
+Re-reading every file	正在重新讀取所有檔案
+Removed from Favorites	已從收藏中移除
+Rename playlist	重新命名播放清單
+Renamed	已重新命名
+Repeat Mode	迴圈模式
+Rescan Library	重新掃描音樂庫
+Rescan library	重新掃描音樂庫
+Reset	重置
+Right stick = volume	右搖桿 = 音量
+Rock	搖滾
+Save Preset	儲存預設
+Save as playlist	儲存為播放清單
+Save preset to...	將預設儲存到...
+Save queue as playlist	將佇列儲存為播放清單
+Saved. Use Exit, then start DavMP3 again to apply	已儲存。請選擇退出並重新啟動 DavMP3 以生效
+Scan on start	啟動時掃描
+Scanning for new and changed files	正在查詢新增和更改的檔案
+Scanning new and changed files	正在掃描新增和更改的檔案
+Scroll long titles	滾動顯示長標題
+Search artist, album or track	搜尋藝術家、專輯或歌曲
+Search	搜尋
+Select	選擇
+Select+X rename   Select+Y delete	Select+X 重新命名   Select+Y 刪除
+Select+Y remove	Select+Y 移除
+Settings	設定
+Shift	Shift
+SHIFT	SHIFT
+Shuffle	隨機播放
+Sleep Timer	睡眠定時
+Sleep timer in minutes	睡眠定時(分鐘)
+Sleep timer off	睡眠定時 關
+Sleep timer turns display off	睡眠定時結束時關閉螢幕
+Sleep timer: end of track	睡眠定時:歌曲結束
+Space	空格
+Speaker EQ preset	揚聲器 EQ 預設
+Speaker	揚聲器
+Speakers	揚聲器
+Spectrum	頻譜
+Status	狀態
+System	系統
+The queue is empty	佇列為空
+Theme	主題
+Title	標題
+Track #	曲目號
+Treble	高音
+Turn display off when done	結束後關閉螢幕
+Turn timer off	關閉定時
+Up one level	返回上一級
+Use a full path starting with /	請輸入以 / 開頭的完整路徑
+VU Meter	VU 表
+Visualization	視覺化
+Volume	音量
+re-read every file	重新讀取所有檔案
+this folder and subfolders	此資料夾及子資料夾
+<Play Folder>	<播放資料夾>
+Language	語言
+Auto	自動
+15 min	15分鐘
+30 min	30分鐘
+45 min	45分鐘
+60 min	60分鐘
+90 min	90分鐘
+120 min	120分鐘

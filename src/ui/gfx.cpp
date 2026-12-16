@@ -3,6 +3,7 @@
 #include <cmath>
 #include <tuple>
 
+#include "common/i18n.h"
 #include "common/util.h"
 
 namespace dav {
@@ -50,20 +51,82 @@ static void fontSpec(Font f, const char*& file, float& size, bool& bold) {
   }
 }
 
-TTF_Font* Gfx::font(Font f) {
-  auto it = fonts_.find((int)f);
+TTF_Font* Gfx::font(Font f) { return face(f, 0); }
+
+static bool boldRole(Font f) { return f == Font::Title || f == Font::Time || f == Font::BodyBold; }
+
+TTF_Font* Gfx::face(Font f, int idx) {
+  const int key = (int)f * 8 + idx;
+  auto it = fonts_.find(key);
   if (it != fonts_.end()) return it->second;
   const char* file = "PixelOperator.ttf";
   float size = 40;
   bool bold = false;
   fontSpec(f, file, size, bold);
-  TTF_Font* t = TTF_OpenFont((assets_ + "/fonts/" + file).c_str(), std::max(8, px(size)));
+  std::string name = file;
+  if (idx == 1) name = boldRole(f) ? "MPLUSRounded1c-Bold.ttf" : "MPLUSRounded1c-Medium.ttf";
+  else if (idx == 2) name = "NotoSansKR-subset.otf";
+  else if (idx == 3) name = "NotoSansSC-subset.otf";
+  else if (idx == 4) name = "NotoSansTC-subset.otf";
+  TTF_Font* t = TTF_OpenFont((assets_ + "/fonts/" + name).c_str(), std::max(8, px(size)));
   if (t) {
-    if (bold) TTF_SetFontStyle(t, TTF_STYLE_BOLD);
+    if (bold || (idx >= 2 && boldRole(f))) TTF_SetFontStyle(t, TTF_STYLE_BOLD);
     TTF_SetFontHinting(t, TTF_HINTING_LIGHT);
   }
-  fonts_[(int)f] = t;
+  fonts_[key] = t;
   return t;
+}
+
+// Decode UTF-8 into code points (invalid bytes become U+FFFD).
+static std::vector<uint32_t> codepoints(const std::string& s) {
+  std::vector<uint32_t> v;
+  for (size_t i = 0; i < s.size();) {
+    unsigned char c = (unsigned char)s[i];
+    int n = c < 0x80 ? 1 : (c >> 5) == 6 ? 2 : (c >> 4) == 14 ? 3 : (c >> 3) == 30 ? 4 : 1;
+    uint32_t cp = n == 1 ? (c < 0x80 ? c : 0xFFFD) : c & (0xFF >> (n + 1));
+    for (int k = 1; k < n; k++) cp = i + (size_t)k < s.size() ? (cp << 6) | ((unsigned char)s[i + (size_t)k] & 0x3F) : cp;
+    v.push_back(cp);
+    i += (size_t)n;
+  }
+  return v;
+}
+
+// SDL_ttf draws a string with one face only, so choose the first face (primary, M PLUS,
+// then Korean / Simplified / Traditional Noto subsets) that has every glyph of the text.
+TTF_Font* Gfx::pick(const std::string& t, Font f) {
+  bool ascii = true;
+  for (unsigned char c : t)
+    if (c >= 0x80) { ascii = false; break; }
+  if (ascii) return font(f);
+  auto key = std::make_pair((int)f, t);
+  auto it = pick_.find(key);
+  if (it != pick_.end()) return face(f, it->second);
+  std::vector<uint32_t> cps = codepoints(t);
+  bool hangul = false, kana = false, han = false;
+  for (uint32_t c : cps) {
+    if ((c >= 0x1100 && c <= 0x11FF) || (c >= 0x3130 && c <= 0x318F) || (c >= 0xAC00 && c <= 0xD7AF)) hangul = true;
+    else if (c >= 0x3040 && c <= 0x30FF) kana = true;
+    else if ((c >= 0x3400 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF)) han = true;
+  }
+  std::vector<int> order = {0, 1, 2, 3, 4};
+  const std::string lang = i18n::current();
+  if (hangul && !kana) order = {2, 0, 1, 3, 4};
+  else if (han && !kana && lang == "zh-CN") order = {3, 4, 2, 0, 1};
+  else if (han && !kana && lang == "zh-TW") order = {4, 3, 2, 0, 1};
+  else if (han && !kana && lang == "ko") order = {2, 3, 4, 0, 1};
+  int best = 0, bestMiss = 1 << 30;
+  for (int idx : order) {
+    TTF_Font* ft = face(f, idx);
+    if (!ft) continue;
+    int miss = 0;
+    for (uint32_t c : cps)
+      if (c > 32 && c <= 0xFFFF && !TTF_GlyphIsProvided(ft, (Uint16)c)) miss++;
+    if (miss < bestMiss) { bestMiss = miss; best = idx; }
+    if (!miss) break;
+  }
+  if (pick_.size() > 3000) pick_.clear();
+  pick_[key] = best;
+  return face(f, best);
 }
 
 Gfx::Tex& Gfx::cached(const std::string& t, Font f, Col c) {
@@ -75,7 +138,7 @@ Gfx::Tex& Gfx::cached(const std::string& t, Font f, Col c) {
     cache_.clear();
   }
   Tex tex{nullptr, 0, 0};
-  TTF_Font* ft = font(f);
+  TTF_Font* ft = pick(t, f);
   if (ft && !t.empty()) {
     SDL_Surface* sf = TTF_RenderUTF8_Blended(ft, t.c_str(), sc(c));
     if (sf) {
@@ -88,7 +151,8 @@ Gfx::Tex& Gfx::cached(const std::string& t, Font f, Col c) {
   return cache_[k] = tex;
 }
 
-int Gfx::textMarquee(const std::string& t, int x, int y, Font f, Col c, int maxW, int64_t sinceMs) {
+int Gfx::textMarquee(const std::string& t0, int x, int y, Font f, Col c, int maxW, int64_t sinceMs) {
+  const std::string t = i18n::tr(t0);
   int tw = textW(t, f);
   if (tw <= maxW) return text(t, x, y, f, c);
   const int over = tw - maxW, speed = std::max(1, px(60));
@@ -101,15 +165,16 @@ int Gfx::textMarquee(const std::string& t, int x, int y, Font f, Col c, int maxW
   return maxW;
 }
 
-int Gfx::textW(const std::string& t, Font f) {
+int Gfx::textW(const std::string& t0, Font f) {
   int w = 0, h = 0;
-  if (TTF_Font* ft = font(f)) TTF_SizeUTF8(ft, t.c_str(), &w, &h);
+  const std::string t = i18n::tr(t0);
+  if (TTF_Font* ft = pick(t, f)) TTF_SizeUTF8(ft, t.c_str(), &w, &h);
   return w;
 }
 int Gfx::fontH(Font f) { return font(f) ? TTF_FontHeight(font(f)) : 10; }
 
-int Gfx::text(const std::string& t, int x, int y, Font f, Col c) {
-  Tex& tx = cached(t, f, c);
+int Gfx::text(const std::string& t0, int x, int y, Font f, Col c) {
+  Tex& tx = cached(i18n::tr(t0), f, c);
   if (!tx.t) return 0;
   SDL_Rect d{x, y, tx.w, tx.h};
   SDL_RenderCopy(r_, tx.t, nullptr, &d);
@@ -118,7 +183,8 @@ int Gfx::text(const std::string& t, int x, int y, Font f, Col c) {
 int Gfx::textRight(const std::string& t, int xr, int y, Font f, Col c) { return text(t, xr - textW(t, f), y, f, c); }
 int Gfx::textCenter(const std::string& t, int xc, int y, Font f, Col c) { return text(t, xc - textW(t, f) / 2, y, f, c); }
 
-std::string Gfx::fit(const std::string& t, Font f, int maxW) {
+std::string Gfx::fit(const std::string& t0, Font f, int maxW) {
+  const std::string t = i18n::tr(t0);
   if (textW(t, f) <= maxW) return t;
   std::string s = t;
   while (!s.empty()) {

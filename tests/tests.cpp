@@ -1,4 +1,7 @@
 // Unit tests: EQ maths, M3U8, library scan + tags, engine gapless/crossfade/queue logic.
+#include <fstream>
+#include <map>
+#include "common/i18n.h"
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -369,6 +372,41 @@ static void testDim() {
   fs::remove_all(d);
 }
 
+static void testI18n() {
+  using namespace dav::i18n;
+  CHECK(codeFromEs("ua") == "uk" && codeFromEs("br") == "br" && codeFromEs("xx") == "en");
+  CHECK(codeFromLocale("pt_BR.UTF-8") == "br" && codeFromLocale("pt_PT") == "pt" && codeFromLocale("zh_TW.UTF-8") == "zh-TW");
+  CHECK(codeFromLocale("zh_CN") == "zh-CN" && codeFromLocale("de_DE.UTF-8") == "de" && codeFromLocale("en_US.UTF-8") == "en");
+  const std::string assets = std::string(DAVMP3_SRC) + "/assets";
+  CHECK(setLanguage("en", assets) == "en" && tr("Settings") == "Settings");
+  CHECK(f("Added {1} to {2}", {"3", "Rock"}) == "Added 3 to Rock");
+  // every catalogue has the same keys and placeholders as the German one
+  CHECK(setLanguage("de", assets) == "de" && tr("Settings") == "Einstellungen");
+  std::map<std::string, std::string> ref;
+  { std::ifstream in(assets + "/lang/de.tsv"); std::string l; while (std::getline(in, l)) { auto t = l.find('\t'); if (l[0] != '#' && t != std::string::npos) ref[l.substr(0, t)] = l.substr(t + 1); } }
+  CHECK(ref.size() >= 200);
+  for (auto& lg : languages()) {
+    if (std::string(lg.code) == "en") continue;
+    std::ifstream in(assets + "/lang/" + lg.code + ".tsv");
+    CHECK(in.good());
+    std::map<std::string, std::string> m;
+    std::string l;
+    while (std::getline(in, l)) { auto t = l.find('\t'); if (l[0] != '#' && t != std::string::npos) m[l.substr(0, t)] = l.substr(t + 1); }
+    CHECK(m.size() == ref.size());
+    for (auto& kv : ref) {
+      auto it = m.find(kv.first);
+      bool ok = it != m.end() && !it->second.empty();
+      for (const char* ph : {"{1}", "{2}", "{3}", "{4}"})
+        if (ok && (kv.first.find(ph) != std::string::npos) != (it->second.find(ph) != std::string::npos)) ok = false;
+      if (!ok) printf("bad catalogue entry %s: %s\n", lg.code, kv.first.c_str());
+      CHECK(ok);
+    }
+  }
+  CHECK(setLanguage("ko", assets) == "ko" && f("Volume {1}%", {"7"}) == "볼륨 7%");
+  CHECK(setLanguage("auto", "/nonexistent") == "en");
+  setLanguage("en", assets);
+}
+
 int main() {
   testEq();
   testPlaylist();
@@ -376,6 +414,7 @@ int main() {
   testEngine();
   testAutoSink();
   testDim();
+  testI18n();
   printf("%d checks, %d failed\n", g_checks, g_fail);
   return g_fail ? 1 : 0;
 }
