@@ -4,6 +4,11 @@ APP=/opt/davmp3
 CFG=/home/ark/.emulationstation/es_settings.cfg
 ORIG=/home/ark/.local/share/DavMP3/es_music.orig
 cd "$APP" || exit 1
+# Always hand the buttons back to ogage when the launcher ends, whatever the exit path.
+# systemd-run detaches the restart from ES, so ES cannot kill it half way.
+restore_ogage() { trap - EXIT; sudo systemd-run --no-block systemctl restart ogage >/dev/null 2>&1; }
+trap restore_ogage EXIT
+trap 'exit 1' INT TERM HUP
 sudo chown -R ark:ark "$APP" 2>/dev/null
 sudo chmod -R a+rX "$APP" 2>/dev/null
 sudo chmod +x "$APP/davmp3" "$APP/davmp3d" "$APP/davmp3ctl" "$APP/es-music.sh" 2>/dev/null
@@ -23,7 +28,6 @@ else
   "$APP/davmp3" > /dev/null 2>&1   # logging is off by default (Settings > Logging)
 fi
 for i in 1 2 3 4 5 6 7 8; do pgrep -x davmp3d >/dev/null || break; sleep 0.25; done
-sudo systemctl restart ogage &
 printf "\033c" >> /dev/tty1
 cur=$(grep -o 'audio.bgmusic" value="[a-z]*' "$CFG" | sed 's/.*"//')   # empty = key absent = music on
 if pgrep -x davmp3d >/dev/null; then                    # MINIMIZE: engine still playing
