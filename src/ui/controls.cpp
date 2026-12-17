@@ -5,7 +5,7 @@ namespace dav {
 // Default joystick indices from the device's button map (SDL joystick order on the R36).
 static const std::pair<const char*, int> kDefaultJoy[] = {
     {"b", 0}, {"a", 1}, {"x", 2}, {"y", 3}, {"l1", 4}, {"r1", 5}, {"l2", 6}, {"r2", 7},
-    {"up", 8}, {"down", 9}, {"left", 10}, {"right", 11}, {"select", 12}, {"start", 13}, {"r3", 15}, {"fn", 16}};
+    {"up", 8}, {"down", 9}, {"left", 10}, {"right", 11}, {"select", 12}, {"start", 13}, {"l3", 14}, {"r3", 15}, {"fn", 16}};
 
 void Controls::load(const std::string& cfgPath, bool invertAB) {
   invert_ = invertAB;
@@ -14,7 +14,7 @@ void Controls::load(const std::string& cfgPath, bool invertAB) {
   Ini ini;
   bool have = ini.load(cfgPath);
   std::string out = "# DavMP3 controls: name=SDL joystick button index (see system_button_map).\n"
-                    "# Names: a b x y l1 r1 l2 r2 up down left right select start r3 fn\n"
+                    "# Names: a b x y l1 r1 l2 r2 up down left right select start l3 r3 fn\n"
                     "# Hat (D-pad) events are always accepted as well.\n";
   for (auto& d : kDefaultJoy) {
     int idx = have ? ini.getInt(d.first, d.second) : d.second;
@@ -178,6 +178,10 @@ void Controls::translate(const SDL_Event& e, std::vector<InputEvent>& out) {
     return;
   }
   if (locked) return;  // screen off: buttons are locked (Power is handled elsewhere)
+  if (name == "l3") {  // L3 click = play/pause, tied to the left-stick seek setting
+    if (down && stickSeek) out.push_back({Act::PlayPause, 0});
+    return;
+  }
   if (name == "select") {
     if (down) {
       select_ = true;
