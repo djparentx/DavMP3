@@ -14,7 +14,23 @@ trap 'exit 1' INT TERM HUP
 sudo chown -R ark:ark "$APP" 2>/dev/null
 sudo chmod -R a+rX "$APP" 2>/dev/null
 sudo chmod +x "$APP/davmp3" "$APP/davmp3d" "$APP/davmp3ctl" "$APP/es-music.sh" 2>/dev/null
-sudo perfnorm >/dev/null 2>&1   # the Ports entry runs perfmax first; let the CPU governor scale down while DavMP3 runs
+# Same as /usr/local/bin/perfnorm (the Ports entry runs perfmax first), but without its loading image
+# and console clear, so the loading screen is not shown a second time.
+perfnorm_quiet() {
+  sudo bash -c '
+    rm -f /tmp/game-running
+    if [[ -n "$(tr -d "\0" < /proc/device-tree/compatible | grep rk3326)" ]] && [[ $(tty) != *pts* ]]; then
+      cp /home/ark/.asoundrcbak /home/ark/.asoundrc
+      gpu=ff400000
+    else
+      gpu=fde60000
+    fi
+    echo simple_ondemand > /sys/devices/platform/${gpu}.gpu/devfreq/${gpu}.gpu/governor
+    echo ondemand > /sys/devices/system/cpu/cpufreq/policy0/scaling_governor
+    echo dmc_ondemand > /sys/devices/platform/dmc/devfreq/dmc/governor
+  ' >/dev/null 2>&1
+}
+perfnorm_quiet
 # ---- dependencies: checked on every launch; installs what is missing or explains why it can't
 declare -A PKG=(
   [libSDL2-2.0.so.0]=libsdl2-2.0-0       [libSDL2_ttf-2.0.so.0]=libsdl2-ttf-2.0-0
