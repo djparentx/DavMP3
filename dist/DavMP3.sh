@@ -1,4 +1,5 @@
 #!/bin/bash
+# CC0 1.0: public domain dedication, see licenses/CC0-1.0.txt
 # DavMP3 launcher. App lives in /opt/davmp3; this script can be placed anywhere.
 APP=/opt/davmp3
 CFG=/home/ark/.emulationstation/es_settings.cfg
