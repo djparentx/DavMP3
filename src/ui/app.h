@@ -107,7 +107,7 @@ class App {
   int run();
   void quit() { quit_ = true; }
   void poll_now() { poll(true); }
-  int dimPercent = 70;  // "Dim Level": the screen dims BY this percent
+  int dimPercent = 95;  // dim_level in settings.ini (10..95): the screen dims BY this percent
   int dimSecs = 0;  // "Dim" in the main menu: 0 = off, else seconds without input before the backlight halves
   void noteInput();  // any button, stick or Power press: wakes a dimmed screen and restarts the idle timer
   void noteVolumeSet() { volSetAt_ = nowMs(); }  // the app itself changed the volume: no "outside change" toast
