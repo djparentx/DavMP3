@@ -14,7 +14,23 @@ trap 'exit 1' INT TERM HUP
 sudo chown -R ark:ark "$APP" 2>/dev/null
 sudo chmod -R a+rX "$APP" 2>/dev/null
 sudo chmod +x "$APP/davmp3" "$APP/davmp3d" "$APP/davmp3ctl" "$APP/es-music.sh" 2>/dev/null
-sudo perfnorm >/dev/null 2>&1   # the Ports entry runs perfmax first; let the CPU governor scale down while DavMP3 runs
+# Same as /usr/local/bin/perfnorm (the Ports entry runs perfmax first), but without its loading image
+# and console clear, so the loading screen is not shown a second time.
+perfnorm_quiet() {
+  sudo bash -c '
+    rm -f /tmp/game-running
+    if [[ -n "$(tr -d "\0" < /proc/device-tree/compatible | grep rk3326)" ]] && [[ $(tty) != *pts* ]]; then
+      cp /home/ark/.asoundrcbak /home/ark/.asoundrc
+      gpu=ff400000
+    else
+      gpu=fde60000
+    fi
+    echo simple_ondemand > /sys/devices/platform/${gpu}.gpu/devfreq/${gpu}.gpu/governor
+    echo ondemand > /sys/devices/system/cpu/cpufreq/policy0/scaling_governor
+    echo dmc_ondemand > /sys/devices/platform/dmc/devfreq/dmc/governor
+  ' >/dev/null 2>&1
+}
+perfnorm_quiet
 export HOME=/home/ark DAVMP3_ASSETS="$APP/assets" SDL_VIDEODRIVER=KMSDRM
 export LD_LIBRARY_PATH="$APP/lib:$LD_LIBRARY_PATH"   # the bundled FFmpeg and SDL2_ttf live in $APP/lib
 # ---- dependencies: checked on every launch. FFmpeg, SDL2_ttf (FreeType), SQLite and the C++ runtime are bundled
