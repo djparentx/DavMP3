@@ -281,3 +281,7 @@ The engine watches `/dev/input` for a device whose name contains "AVRCP" (BlueZ 
 ## Music level and mute
 
 Main menu > Music level sets DavMP3's own output level (5% to 100%, 5% steps, saved). It is a software gain after the equalizer inside the engine, so it only affects DavMP3 and never the system volume or other apps. Pressing R3 mutes and unmutes DavMP3 only (not saved; the player always starts unmuted) and shows a crossed-out speaker in the header. R3 mute follows Settings > Controls > Right stick = volume, and R3 still works as Fn in the Fn+Power chord (mute happens on release, and only if Power was not pressed meanwhile).
+
+## Dim and L3
+
+Main menu > Dim sets the idle time. How far the screen dims is `dim_level` in `settings.ini` (10 to 95, default 95: the backlight drops by that percent). L3 (SDL button 14, change with `l3=` in `controls.cfg`) toggles play/pause while Settings > Controls > Left stick = seek is On.
