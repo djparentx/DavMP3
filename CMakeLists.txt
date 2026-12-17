@@ -75,3 +75,5 @@ add_test(NAME unit COMMAND davmp3-tests)
 install(TARGETS davmp3 davmp3d davmp3ctl RUNTIME DESTINATION .)
 install(PROGRAMS dist/DavMP3.sh dist/es-music.sh DESTINATION .)  # the CI package moves DavMP3.sh up, beside the davmp3 folder
 install(DIRECTORY assets/ DESTINATION assets)
+install(DIRECTORY licenses/ DESTINATION licenses)
+install(FILES LICENSE DESTINATION .)

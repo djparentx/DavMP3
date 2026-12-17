@@ -1,4 +1,5 @@
 #!/bin/bash
+# CC0 1.0: public domain dedication, see licenses/CC0-1.0.txt
 # Usage: es-music.sh false|true|absent
 # Stops ES, sets audio.bgmusic in es_settings.cfg, starts ES.
 CFG=/home/ark/.emulationstation/es_settings.cfg

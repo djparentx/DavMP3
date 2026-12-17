@@ -289,3 +289,7 @@ Main menu > Music level sets DavMP3's own output level (5% to 100%, 5% steps, sa
 ## Dim and L3
 
 Main menu > Dim sets the idle time. How far the screen dims is `dim_level` in `settings.ini` (10 to 95, default 95: the backlight drops by that percent). L3 (SDL button 14, change with `l3=` in `controls.cfg`) toggles play/pause while Settings > Controls > Left stick = seek is On.
+
+## License
+
+DavMP3, Copyright (c) 2026 djparentx. Source code, translations, build scripts and documentation are licensed under [CC BY-NC-ND 4.0](LICENSE) (attribution, non-commercial, no derivatives). The launcher scripts `dist/DavMP3.sh` and `dist/es-music.sh` are CC0 1.0 so they can be adapted by packagers. FFmpeg (LGPL), SDL2, SDL2_ttf, FreeType, SQLite and the fonts keep their own licenses: see [licenses/THIRD-PARTY.md](licenses/THIRD-PARTY.md).

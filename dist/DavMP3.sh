@@ -1,4 +1,5 @@
 #!/bin/bash
+# CC0 1.0: public domain dedication, see licenses/CC0-1.0.txt
 # DavMP3 launcher for the Ports menu. It sits in /<roms>/ports/ and the app is the "davmp3" folder beside it,
 # so it works from /roms/ports and /roms2/ports alike (a symlink placed in the ports folder works too).
 APP="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/davmp3"
