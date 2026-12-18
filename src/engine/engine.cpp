@@ -510,6 +510,12 @@ void Engine::loadState() {
 
 // ---------------------------------------------------------------- commands
 
+// The volume control follows the output: PulseAudio (Bluetooth) or the sound card.
+void Engine::syncVolumeTarget() {
+  const std::string n = sink_ ? sink_->name() : std::string();
+  vol_.setPulse(n == "auto:pulse" || n == "alsa:pulse");
+}
+
 std::string Engine::statusLocked() {
   const char* st = state_ == PlayState::Playing ? "playing" : state_ == PlayState::Paused ? "paused" : "stopped";
   int64_t pos = cur_ ? cur_->posMs() : 0;
@@ -518,7 +524,7 @@ std::string Engine::statusLocked() {
     << "\tqver=" << qver_ << "\tshuffle=" << (shuffle_ ? 1 : 0) << "\trepeat=" << repeatName(repeat_)
     << "\tgapless=" << (gapless_ ? 1 : 0) << "\txf=" << crossfadeSec_ << "\teq=" << (eq_.enabled() ? 1 : 0)
     << "\tpreset=" << eqPreset_ << "\tspk=" << spkPreset_ << "\thp=" << hpPreset_ << "\troute=" << route_
-    << "\tvol=" << vol_.percent() << "\tlvl=" << level_ << "\tmute=" << (mute_ ? 1 : 0);
+    << "\tvol=" << (syncVolumeTarget(), vol_.percent()) << "\tvolsrc=" << vol_.source() << "\tlvl=" << level_ << "\tmute=" << (mute_ ? 1 : 0);
   o << "\tgains=";
   for (int i = 0; i < eq_.bands(); i++) o << (i ? "," : "") << eq_.gains()[(size_t)i];
   o << "\tbands=" << eq_.bands();
@@ -631,6 +637,7 @@ std::string Engine::handle(const std::string& line) {
   }
   if (cmd == "VOL") {
     std::lock_guard<std::mutex> l(mu_);
+    syncVolumeTarget();
     return vol_.set(atoi(arg(1).c_str())) ? ok() : err("no mixer");
   }
   if (cmd == "LEVEL") {  // LEVEL 5..100: DavMP3's own output level

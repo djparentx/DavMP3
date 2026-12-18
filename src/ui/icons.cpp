@@ -5,7 +5,12 @@
 
 namespace dav {
 
+static const char* kIconNames[] = {"note", "speaker", "headphones", "prev", "next", "play", "pause", "folder", "list", "gear", "eq",
+                                   "shuffle", "repeat", "clock", "gapless", "crossfade", "bars", "library", "minimize", "exit",
+                                   "heart", "search", "disc", "up", "mute"};
+
 void drawIcon(Gfx& g, Icon ic, R b, Col c) {
+  if (g.drawContained(std::string("icon_") + kIconNames[(int)ic], b)) return;  // the theme supplies its own picture
   const float x = (float)b.x, y = (float)b.y, w = (float)b.w, h = (float)b.h;
   const float cx = x + w / 2, cy = y + h / 2, u = std::min(w, h);  // u = icon unit box
   const float th = std::max(1.5f, u * 0.09f);
@@ -138,11 +143,14 @@ void drawIcon(Gfx& g, Icon ic, R b, Col c) {
 }
 
 void drawButtonGlyph(Gfx& g, const std::string& letter, int cx, int cy, int radius) {
-  g.disc((float)cx, (float)cy, (float)radius, Col{190, 205, 235});
-  g.disc((float)cx, (float)cy, (float)radius * 0.82f, Col{30, 90, 190});
-  g.disc((float)cx, (float)cy, (float)radius * 0.66f, Col{20, 22, 26});
+  std::string lc = letter;
+  for (auto& ch : lc) ch = (char)tolower((unsigned char)ch);
+  if (g.drawContained("glyph_" + lc, {cx - radius, cy - radius, 2 * radius, 2 * radius})) return;  // theme picture for this button
+  g.disc((float)cx, (float)cy, (float)radius, theme::glyphRing);
+  g.disc((float)cx, (float)cy, (float)radius * 0.82f, theme::glyphFace);
+  g.disc((float)cx, (float)cy, (float)radius * 0.66f, theme::glyphBg);
   int w = g.textW(letter, Font::BodyBold), h = g.fontH(Font::BodyBold);
-  g.text(letter, cx - w / 2, cy - h / 2, Font::BodyBold, Col{70, 150, 250});
+  g.text(letter, cx - w / 2, cy - h / 2, Font::BodyBold, theme::glyphText);
 }
 
 }  // namespace dav
