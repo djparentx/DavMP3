@@ -106,6 +106,7 @@ class App {
   bool init(const Options& o);
   int run();
   void quit() { quit_ = true; }
+  void exitAndStop() { cmd("STOP"); cmd("QUIT"); stopped_ = true; quit_ = true; }  // real Exit: exit code 10 tells the launcher
   void poll_now() { poll(true); }
   int dimPercent = 95;  // dim_level in settings.ini (10..95): the screen dims BY this percent
   int dimSecs = 0;  // "Dim" in the main menu: 0 = off, else seconds without input before the backlight halves
@@ -178,7 +179,7 @@ class App {
   std::vector<std::unique_ptr<Screen>> stack_;
   bool dispatching_ = false;
   std::vector<std::function<void()>> pendingOps_;
-  bool quit_ = false;
+  bool quit_ = false, stopped_ = false;
   int64_t lastPoll_ = 0, lastVisPoll_ = 0, lastPollPos_ = 0;
   std::string toast_;
   int64_t toastUntil_ = 0;
