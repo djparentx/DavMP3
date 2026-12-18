@@ -55,8 +55,18 @@ TTF_Font* Gfx::font(Font f) { return face(f, 0); }
 
 static bool boldRole(Font f) { return f == Font::Title || f == Font::Time || f == Font::BodyBold; }
 
+void Gfx::setFontSets(const std::vector<FontSet>& sets) {
+  for (auto& c : cache_) SDL_DestroyTexture(c.second.t);
+  cache_.clear();
+  for (auto& f : fonts_) TTF_CloseFont(f.second);
+  fonts_.clear();
+  pick_.clear();
+  sets_ = sets.empty() ? std::vector<FontSet>{FontSet{}} : sets;
+  fs_ = 0;
+}
+
 TTF_Font* Gfx::face(Font f, int idx) {
-  const int key = (int)f * 8 + idx;
+  const int key = ((fs_ * kFontRoles) + (int)f) * 8 + idx;
   auto it = fonts_.find(key);
   if (it != fonts_.end()) return it->second;
   const char* file = "PixelOperator.ttf";
@@ -68,9 +78,14 @@ TTF_Font* Gfx::face(Font f, int idx) {
   else if (idx == 2) name = "NotoSansKR-subset.otf";
   else if (idx == 3) name = "NotoSansSC-subset.otf";
   else if (idx == 4) name = "NotoSansTC-subset.otf";
-  TTF_Font* t = TTF_OpenFont((assets_ + "/fonts/" + name).c_str(), std::max(8, px(size)));
+  const FontRole& ov = sets_[(size_t)fs_].r[(size_t)f];
+  const bool themed = idx == 0 && !ov.path.empty();
+  if (idx == 0 && ov.size > 0) size = ov.size;
+  TTF_Font* t = nullptr;
+  if (themed) t = TTF_OpenFont(ov.path.c_str(), std::max(8, px(size)));  // falls back to the built-in face if it will not open
+  if (!t) t = TTF_OpenFont((assets_ + "/fonts/" + name).c_str(), std::max(8, px(size)));
   if (t) {
-    if (bold || (idx >= 2 && boldRole(f))) TTF_SetFontStyle(t, TTF_STYLE_BOLD);
+    if (!themed && (bold || (idx >= 2 && boldRole(f)))) TTF_SetFontStyle(t, TTF_STYLE_BOLD);
     TTF_SetFontHinting(t, TTF_HINTING_LIGHT);
   }
   fonts_[key] = t;
@@ -98,7 +113,7 @@ TTF_Font* Gfx::pick(const std::string& t, Font f) {
   for (unsigned char c : t)
     if (c >= 0x80) { ascii = false; break; }
   if (ascii) return font(f);
-  auto key = std::make_pair((int)f, t);
+  auto key = std::make_pair((int)f + fs_ * kFontRoles, t);
   auto it = pick_.find(key);
   if (it != pick_.end()) return face(f, it->second);
   std::vector<uint32_t> cps = codepoints(t);
@@ -130,7 +145,7 @@ TTF_Font* Gfx::pick(const std::string& t, Font f) {
 }
 
 Gfx::Tex& Gfx::cached(const std::string& t, Font f, Col c) {
-  Key k{t, (int)f, pack(c)};
+  Key k{t, (int)f + fs_ * kFontRoles, pack(c)};
   auto it = cache_.find(k);
   if (it != cache_.end()) return it->second;
   if (cache_.size() > 400) {

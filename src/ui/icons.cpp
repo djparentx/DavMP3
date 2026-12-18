@@ -138,11 +138,11 @@ void drawIcon(Gfx& g, Icon ic, R b, Col c) {
 }
 
 void drawButtonGlyph(Gfx& g, const std::string& letter, int cx, int cy, int radius) {
-  g.disc((float)cx, (float)cy, (float)radius, Col{190, 205, 235});
-  g.disc((float)cx, (float)cy, (float)radius * 0.82f, Col{30, 90, 190});
-  g.disc((float)cx, (float)cy, (float)radius * 0.66f, Col{20, 22, 26});
+  g.disc((float)cx, (float)cy, (float)radius, theme::glyphRing);
+  g.disc((float)cx, (float)cy, (float)radius * 0.82f, theme::glyphFace);
+  g.disc((float)cx, (float)cy, (float)radius * 0.66f, theme::glyphBg);
   int w = g.textW(letter, Font::BodyBold), h = g.fontH(Font::BodyBold);
-  g.text(letter, cx - w / 2, cy - h / 2, Font::BodyBold, Col{70, 150, 250});
+  g.text(letter, cx - w / 2, cy - h / 2, Font::BodyBold, theme::glyphText);
 }
 
 }  // namespace dav

@@ -98,7 +98,7 @@ bool App::init(const Options& o) {
   controls.load(dataDir() + "/controls.cfg", esInvertButtons(), pads);
   controls.l1r1Tracks = settings.getBool("l1r1_tracks", true);
   controls.stickVolume = settings.getBool("stick_volume", true);
-  theme::apply(settings.getInt("theme", 0));
+  loadTheme();
   i18n::setLanguage(settings.get("language", "auto"), assetDir());
   dimSecs = settings.getInt("dim_seconds", 0);
   dimPercent = std::max(10, std::min(95, settings.getInt("dim_level", 95)));
@@ -445,13 +445,28 @@ void App::handlePower() {
   }
 }
 
+void App::loadTheme() {
+  std::string n = settings.get("theme", "Default");
+  if (n == "0") n = "Default";  // older versions stored a number
+  else if (n == "1") n = "Dark";
+  else if (n == "2") n = "Light";
+  if (!theme::load(n, themesRoot())) settings.set("theme", "Default");
+  gfx.setFontSets(theme::fontSets());
+}
+
 void App::drawFrame() {
   gfx.xtra = helpVisible() ? 0.f : 94.f;  // footer starts at 992 of 1086 design units
+  gfx.useFontSet(theme::use(""));
   gfx.fill({0, 0, gfx.W, gfx.H}, theme::bg);
   size_t base = stack_.size();
   while (base > 1 && stack_[base - 1]->overlay()) base--;
   if (base == 0) return;
-  for (size_t i = base - 1; i < stack_.size(); i++) stack_[i]->draw(*this);
+  for (size_t i = base - 1; i < stack_.size(); i++) {
+    gfx.useFontSet(theme::use(stack_[i]->themeKey()));
+    if (i == base - 1) gfx.fill({0, 0, gfx.W, gfx.H}, theme::bg);  // a view may have its own background colour
+    stack_[i]->draw(*this);
+  }
+  gfx.useFontSet(theme::use(""));
   if (!toast_.empty() && nowMs() < toastUntil_) {
     int w = gfx.textW(toast_, Font::Body) + gfx.px(60), h = gfx.px(76);
     R b{(gfx.W - w) / 2, gfx.H - gfx.px(200), w, h};
@@ -548,7 +563,7 @@ void App::drawDefaultArt(R b) {
 }
 
 void App::drawArt(R box, const std::string& uri, const std::string& album) {
-  gfx.rrect({box.x - gfx.px(4), box.y - gfx.px(4), box.w + gfx.px(8), box.h + gfx.px(8)}, gfx.px(6), Col{205, 207, 214});
+  gfx.rrect({box.x - gfx.px(4), box.y - gfx.px(4), box.w + gfx.px(8), box.h + gfx.px(8)}, gfx.px(6), theme::artFrame);
   SDL_Texture* t = (demo || uri.empty()) ? nullptr : artTexture(uri, album, box.w);
   if (!t) {
     drawDefaultArt(box);
@@ -558,7 +573,7 @@ void App::drawArt(R box, const std::string& uri, const std::string& album) {
   SDL_QueryTexture(t, nullptr, nullptr, &tw, &th);
   float sc = std::min((float)box.w / tw, (float)box.h / th);
   SDL_Rect d{box.cx() - (int)(tw * sc / 2), box.cy() - (int)(th * sc / 2), (int)(tw * sc), (int)(th * sc)};
-  gfx.fill(box, Col{20, 20, 24});
+  gfx.fill(box, theme::artBg);
   SDL_RenderCopy(ren_, t, nullptr, &d);
 }
 
@@ -588,7 +603,7 @@ int App::drawBattery(int xr) {
   int tw = gfx.textW(txt, f);
   gfx.textRight(txt, xr, gfx.px(gfx.dw < 1200 ? 28 : 26), f, theme::text);
   int bx = xr - tw - gfx.px(78), by = gfx.px(26), bw = gfx.px(62), bh = gfx.px(36);
-  Col c = batPct_ < 20 ? Col{235, 85, 75} : batPct_ < 40 ? Col{240, 190, 70} : Col{90, 205, 110};
+  Col c = batPct_ < 20 ? theme::batLow : batPct_ < 40 ? theme::batMid : theme::batOk;
   gfx.rrectBorder({bx, by, bw, bh}, gfx.px(6), std::max(2, gfx.px(4)), theme::textDim, theme::bg);
   gfx.fill({bx + gfx.px(10), by + gfx.px(10), bw - gfx.px(20) < 0 ? 0 : (bw - gfx.px(20)) * std::max(2, batPct_) / 100, bh - gfx.px(20)}, c);
   gfx.fill({bx + bw, by + gfx.px(10), gfx.px(7), bh - gfx.px(20)}, theme::textDim);
@@ -601,7 +616,7 @@ int App::drawBattery(int xr) {
     for (int i = 0; i < 6; i++) p[i] = {mx + (sv[i][0] - 163.2f) * s, my + (sv[i][1] - 163.2f) * s};
     // gfx.poly() is a triangle fan (convex only); the bolt is concave, so it is drawn as four triangles
     static const int tri[4][3] = {{2, 3, 1}, {3, 4, 1}, {1, 4, 0}, {4, 5, 0}};
-    for (auto& t : tri) gfx.poly({p[t[0]], p[t[1]], p[t[2]]}, Col{255, 214, 0});
+    for (auto& t : tri) gfx.poly({p[t[0]], p[t[1]], p[t[2]]}, theme::batBolt);
   }
   return xr - bx + gfx.px(26);
 }
@@ -633,7 +648,7 @@ void App::drawHeader() {
     x -= gfx.px(19);
   }
   x -= gfx.px(60);
-  if (st.mute) drawIcon(gfx, Icon::Mute, {x, gfx.px(22), gfx.px(48), gfx.px(46)}, Col{255, 96, 96});
+  if (st.mute) drawIcon(gfx, Icon::Mute, {x, gfx.px(22), gfx.px(48), gfx.px(46)}, theme::muteCol);
   if (!narrow) {
     if (!st.mute) drawIcon(gfx, st.route == "hp" ? Icon::Headphones : Icon::Speaker, {x, gfx.px(22), gfx.px(48), gfx.px(46)}, theme::textDim);
     if (st.shuffle) drawIcon(gfx, Icon::Shuffle, {x - gfx.px(58), gfx.px(24), gfx.px(42), gfx.px(42)}, theme::accent);
@@ -663,8 +678,8 @@ void App::drawFooter(const std::vector<Hint>& hints) {
   int w = gfx.textRight("Menu", xr, cy - gfx.fontH(Font::Body) / 2, Font::Body, theme::text);
   // Start button look: a small pill with START on it
   R pill{xr - w - gfx.px(160), cy - gfx.px(22), gfx.px(120), gfx.px(44)};
-  gfx.rrectBorder(pill, pill.h / 2, std::max(2, gfx.px(4)), Col{190, 205, 235}, Col{20, 22, 26});
-  gfx.textCenter("START", pill.cx(), pill.cy() - gfx.fontH(Font::Small) / 2, Font::Small, Col{70, 150, 250});
+  gfx.rrectBorder(pill, pill.h / 2, std::max(2, gfx.px(4)), theme::glyphRing, theme::glyphBg);
+  gfx.textCenter("START", pill.cx(), pill.cy() - gfx.fontH(Font::Small) / 2, Font::Small, theme::glyphText);
 }
 
 void App::drawChrome(const std::vector<Hint>& hints, bool) {
@@ -673,7 +688,7 @@ void App::drawChrome(const std::vector<Hint>& hints, bool) {
 }
 
 void App::drawTransportButton(R r, Icon ic, const std::string& label, bool focused, bool active) {
-  Col border = focused ? Col{120, 190, 255} : theme::btnBorder;
+  Col border = focused ? theme::btnFocusBorder : theme::btnBorder;
   Col fillc = focused ? theme::btnFocus : theme::btnFill;
   gfx.rrectBorder(r, gfx.px(18), std::max(2, gfx.px(focused ? 6 : 4)), border, fillc);
   int ih = (int)(r.h * 0.42f);
@@ -695,21 +710,21 @@ void App::drawProgress(R bar, bool focused) {
   gfx.fill(bar, theme::track);
   int64_t pos = livePos();
   int fw = st.dur > 0 ? (int)((double)bar.w * std::min<int64_t>(pos, st.dur) / st.dur) : 0;
-  gfx.fill({bar.x, bar.y, fw, bar.h}, Col{78, 163, 253});
+  gfx.fill({bar.x, bar.y, fw, bar.h}, theme::progressFill);
   if (focused) {
     gfx.rrectBorder({bar.x - gfx.px(6), bar.y - gfx.px(6), bar.w + gfx.px(12), bar.h + gfx.px(12)}, gfx.px(6), gfx.px(4),
-                    Col{120, 190, 255}, Col{0, 0, 0, 0});
+                    theme::btnFocusBorder, Col{0, 0, 0, 0});
     // re-draw the bar over the (opaque) focus fill
     gfx.fill(bar, theme::track);
-    gfx.fill({bar.x, bar.y, fw, bar.h}, Col{78, 163, 253});
-    gfx.rrect({bar.x + fw - gfx.px(8), bar.y - gfx.px(10), gfx.px(16), bar.h + gfx.px(20)}, gfx.px(5), Col{235, 240, 250});
+    gfx.fill({bar.x, bar.y, fw, bar.h}, theme::progressFill);
+    gfx.rrect({bar.x + fw - gfx.px(8), bar.y - gfx.px(10), gfx.px(16), bar.h + gfx.px(20)}, gfx.px(5), theme::progressHandle);
   }
 }
 
 void App::drawVis(R b, const std::string& mode) {
   if (mode == "Oscilloscope") {
-    gfx.fill(b, Col{34, 35, 38});
-    gfx.fill({b.x, b.cy(), b.w, std::max(1, gfx.px(2))}, Col{70, 72, 78});
+    gfx.fill(b, theme::visPanel);
+    gfx.fill({b.x, b.cy(), b.w, std::max(1, gfx.px(2))}, theme::visGrid);
     float px0 = (float)b.x, py0 = (float)b.cy();
     for (int i = 0; i < 64; i++) {
       float x1 = b.x + (float)b.w * i / 63.f, y1 = b.cy() - vis.scope[i] / 127.f * b.h * 0.45f;
@@ -720,14 +735,14 @@ void App::drawVis(R b, const std::string& mode) {
     return;
   }
   if (mode == "VU Meter") {
-    gfx.fill(b, Col{34, 35, 38});
+    gfx.fill(b, theme::visPanel);
     for (int ch = 0; ch < 2; ch++) {
       const int lab = gfx.px(64);  // label column: the letter sits clear of the bar
       R m{b.x + lab, b.y + b.h / 4 + ch * b.h / 2 - gfx.px(20), b.w - lab - gfx.px(20), gfx.px(40)};
-      gfx.fill(m, Col{20, 20, 22});
+      gfx.fill(m, theme::meterBg);
       int v = ch ? vis.right : vis.left;
-      gfx.fill({m.x, m.y, m.w * v / 255, m.h}, v > 220 ? Col{240, 90, 80} : theme::accent);
-      gfx.textCenter(ch ? "R" : "L", b.x + lab / 2, m.cy() - gfx.fontH(Font::Small) / 2, Font::Small, Col{190, 192, 200});
+      gfx.fill({m.x, m.y, m.w * v / 255, m.h}, v > 220 ? theme::meterPeak : theme::accent);
+      gfx.textCenter(ch ? "R" : "L", b.x + lab / 2, m.cy() - gfx.fontH(Font::Small) / 2, Font::Small, theme::textDim);
     }
     return;
   }

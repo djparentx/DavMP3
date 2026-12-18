@@ -133,7 +133,7 @@ class NowPlaying : public Screen {
     line(a.trackTitle(), l.titleY, Font::Title, theme::text, tw);
     line(a.trackArtist(), l.artistY, Font::Pixel, theme::artist, tw);
     int aw = line(a.trackAlbum(), l.albumY, Font::PixelSmall, theme::text, tw - g.px(70));
-    if (a.currentIsFavorite()) drawIcon(g, Icon::Heart, {l.infoX + aw + g.px(18), l.albumY + g.px(6), g.px(46), g.px(46)}, Col{240, 90, 140});
+    if (a.currentIsFavorite()) drawIcon(g, Icon::Heart, {l.infoX + aw + g.px(18), l.albumY + g.px(6), g.px(46), g.px(46)}, theme::heart);
     if (!l.square) g.fill(l.line, theme::line);
 
     g.text(fmtTime(a.livePos()), l.tL.x, l.tL.y, Font::Time, theme::text);
@@ -153,7 +153,7 @@ class NowPlaying : public Screen {
       R row{l.queue.x, l.queue.y + i * pitch, l.queue.w, pitch};
       bool cur = qi == a.st.idx, cursor = focus == F_QUEUE && qi == qcur;
       if (cur) g.fill(row.inset(g.px(2)), theme::sel);
-      if (cursor) g.rrectBorder(row.inset(g.px(2)), g.px(4), g.px(4), Col{230, 240, 255}, cur ? theme::sel : theme::btnFocus);
+      if (cursor) g.rrectBorder(row.inset(g.px(2)), g.px(4), g.px(4), theme::cursorBorder, cur ? theme::sel : theme::btnFocus);
       if (cur) g.poly({{(float)row.x + g.px(16), (float)row.cy() - g.px(11)}, {(float)row.x + g.px(16), (float)row.cy() + g.px(11)}, {(float)row.x + g.px(38), (float)row.cy()}}, theme::selText);
       std::string t = a.queue[(size_t)qi].title.empty() ? a.queue[(size_t)qi].path : a.queue[(size_t)qi].title;
       g.text(g.fit(t, Font::List, row.w - g.px(100)), row.x + g.px(68), row.cy() - g.fontH(Font::List) / 2, Font::List, theme::text);
@@ -353,11 +353,11 @@ class MainMenu : public Screen {
     (void)f;
     g.rrectBorder(pop, g.px(14), std::max(2, g.px(4)), theme::popupBorder, theme::bgDeep);
     g.textCenter("Main Menu", pop.cx(), pop.y + g.px(18), Font::BodyBold, theme::text);
-    g.fill({pop.x + g.px(16), pop.y + g.px(70), pop.w - g.px(32), std::max(2, g.px(3))}, Col{70, 130, 220});
+    g.fill({pop.x + g.px(16), pop.y + g.px(70), pop.w - g.px(32), std::max(2, g.px(3))}, theme::rule);
     float y = (float)pop.y + g.px(80);
     for (size_t i = 0; i < rs.size(); i++) {
       if (rs[i].k == LIB || rs[i].k == MIN) {
-        g.fill({pop.x + g.px(20), (int)y + g.px(2), pop.w - g.px(40), std::max(2, g.px(3))}, Col{150, 154, 166});
+        g.fill({pop.x + g.px(20), (int)y + g.px(2), pop.w - g.px(40), std::max(2, g.px(3))}, theme::menuSep);
         y += g.px(18);
       }
       R row{pop.x + g.px(16), (int)y, pop.w - g.px(32), g.px(rowH)};
@@ -394,6 +394,7 @@ const char* kPresetNames[] = {"Flat", "Speaker", "Headphones", "Rock", "Pop", "C
 
 class Equalizer : public Screen {
  public:
+  const char* themeKey() const override { return "eq"; }
   enum { S0 = 0, PSEL = 10, PLIST = 11, SAVE = 12, RESET = 13, B0 = 14 };  // slots S0..S0+9 are the sliders
   int focus = S0;
   int pcur = 0;  // cursor in the preset list; only A applies it
@@ -445,7 +446,7 @@ class Equalizer : public Screen {
     a.drawChrome(hints);
     drawIcon(g, Icon::Eq, g.rect(l.f.L(52), 112, l.f.w(66), 66), theme::accent);
     g.text("Equalizer", g.px(l.f.L(158)), g.px(104), Font::Time, theme::text);
-    if (!a.st.eq) g.text("EQ is off. Turn it on in Menu > Equalizer", g.px(l.f.L(160)), g.px(168), Font::Small, Col{240, 190, 90});
+    if (!a.st.eq) g.text("EQ is off. Turn it on in Menu > Equalizer", g.px(l.f.L(160)), g.px(168), Font::Small, theme::warn);
     g.fill(g.rect(l.f.L(42), 196, l.f.R(1077) - l.f.L(42), 4), theme::line);
 
     // preset selector: < Headphones >
@@ -453,7 +454,7 @@ class Equalizer : public Screen {
     {
       bool fo = focus == PSEL;
       R b{l.psel.x + g.px(40), l.psel.y + g.px(6), l.psel.w - g.px(80), l.psel.h - g.px(12)};
-      g.rrectBorder(b, g.px(6), fo ? g.px(5) : 0, Col{235, 242, 255}, theme::sel);
+      g.rrectBorder(b, g.px(6), fo ? g.px(5) : 0, theme::focusRing, theme::sel);
       std::string nm = a.st.preset == "Manual" ? "Custom" : a.st.preset;
       Font pf = l.f.k > 0.9f ? Font::BodyBold : Font::Small;
       g.textCenter(nm, b.cx(), b.cy() - g.fontH(pf) / 2, pf, theme::selText);
@@ -471,20 +472,20 @@ class Equalizer : public Screen {
       float cx = l.sl[i].cx();
       for (int d = -12; d <= 12; d += 3) {  // tick marks
         int ty = g.px(l.ydB((float)d));
-        if (nb == 10) g.fill({(int)cx - g.px(48 * l.f.k), ty - 1, g.px(8 * l.f.k), std::max(2, g.px(4))}, Col{40, 41, 44});
-        else g.fill({(int)cx - g.px(112 * l.f.k), ty - 1, g.px(22 * l.f.k), std::max(2, g.px(4))}, Col{40, 41, 44});
+        if (nb == 10) g.fill({(int)cx - g.px(48 * l.f.k), ty - 1, g.px(8 * l.f.k), std::max(2, g.px(4))}, theme::eqTick);
+        else g.fill({(int)cx - g.px(112 * l.f.k), ty - 1, g.px(22 * l.f.k), std::max(2, g.px(4))}, theme::eqTick);
       }
       bool fo = focus == S0 + i;
       int tw = g.px(32);
       R tr{(int)cx - tw / 2, g.px(230), tw, g.px(455 + l.xt)};
       g.rrect(tr, g.px(10), theme::sliderTrack);
       int ky = g.px(l.ydB(a.st.gains[i]));
-      Col fillTop = a.st.eq ? Col{50, 130, 245} : Col{85, 95, 115};
+      Col fillTop = a.st.eq ? theme::sliderFill : theme::sliderFillOff;
       g.rrect({tr.x, ky, tw, tr.y + tr.h - ky}, g.px(10), fillTop);
       const int kw = nb == 10 ? 66 : 76;
       R kn{(int)cx - g.px(kw / 2.f), ky - g.px(25), g.px((float)kw), g.px(50)};
       g.rrectBorder(kn, g.px(8), fo ? g.px(6) : g.px(3), fo ? theme::text : theme::knobBorder, theme::knob);
-      g.rrect({kn.x + g.px(10), kn.cy() - g.px(6), kn.w - g.px(20), g.px(12)}, g.px(4), a.st.eq ? theme::sel : Col{110, 120, 140});
+      g.rrect({kn.x + g.px(10), kn.cy() - g.px(6), kn.w - g.px(20), g.px(12)}, g.px(4), a.st.eq ? theme::sel : theme::knobOff);
       static const char* hz[5] = {"60 Hz", "250 Hz", "1 kHz", "4 kHz", "12 kHz"};
       static const char* nm[5] = {"Bass", "Low Mid", "Mid", "High Mid", "Treble"};
       static const char* hz10[10] = {"31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"};
@@ -502,7 +503,7 @@ class Equalizer : public Screen {
     }
 
     // preset list
-    g.rrectBorder(l.plist, g.px(4), g.px(focus == PLIST ? 5 : 3), focus == PLIST ? Col{235, 242, 255} : theme::line, theme::bgPanel);
+    g.rrectBorder(l.plist, g.px(4), g.px(focus == PLIST ? 5 : 3), focus == PLIST ? theme::focusRing : theme::line, theme::bgPanel);
     int cur = presetIndex(a), pitch = l.plist.h / 9;
     for (int i = 0; i < 9; i++) {
       R row{l.plist.x + g.px(8), l.plist.y + g.px(6) + i * ((l.plist.h - g.px(12)) / 9), l.plist.w - g.px(16), (l.plist.h - g.px(12)) / 9};
@@ -511,11 +512,11 @@ class Equalizer : public Screen {
         g.fill(row, theme::sel);
         g.poly({{(float)row.x + g.px(14), (float)row.cy() - g.px(10)}, {(float)row.x + g.px(14), (float)row.cy() + g.px(10)}, {(float)row.x + g.px(34), (float)row.cy()}}, theme::selText);
       }
-      if (focus == PLIST && i == pcur) g.rrectBorder(row, g.px(4), g.px(4), Col{255, 190, 80}, i == cur ? theme::sel : theme::bgPanel);  // cursor
+      if (focus == PLIST && i == pcur) g.rrectBorder(row, g.px(4), g.px(4), theme::pickBorder, i == cur ? theme::sel : theme::bgPanel);  // cursor
       g.text(kPresetNames[i], row.x + g.px(l.f.k > 0.9f ? 62 : 46), row.cy() - g.fontH(Font::List) / 2, Font::List, theme::text);
     }
     auto small = [&](R b, const char* t, bool fo) {
-      g.rrectBorder(b, g.px(6), fo ? g.px(5) : g.px(3), fo ? Col{235, 242, 255} : theme::btnBorder, fo ? theme::btnFocus : theme::btnFill);
+      g.rrectBorder(b, g.px(6), fo ? g.px(5) : g.px(3), fo ? theme::focusRing : theme::btnBorder, fo ? theme::btnFocus : theme::btnFill);
       g.textCenter(t, b.cx(), b.cy() - g.fontH(Font::Body) / 2, Font::Body, theme::text);
     };
     small(l.save, "Save Preset", focus == SAVE);
@@ -640,7 +641,7 @@ class QueueScreen : public Screen {
       int qi = first + i;
       R row{l.list.x, l.list.y + i * pitch, l.list.w, pitch};
       bool isCur = focus == 0 && qi == cur, playing = qi == a.st.idx;
-      if (isCur) g.rrectBorder(row, g.px(5), picking ? g.px(5) : 0, Col{255, 190, 80}, theme::sel);
+      if (isCur) g.rrectBorder(row, g.px(5), picking ? g.px(5) : 0, theme::pickBorder, theme::sel);
       else if (playing) g.fill(row, theme::playRow);
       char num[16];
       snprintf(num, sizeof(num), "%02d", qi + 1);
@@ -649,12 +650,12 @@ class QueueScreen : public Screen {
       const QRow& q = a.queue[(size_t)qi];
       std::string t = q.title.empty() ? q.path : q.title;
       int dx = row.x + row.w - g.px(30);
-      if (a.playlists->isFavorite(q.path)) drawIcon(g, Icon::Heart, {dx - g.px(250), row.cy() - g.px(15), g.px(30), g.px(30)}, Col{240, 90, 140});
+      if (a.playlists->isFavorite(q.path)) drawIcon(g, Icon::Heart, {dx - g.px(250), row.cy() - g.px(15), g.px(30), g.px(30)}, theme::heart);
       g.text(g.fit(t, Font::Body, row.w - g.px(330)), row.x + g.px(94), ry, Font::Body, theme::text);
       g.textRight(q.dur ? rowTime(q.dur) : "", dx - g.px(10), ry, Font::Body, theme::text);
     }
     a.drawScrollbar(l.scroll, first, rows, total);
-    if (picking) g.textCenter("Moving: Up/Down, A to drop", l.list.cx(), l.btn[0].y - g.fontH(Font::Small) - g.px(6), Font::Small, Col{255, 190, 80});
+    if (picking) g.textCenter("Moving: Up/Down, A to drop", l.list.cx(), l.btn[0].y - g.fontH(Font::Small) - g.px(6), Font::Small, theme::pickBorder);
     else if (total) g.textCenter("L1 move   Select+Y remove   Select+X clear", l.list.cx(), l.btn[0].y - g.fontH(Font::Small) - g.px(6), Font::Small, theme::textDim);
 
     static const Icon ics[4] = {Icon::Prev, Icon::Pause, Icon::Next, Icon::List};
@@ -725,7 +726,7 @@ class Visualizer : public Screen {
   bool wantsVis() const override { return true; }
   void draw(App& a) override {
     Gfx& g = a.gfx;
-    g.fill({0, 0, g.W, g.H}, Col{18, 19, 24});
+    g.fill({0, 0, g.W, g.H}, theme::visBg);
     a.drawVis({g.px(40), g.px(130), g.W - g.px(80), g.H - g.px(130) - g.px(64)}, a.visMode());
     g.text(g.fit(a.trackTitle(), Font::Pixel, g.W - g.px(80)), g.px(40), g.px(28), Font::Pixel, theme::text);
     g.text(g.fit(a.trackArtist(), Font::Body, g.W - g.px(80)), g.px(40), g.px(34) + g.fontH(Font::Pixel), Font::Body, theme::artist);
@@ -813,7 +814,7 @@ class ListScreen : public Screen {
       R row{panel.x, panel.y + i * pitch, panel.w, pitch};
       if (r.header) {  // group title
         g.text(r.label, row.x + g.px(24), row.cy() - g.fontH(Font::BodyBold) / 2 + g.px(1), Font::BodyBold, theme::accent);
-        g.fill({row.x + g.px(16), row.y + row.h - g.px(5), row.w - g.px(32), std::max(2, g.px(3))}, Col{70, 130, 220});
+        g.fill({row.x + g.px(16), row.y + row.h - g.px(5), row.w - g.px(32), std::max(2, g.px(3))}, theme::rule);
         continue;
       }
       bool s = first_ + i == sel_;
@@ -822,7 +823,7 @@ class ListScreen : public Screen {
       int ry = row.cy() - g.fontH(Font::Body) / 2;
       int subW = r.sub.empty() ? 0 : g.textW(r.sub, Font::Small) + g.px(30);
       if (r.isTrack && a.playlists->isFavorite(r.entry.path))
-        drawIcon(g, Icon::Heart, {row.x + row.w - subW - g.px(70), row.cy() - g.px(14), g.px(28), g.px(28)}, Col{240, 90, 140});
+        drawIcon(g, Icon::Heart, {row.x + row.w - subW - g.px(70), row.cy() - g.px(14), g.px(28), g.px(28)}, theme::heart);
       g.text(g.fit(r.label, Font::Body, row.w - subW - g.px(190)), row.x + g.px(88), ry, Font::Body, theme::text);
       if (!r.sub.empty()) g.textRight(g.fit(r.sub, Font::Small, row.w / 2), row.x + row.w - g.px(22), row.cy() - g.fontH(Font::Small) / 2, Font::Small, s ? theme::selText : theme::textDim);
     }
@@ -1204,17 +1205,19 @@ std::vector<ListRow> settingsRows(App& a) {
   add("Headphone EQ preset", a.st.hp, Icon::Headphones, cyclePreset(false, 1), cyclePreset(false, -1), cyclePreset(false, 1));
   group("Playback and display");
   {
-    static const char* names[3] = {"Default", "Dark", "Light"};
     auto cycle = [](int d) {
       return [d](App& ap) {
-        int t = (ap.settings.getInt("theme", 0) + d + 3) % 3;
-        ap.settings.set("theme", std::to_string(t));
+        auto names = theme::available(ap.themesRoot());
+        int cur = 0;
+        for (size_t i = 0; i < names.size(); i++)
+          if (names[i] == theme::name()) cur = (int)i;
+        int n = (int)names.size();
+        ap.settings.set("theme", names[(size_t)((cur + d + n) % n)]);
+        ap.loadTheme();
         ap.saveSettings();
-        theme::apply(t);
       };
     };
-    int cur = std::max(0, std::min(2, a.settings.getInt("theme", 0)));
-    add("Theme", names[cur], Icon::Disc, cycle(1), cycle(-1), cycle(1));
+    add("Theme", theme::name(), Icon::Disc, cycle(1), cycle(-1), cycle(1));
   }
   add("On-Screen Help", a.helpVisible() ? "Hide" : "Show", Icon::List, toggle("onscreen_help", true));
   add("Sleep timer turns display off", onOff(a.st.sleepDisp), Icon::Clock, [](App& ap) {
@@ -1344,7 +1347,7 @@ class VolumeScreen : public Screen {
     drawIcon(g, Icon::Speaker, {pop.x + g.px(40), pop.y + g.px(100), g.px(48), g.px(48)}, theme::text);
     R tr{pop.x + g.px(110), pop.y + g.px(112), pop.w - g.px(110 + 150), g.px(24)};
     g.rrect(tr, g.px(10), theme::sliderTrack);
-    g.rrect({tr.x, tr.y, std::max(g.px(20), tr.w * v / 100), tr.h}, g.px(10), Col{50, 130, 245});
+    g.rrect({tr.x, tr.y, std::max(g.px(20), tr.w * v / 100), tr.h}, g.px(10), theme::sliderFill);
     int kx = tr.x + tr.w * v / 100;
     g.rrectBorder({kx - g.px(14), tr.cy() - g.px(22), g.px(28), g.px(44)}, g.px(8), g.px(3), theme::knobBorder, theme::knob);
     g.textRight(std::to_string(v) + "%", pop.x + pop.w - g.px(30), pop.y + g.px(100), Font::BodyBold, theme::text);
@@ -1515,6 +1518,7 @@ std::vector<Track> collectAudio(App& a, const std::string& dir) {
 
 class FolderBrowser : public Screen {
  public:
+  const char* themeKey() const override { return "folders"; }
   explicit FolderBrowser(std::string start) : dir_(normDir(std::move(start))) {}
   void draw(App& a) override { ensure(a); inner_->draw(a); }
   void input(App& a, const InputEvent& e) override {

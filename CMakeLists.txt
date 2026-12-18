@@ -52,6 +52,7 @@ target_link_libraries(davcore PUBLIC davcommon PkgConfig::FFMPEG PkgConfig::SQLI
 add_executable(davmp3
   src/ui/main.cpp
   src/ui/gfx.cpp
+  src/ui/theme.cpp
   src/ui/icons.cpp
   src/ui/controls.cpp
   src/ui/app.cpp

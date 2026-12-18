@@ -1,0 +1,228 @@
+#include "ui/theme.h"
+
+#include <dirent.h>
+#include <sys/stat.h>
+
+#include <algorithm>
+#include <cstdlib>
+#include <map>
+
+#include "common/util.h"
+
+namespace dav {
+namespace theme {
+namespace {
+
+struct Palette {
+#define X(n, k, r_, g_, b_) Col n{r_, g_, b_};
+  DAV_THEME_COLORS(X)
+#undef X
+};
+
+Palette defaultPalette() { return Palette{}; }
+
+Palette darkPalette() {
+  Palette p;
+  p.bg = {0, 0, 0};            p.bgPanel = {18, 18, 20};     p.bgDeep = {10, 10, 12};     p.footer = {12, 12, 14};
+  p.text = {240, 240, 240};    p.textDim = {165, 168, 176};  p.artist = {110, 170, 240};
+  p.btnFill = {24, 24, 27};    p.btnBorder = {120, 124, 138}; p.btnFocus = {30, 46, 78};  p.playRow = {26, 44, 80};
+  p.track = {70, 72, 78};      p.line = {80, 84, 96};        p.sliderTrack = {40, 41, 46};
+  p.popupBorder = {120, 124, 138}; p.field = {18, 18, 20};
+  return p;
+}
+
+Palette lightPalette() {
+  Palette p;
+  p.bg = {238, 236, 230};      p.bgPanel = {226, 224, 218};  p.bgDeep = {246, 245, 240};  p.footer = {222, 220, 214};
+  p.accent = {30, 110, 215};   p.sel = {40, 120, 225};
+  p.text = {28, 30, 36};       p.textDim = {96, 100, 110};   p.artist = {30, 100, 190};
+  p.btnFill = {250, 249, 245}; p.btnBorder = {120, 124, 138}; p.btnFocus = {206, 224, 250}; p.playRow = {198, 216, 244};
+  p.track = {200, 198, 192};   p.line = {150, 152, 160};     p.sliderTrack = {205, 203, 197};
+  p.knob = {255, 255, 255};    p.knobBorder = {100, 104, 116}; p.popupBorder = {120, 124, 138}; p.field = {255, 255, 255};
+  return p;
+}
+
+void publish(const Palette& p) {
+#define X(n, k, r_, g_, b_) theme::n = p.n;
+  DAV_THEME_COLORS(X)
+#undef X
+}
+
+bool parseColor(std::string s, Col& out) {
+  s = trim(s);
+  if (!s.empty() && s[0] == '#') s.erase(0, 1);
+  if (s.size() != 6 && s.size() != 8) return false;
+  for (char c : s)
+    if (!isxdigit((unsigned char)c)) return false;
+  auto b = [&](size_t i) { return (uint8_t)strtoul(s.substr(i, 2).c_str(), nullptr, 16); };
+  out = {b(0), b(2), b(4), s.size() == 8 ? b(6) : (uint8_t)255};
+  return true;
+}
+
+const char* kRoleKeys[kFontRoles] = {"title", "pixel", "pixel_small", "body", "list", "body_bold", "small", "time", "batt", "batt_small"};
+
+struct State {
+  std::string name = "Default", assets;
+  Palette base;
+  std::map<std::string, std::map<std::string, Col>> colorOv;  // screen key -> ini key -> colour
+  std::vector<FontSet> sets{FontSet{}};                        // [0] = main interface
+  std::map<std::string, int> setIdx;
+} S;
+
+std::string lower(std::string s) {
+  for (auto& c : s) c = (char)tolower((unsigned char)c);
+  return s;
+}
+
+bool isDir(const std::string& p) {
+  struct stat st;
+  return stat(p.c_str(), &st) == 0 && S_ISDIR(st.st_mode);
+}
+
+void setColor(Palette& p, const std::string& key, Col c, bool& found) {
+  found = false;
+#define X(n, k, r_, g_, b_) if (key == #k) { p.n = c; found = true; }
+  DAV_THEME_COLORS(X)
+#undef X
+}
+
+std::string resolvePath(const std::string& base, const std::string& rel) {
+  if (!rel.empty() && rel[0] == '/') return rel;
+  return base + "/" + rel;
+}
+
+bool setFont(FontSet& fs, const std::string& key, const std::string& val) {
+  for (int i = 0; i < kFontRoles; i++) {
+    if (key == kRoleKeys[i]) { fs.r[(size_t)i].path = val; return true; }
+    if (key == std::string(kRoleKeys[i]) + "_size") {
+      float v = (float)atof(val.c_str());
+      if (v >= 8 && v <= 300) fs.r[(size_t)i].size = v;
+      return true;
+    }
+  }
+  return false;
+}
+
+}  // namespace
+
+std::vector<std::string> available(const std::string& root) {
+  std::vector<std::string> v = {"Default", "Dark", "Light"};
+  std::vector<std::string> found;
+  if (DIR* d = opendir(root.c_str())) {
+    while (dirent* e = readdir(d)) {
+      std::string n = e->d_name;
+      if (n.empty() || n[0] == '.') continue;
+      if (n == "Default" || n == "Dark" || n == "Light") continue;
+      if (fileExists(root + "/" + n + "/theme.ini")) found.push_back(n);
+    }
+    closedir(d);
+  }
+  std::sort(found.begin(), found.end(), [](const std::string& a, const std::string& b) { return lower(a) < lower(b); });
+  v.insert(v.end(), found.begin(), found.end());
+  return v;
+}
+
+bool load(const std::string& name, const std::string& root) {
+  State n;
+  n.name = name;
+  bool ok = true;
+  if (name == "Dark") n.base = darkPalette();
+  else if (name == "Light") n.base = lightPalette();
+  else if (name == "Default" || name.empty()) n.name = "Default";
+  else {
+    const std::string dir = root + "/" + name;
+    std::string txt;
+    if (name.find('/') != std::string::npos || name[0] == '.' || !readFile(dir + "/theme.ini", txt)) {
+      logf("theme '%s': theme.ini not found in %s, using Default", name.c_str(), root.c_str());
+      n.name = "Default";
+      ok = false;
+    } else {
+      n.assets = dir;
+      std::string section;
+      int line = 0;
+      for (const std::string& raw : split(txt, '\n')) {
+        line++;
+        std::string l = trim(raw);
+        if (l.empty() || l[0] == ';' || l[0] == '#') continue;
+        if (l[0] == '[' && l.back() == ']') { section = lower(trim(l.substr(1, l.size() - 2))); continue; }
+        size_t eq = l.find('=');
+        if (eq == std::string::npos) { logf("theme '%s' line %d: expected key = value", name.c_str(), line); continue; }
+        std::string key = lower(trim(l.substr(0, eq))), val = trim(l.substr(eq + 1));
+        if (section == "info") {
+          if (key == "assets" && !val.empty()) n.assets = resolvePath(dir, val);
+          continue;
+        }
+        std::string kind = section, view;
+        size_t dot = section.find('.');
+        if (dot != std::string::npos) { kind = section.substr(0, dot); view = section.substr(dot + 1); }
+        if (kind == "colors") {
+          Col c;
+          if (!parseColor(val, c)) { logf("theme '%s' line %d: bad colour '%s'", name.c_str(), line, val.c_str()); continue; }
+          if (view.empty()) {
+            bool found;
+            setColor(n.base, key, c, found);
+            if (!found) logf("theme '%s' line %d: unknown colour '%s'", name.c_str(), line, key.c_str());
+          } else {
+            Palette tmp;
+            bool found;
+            setColor(tmp, key, c, found);
+            if (!found) logf("theme '%s' line %d: unknown colour '%s'", name.c_str(), line, key.c_str());
+            else n.colorOv[view][key] = c;
+          }
+        } else if (kind == "fonts") {
+          int idx = 0;
+          if (!view.empty()) {
+            auto it = n.setIdx.find(view);
+            if (it == n.setIdx.end()) {
+              n.sets.push_back(FontSet{});  // roles it leaves out inherit the main interface's
+              it = n.setIdx.emplace(view, (int)n.sets.size() - 1).first;
+            }
+            idx = it->second;
+          }
+          if (!setFont(n.sets[(size_t)idx], key, val)) logf("theme '%s' line %d: unknown font key '%s'", name.c_str(), line, key.c_str());
+        }
+      }
+      // view font sets inherit what they do not set from the main interface
+      for (size_t si = 1; si < n.sets.size(); si++)
+        for (size_t i = 0; i < (size_t)kFontRoles; i++) {
+          if (n.sets[si].r[i].path.empty()) n.sets[si].r[i].path = n.sets[0].r[i].path;
+          if (n.sets[si].r[i].size == 0) n.sets[si].r[i].size = n.sets[0].r[i].size;
+        }
+      // drop font files that do not exist so the built-in face is used instead
+      for (auto& fs : n.sets)
+        for (auto& r : fs.r)
+          if (!r.path.empty() && !fileExists(resolvePath(n.assets, r.path))) {
+            logf("theme '%s': font '%s' not found, using the built-in font", name.c_str(), r.path.c_str());
+            r.path.clear();
+          } else if (!r.path.empty()) {
+            r.path = resolvePath(n.assets, r.path);
+          }
+    }
+  }
+  S = n;
+  publish(S.base);
+  return ok;
+}
+
+int use(const std::string& key) {
+  publish(S.base);
+  if (key.empty()) return 0;
+  auto it = S.colorOv.find(key);
+  if (it != S.colorOv.end()) {
+    Palette p = S.base;
+    for (auto& kv : it->second) {
+      bool f;
+      setColor(p, kv.first, kv.second, f);
+    }
+    publish(p);
+  }
+  auto si = S.setIdx.find(key);
+  return si == S.setIdx.end() ? 0 : si->second;
+}
+
+const std::vector<FontSet>& fontSets() { return S.sets; }
+const std::string& assetsDir() { return S.assets; }
+const std::string& name() { return S.name; }
+
+}  // namespace theme
+}  // namespace dav
