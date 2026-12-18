@@ -47,4 +47,4 @@ Equalizer, Shuffle, Repeat Mode, Sleep Timer, Gapless Playback, Crossfade, Visua
 
 - `settings.ini`: `dim_level` (10 to 95, default 95), `music_dir`, `playlists_dir`, `avrcp`, `language`, `logging`.
 - Language is Auto (EmulationStation's language, then the system's) or any of the 16 supported.
-- `controls.cfg`: remap button numbers (`l3`, `r3`, `fn`, `axis_lx`, `axis_ry`).
+- Button numbers are read from EmulationStation's `es_input.cfg` for your device, so each console variant gets its own layout. `controls.cfg` only holds overrides: remove the `#` in front of a line (`a`, `l3`, `r3`, `fn`, `axis_lx`, `axis_ry`...) to change it.

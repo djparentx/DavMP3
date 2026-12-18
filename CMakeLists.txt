@@ -39,6 +39,7 @@ find_package(Threads REQUIRED)
 add_library(davcommon STATIC
   src/common/util.cpp
   src/common/i18n.cpp
+  src/common/esinput.cpp
   src/common/client.cpp)
 target_include_directories(davcommon PUBLIC src)
 target_link_libraries(davcommon PUBLIC Threads::Threads)
