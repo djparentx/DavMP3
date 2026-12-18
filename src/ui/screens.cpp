@@ -591,8 +591,8 @@ class QueueScreen : public Screen {
     L l{{}, {}, {}, {}, {}, {}, Fx(g)};
     l.art = g.rect(l.f.L(52), 120, l.f.w(397), 385);
     if (g.dw < 1200) l.art = g.rect(l.f.L(52), 120, l.f.w(300), 300);
-    l.list = g.rect(l.f.L(530), 185, l.f.R(1380) - l.f.L(530), 630);  // grows to the right edge on wide screens
-    l.scroll = g.rect(l.f.R(1398), 187, l.f.w(18), 622);
+    l.list = g.rect(l.f.L(530), 185, l.f.R(1380) - l.f.L(530), 600);  // grows to the right edge on wide screens
+    l.scroll = g.rect(l.f.R(1398), 187, l.f.w(18), 592);
     l.bar = g.rect(l.f.L(42), 690, l.f.w(430), 16);
     l.spec = g.rect(l.f.L(42), 760, l.f.w(430), 62);
     static const float bx[4] = {24, 370, 742, 1100}, bw[4] = {322, 348, 328, 322};
@@ -653,8 +653,8 @@ class QueueScreen : public Screen {
       g.textRight(q.dur ? rowTime(q.dur) : "", dx - g.px(10), ry, Font::Body, theme::text);
     }
     a.drawScrollbar(l.scroll, first, rows, total);
-    if (picking) g.textCenter("Moving: Up/Down, A to drop", l.list.cx(), l.list.y + l.list.h + g.px(4), Font::Small, Col{255, 190, 80});
-    else if (total) g.textCenter("L1 move   Select+Y remove   Select+X clear", l.list.cx(), l.list.y + l.list.h + g.px(4), Font::Small, theme::textDim);
+    if (picking) g.textCenter("Moving: Up/Down, A to drop", l.list.cx(), l.btn[0].y - g.fontH(Font::Small) - g.px(6), Font::Small, Col{255, 190, 80});
+    else if (total) g.textCenter("L1 move   Select+Y remove   Select+X clear", l.list.cx(), l.btn[0].y - g.fontH(Font::Small) - g.px(6), Font::Small, theme::textDim);
 
     static const Icon ics[4] = {Icon::Prev, Icon::Pause, Icon::Next, Icon::List};
     static const char* lb[4] = {"Previous", "Play / Pause", "Next", "Close Playlist"};
