@@ -22,7 +22,7 @@ find_package(ZLIB REQUIRED)
 # ON: libraries built by dist/compat/build.sh sit in <app>/lib and are found through the run path,
 # SQLite and the C++ runtime are linked statically, and gcc 8 gets -lstdc++fs.
 set(DAVMP3_DEPS "/opt/deps" CACHE PATH "Where dist/compat/build.sh installed the bundled libraries")
-option(DAVMP3_BUNDLED "Bundle FFmpeg and SDL2_ttf; static SQLite and C++ runtime" OFF)
+option(DAVMP3_BUNDLED "Bundle FFmpeg, SDL2_ttf and SDL2_image; static SQLite and C++ runtime" OFF)
 set(SQLITE_LIB PkgConfig::SQLITE)
 if(DAVMP3_BUNDLED)
   find_library(SQLITE_STATIC NAMES libsqlite3.a REQUIRED)

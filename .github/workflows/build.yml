@@ -8,7 +8,7 @@ on:
 jobs:
   build-arm64:
     # Native arm64 runner. The build runs in an old Debian (buster, glibc 2.28) so the programs also run on
-    # ArkOS-based images such as arkos4clone (glibc 2.30). FFmpeg and SDL2_ttf are built from source and bundled.
+    # ArkOS-based images such as arkos4clone (glibc 2.30). FFmpeg, SDL2_ttf and SDL2_image are built from source and bundled.
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4

@@ -1,8 +1,8 @@
 #!/bin/bash
 # Compatibility build, run INSIDE a debian:buster container (glibc 2.28, gcc 8) from the repo root:
 #   docker run --rm -v "$PWD":/src -w /src debian:buster bash dist/compat/build.sh
-# It builds SDL2 (headers and link stub only, NOT shipped), SDL2_ttf with FreeType, and a trimmed FFmpeg 7.1,
-# builds DavMP3 against them, runs the tests, and writes the Ports package to stage/ports.
+# It builds SDL2 (headers and link stub only, NOT shipped), SDL2_ttf with FreeType, SDL2_image, and a trimmed FFmpeg 7.1,
+# SDL2_image (PNG/JPEG), builds DavMP3 against them, runs the tests, and writes the Ports package to stage/ports.
 set -euo pipefail
 
 DEPS=/opt/deps
@@ -10,6 +10,7 @@ JOBS=$(nproc)
 FFMPEG_TAG=n7.1
 SDL_VER=2.30.9
 TTF_VER=2.22.0
+IMG_VER=2.8.2
 CMAKE_VER=3.27.9
 SRC=/src
 WORK=/tmp/compat-work
@@ -58,6 +59,17 @@ cmake --install "$WORK/ttf-b"
 ls "$DEPS/lib/pkgconfig"
 [ -e "$DEPS/lib/pkgconfig/SDL2_ttf.pc" ] || ln -s sdl2_ttf.pc "$DEPS/lib/pkgconfig/SDL2_ttf.pc"
 
+echo "== SDL2_image $IMG_VER (PNG and JPEG only, decoders built in so no extra libraries are needed)"
+fetch "https://github.com/libsdl-org/SDL_image/releases/download/release-$IMG_VER/SDL2_image-$IMG_VER.tar.gz" "$WORK/img.tgz"
+tar -C "$WORK" -xzf "$WORK/img.tgz"
+cmake -S "$WORK/SDL2_image-$IMG_VER" -B "$WORK/img-b" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$DEPS" \
+  -DCMAKE_PREFIX_PATH="$DEPS" -DSDL2IMAGE_VENDORED=ON -DSDL2IMAGE_DEPS_SHARED=OFF -DSDL2IMAGE_SAMPLES=OFF \
+  -DSDL2IMAGE_PNG=ON -DSDL2IMAGE_JPG=ON -DSDL2IMAGE_AVIF=OFF -DSDL2IMAGE_JXL=OFF -DSDL2IMAGE_TIF=OFF -DSDL2IMAGE_WEBP=OFF
+cmake --build "$WORK/img-b" -j"$JOBS"
+cmake --install "$WORK/img-b"
+ls "$DEPS/lib/pkgconfig"
+[ -e "$DEPS/lib/pkgconfig/SDL2_image.pc" ] || ln -s sdl2_image.pc "$DEPS/lib/pkgconfig/SDL2_image.pc"
+
 echo "== FFmpeg $FFMPEG_TAG (audio only)"
 fetch "https://codeload.github.com/FFmpeg/FFmpeg/tar.gz/refs/tags/$FFMPEG_TAG" "$WORK/ffmpeg.tgz"
 tar -C "$WORK" -xzf "$WORK/ffmpeg.tgz"
@@ -90,8 +102,10 @@ echo "== package"
 rm -rf stage
 cmake --install build --prefix stage/ports/davmp3
 mv stage/ports/davmp3/DavMP3.sh stage/ports/DavMP3.sh
+mkdir -p stage/ports/themes
+cp -r themes/DavAMP stage/ports/themes/DavAMP   # themes/ sits next to the davmp3 folder
 mkdir -p stage/ports/davmp3/lib
-for pat in 'libavformat.so.*' 'libavcodec.so.*' 'libavutil.so.*' 'libswscale.so.*' 'libswresample.so.*' 'libSDL2_ttf-2.0.so.*'; do
+for pat in 'libavformat.so.*' 'libavcodec.so.*' 'libavutil.so.*' 'libswscale.so.*' 'libswresample.so.*' 'libSDL2_ttf-2.0.so.*' 'libSDL2_image-2.0.so.*'; do
   cp -a "$DEPS"/lib/$pat stage/ports/davmp3/lib/
 done
 for f in stage/ports/davmp3/lib/*.so.*; do
