@@ -5,6 +5,8 @@ A music player for DavOS (arm64, Debian Trixie, R36-class handhelds). Two progra
 - `davmp3d` is the playback engine. It decodes with FFmpeg, applies the equalizer, handles gapless playback and crossfade, keeps the queue, runs the sleep timer, and switches speaker/headphone output. It keeps playing when the screen app closes.
 - `davmp3` is the SDL2 screen app. It talks to the engine over a Unix socket (tab-separated text lines).
 
+See also [INSTRUCTIONS.md](INSTRUCTIONS.md): a short feature list and the button table (it is also in the output folder next to the app).
+
 ## Contents
 
 1. [Install](#install)
@@ -61,7 +63,11 @@ The names below are the default labels. If EmulationStation has A/B swapped (`In
 | Select + Y, Select + X | Extra actions in lists, shown in the screen's footer |
 | L1 / R1 | Previous / next track, **only if** Settings > "L1/R1 = Previous/Next" is On (it is On by default). In lists with a sort order they change the sort. In the Equalizer they change the preset. |
 | Power button | Turn the screen off and lock the buttons. Press again to wake and unlock. |
-| Fn (or R3) + Power | Runs `finish.sh`, the same as EmulationStation's power menu |
+| Right stick up/down | Volume in 1% steps (Settings > Right stick = volume) |
+| R3 | Mute / unmute DavMP3 only (needs Right stick = volume On); a crossed-out speaker shows in the header |
+| Left stick left/right | Seek, like the D-pad (Settings > Left stick = seek) |
+| L3 | Play / pause (needs Left stick = seek On) |
+| Fn (or R3) + Power | Quick Shutdown: runs `finish.sh`, the same as EmulationStation's power menu |
 
 Holding a D-pad direction repeats it.
 
@@ -97,8 +103,9 @@ A pop-up list. Up/Down move, A activates, Left/Right change the value of the hig
 | Gapless Playback | On / Off |
 | Crossfade | Off, or 1 to 12 seconds |
 | Visualization | Spectrum, Bars, Oscilloscope, VU Meter |
-| Volume | Shows the level. Use the hardware volume keys to change it. |
-| Audio Output | Shows Speakers or Headphones (detected automatically) |
+| Volume | Opens a slider (Left/Right, 1% steps) |
+| Dim | Idle time before the screen dims (Off, 30 s steps up to 5 min). How far it dims is `dim_level` in `settings.ini` |
+| Music level | DavMP3's own output level, 5% to 100% in 5% steps |
 | Library | Opens the Library |
 | Settings | Opens Settings |
 | Minimize | Close the screen app, keep playing |
