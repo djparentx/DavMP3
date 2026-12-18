@@ -591,8 +591,8 @@ class QueueScreen : public Screen {
     L l{{}, {}, {}, {}, {}, {}, Fx(g)};
     l.art = g.rect(l.f.L(52), 120, l.f.w(397), 385);
     if (g.dw < 1200) l.art = g.rect(l.f.L(52), 120, l.f.w(300), 300);
-    l.list = g.rect(l.f.L(530), 185, l.f.R(1380) - l.f.L(530), 600);  // grows to the right edge on wide screens
-    l.scroll = g.rect(l.f.R(1398), 187, l.f.w(18), 592);
+    l.list = g.rect(l.f.L(530), 185, l.f.R(1380) - l.f.L(530), 618);  // grows to the right edge on wide screens
+    l.scroll = g.rect(l.f.R(1398), 187, l.f.w(18), 610);
     l.bar = g.rect(l.f.L(42), 690, l.f.w(430), 16);
     l.spec = g.rect(l.f.L(42), 760, l.f.w(430), 62);
     static const float bx[4] = {24, 370, 742, 1100}, bw[4] = {322, 348, 328, 322};
