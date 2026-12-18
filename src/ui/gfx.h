@@ -84,6 +84,7 @@ class Gfx {
   int W = 0, H = 0;
   float s = 1.f;        // design unit (1448x1086 mockup space) -> pixels
   int dw = 1448;        // design width for this aspect ratio
+  float xtra = 0;       // design units freed at the bottom when the on-screen help footer is hidden
   int px(float d) const { return (int)(d * s + 0.5f); }
   R rect(float x, float y, float w, float h) const { return {px(x), px(y), px(w), px(h)}; }
 

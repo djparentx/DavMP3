@@ -85,7 +85,7 @@ NPL npLayout(Gfx& g) {
   l.line = g.rect(iX, 468, iR - iX, 4);
   float qw = l.square ? 406 : wide ? 470 : 375;
   float qx = dw - (l.square ? 40 : 28) - qw;
-  l.queue = g.rect(qx, 582, qw, 248);
+  l.queue = g.rect(qx, 582, qw, 248 + g.xtra);
   if (l.square) {
     l.tL = g.rect(m, 520, 150, 56);
     l.tR = g.rect(dw - m - 150, 520, 150, 56);
@@ -95,9 +95,9 @@ NPL npLayout(Gfx& g) {
     l.tR = g.rect(iR - 180, 494, 180, 56);
     l.bar = g.rect(iX + 195, 510, iR - iX - 390, 30);
   }
-  l.spec = g.rect(m, (124 + A + 845) / 2 - 82.5f, qx - 35 - m, 165);  // centred between art and buttons
+  l.spec = g.rect(m, (124 + A + 845 + g.xtra) / 2 - 82.5f, qx - 35 - m, 165);  // centred between art and buttons
   float gap = 14, bw = (dw - 48 - 4 * gap) / 5;
-  for (int i = 0; i < 5; i++) l.btn[i] = g.rect(24 + i * (bw + gap), 845, bw, 115);
+  for (int i = 0; i < 5; i++) l.btn[i] = g.rect(24 + i * (bw + gap), 845 + g.xtra, bw, 115);
   return l;
 }
 
@@ -409,22 +409,23 @@ class Equalizer : public Screen {
     a.poll_now();
   }
 
-  struct L { R sl[10], psel, plist, save, reset, btn[4], panel; Fx f; float ydB(float db) const { return 247 + (12 - db) / 24.f * 435; } };
+  struct L { R sl[10], psel, plist, save, reset, btn[4], panel; Fx f; float xt = 0; float ydB(float db) const { return 247 + (12 - db) / 24.f * (435 + xt); } };
   L layout(Gfx& g, int bands) {
     L l{{}, {}, {}, {}, {}, {}, {}, Fx(g)};
+    l.xt = g.xtra;
     // sliders share the space between the dB scale and the preset panel (spreads out on wide screens)
     const float rx0 = l.f.L(bands == 10 ? 207.f : 195.f), rx1 = l.f.R(bands == 10 ? 1107.f : 1110.f);
     const float cw = (rx1 - rx0) / (float)(bands == 10 ? 10 : 5), sw = bands == 10 ? 90.f : 140.f;
     for (int i = 0; i < 10; i++) {
-      if (i < bands) l.sl[i] = g.rect(rx0 + (i + 0.5f) * cw - l.f.w(sw) / 2, 215, l.f.w(sw), 490);
+      if (i < bands) l.sl[i] = g.rect(rx0 + (i + 0.5f) * cw - l.f.w(sw) / 2, 215, l.f.w(sw), 490 + l.xt);
       else l.sl[i] = g.rect(0, 0, 0, 0);  // unused slot: skipped by navigation
     }
     l.psel = g.rect(l.f.R(1085), 112, l.f.w(340), 70);
-    l.plist = g.rect(l.f.R(1122), 198, l.f.w(300), 494);
-    l.save = g.rect(l.f.R(1127), 705, l.f.w(295), 50);
-    l.reset = g.rect(l.f.R(1127), 762, l.f.w(295), 50);
+    l.plist = g.rect(l.f.R(1122), 198, l.f.w(300), 494 + l.xt);
+    l.save = g.rect(l.f.R(1127), 705 + l.xt, l.f.w(295), 50);
+    l.reset = g.rect(l.f.R(1127), 762 + l.xt, l.f.w(295), 50);
     static const float bx[4] = {24, 370, 742, 1100}, bw[4] = {322, 348, 328, 322};
-    for (int i = 0; i < 4; i++) l.btn[i] = g.rect(l.f.x(bx[i]), 835, l.f.w(bw[i]), 115);
+    for (int i = 0; i < 4; i++) l.btn[i] = g.rect(l.f.x(bx[i]), 835 + g.xtra, l.f.w(bw[i]), 115);
     return l;
   }
   std::vector<R> rects(const L& l) {
@@ -475,7 +476,7 @@ class Equalizer : public Screen {
       }
       bool fo = focus == S0 + i;
       int tw = g.px(32);
-      R tr{(int)cx - tw / 2, g.px(230), tw, g.px(455)};
+      R tr{(int)cx - tw / 2, g.px(230), tw, g.px(455 + l.xt)};
       g.rrect(tr, g.px(10), theme::sliderTrack);
       int ky = g.px(l.ydB(a.st.gains[i]));
       Col fillTop = a.st.eq ? Col{50, 130, 245} : Col{85, 95, 115};
@@ -489,11 +490,11 @@ class Equalizer : public Screen {
       static const char* hz10[10] = {"31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"};
       Font lf = l.f.k > 0.9f ? Font::Body : Font::Small;
       if (nb == 10) {
-        g.textCenter(hz10[i], (int)cx, g.px(716), lf, theme::text);
-        if (i == 0) g.textCenter("Hz", (int)cx, g.px(762), lf, theme::textDim);
+        g.textCenter(hz10[i], (int)cx, g.px(716 + l.xt), lf, theme::text);
+        if (i == 0) g.textCenter("Hz", (int)cx, g.px(762 + l.xt), lf, theme::textDim);
       } else {
-        g.textCenter(hz[i], (int)cx, g.px(706), lf, theme::text);
-        g.textCenter(nm[i], (int)cx, g.px(752), lf, theme::text);
+        g.textCenter(hz[i], (int)cx, g.px(706 + l.xt), lf, theme::text);
+        g.textCenter(nm[i], (int)cx, g.px(752 + l.xt), lf, theme::text);
       }
       char gv[16];
       snprintf(gv, sizeof(gv), "%+.0f", a.st.gains[i]);
@@ -591,12 +592,12 @@ class QueueScreen : public Screen {
     L l{{}, {}, {}, {}, {}, {}, Fx(g)};
     l.art = g.rect(l.f.L(52), 120, l.f.w(397), 385);
     if (g.dw < 1200) l.art = g.rect(l.f.L(52), 120, l.f.w(300), 300);
-    l.list = g.rect(l.f.L(530), 185, l.f.R(1380) - l.f.L(530), 618);  // grows to the right edge on wide screens
-    l.scroll = g.rect(l.f.R(1398), 187, l.f.w(18), 610);
-    l.bar = g.rect(l.f.L(42), 690, l.f.w(430), 16);
-    l.spec = g.rect(l.f.L(42), 760, l.f.w(430), 62);
+    l.list = g.rect(l.f.L(530), 185, l.f.R(1380) - l.f.L(530), 618 + g.xtra);  // grows to the right edge on wide screens
+    l.scroll = g.rect(l.f.R(1398), 187, l.f.w(18), 610 + g.xtra);
+    l.bar = g.rect(l.f.L(42), 690 + g.xtra, l.f.w(430), 16);
+    l.spec = g.rect(l.f.L(42), 760 + g.xtra, l.f.w(430), 62);
     static const float bx[4] = {24, 370, 742, 1100}, bw[4] = {322, 348, 328, 322};
-    for (int i = 0; i < 4; i++) l.btn[i] = g.rect(l.f.x(bx[i]), 845, l.f.w(bw[i]), 115);
+    for (int i = 0; i < 4; i++) l.btn[i] = g.rect(l.f.x(bx[i]), 845 + g.xtra, l.f.w(bw[i]), 115);
     return l;
   }
 
@@ -617,7 +618,7 @@ class QueueScreen : public Screen {
     g.text(fmtTime(a.livePos()), l.bar.x, l.bar.y + g.px(22), Font::Body, theme::text);
     g.textRight(fmtTime(a.st.dur), l.bar.x + l.bar.w, l.bar.y + g.px(22), Font::Body, theme::text);
     if (g.dw >= 1200) a.drawVis(l.spec, a.visMode());
-    g.fill({g.px(l.f.L(505)), g.px(115), std::max(2, g.px(3)), g.px(700)}, theme::line);
+    g.fill({g.px(l.f.L(505)), g.px(115), std::max(2, g.px(3)), g.px(700 + g.xtra)}, theme::line);
 
     drawIcon(g, Icon::List, g.rect(l.f.L(548), 108, l.f.w(52), 52), theme::accent);
     {  // Pixelify draws "(" like "{", so the brackets are drawn as arcs
@@ -795,7 +796,7 @@ class ListScreen : public Screen {
     g.text(g.fit(o_.title, Font::Time, g.W - g.px(260) - noteW), g.px(f.x(124)), g.px(94), Font::Time, theme::text);
     if (!note.empty()) g.textRight(note, g.W - g.px(48), g.px(118), Font::Small, theme::textDim);
     g.fill(g.rect(40, 165, g.dw - 80, 5), theme::accent);
-    R panel = g.rect(40, 185, g.dw - 80 - 30, 785);
+    R panel = g.rect(40, 185, g.dw - 80 - 30, 785 + g.xtra);
     g.fill(panel, theme::bgPanel);
     int pitch = g.px(56);
     rowsVis_ = std::max(1, panel.h / pitch);
@@ -1215,6 +1216,7 @@ std::vector<ListRow> settingsRows(App& a) {
     int cur = std::max(0, std::min(2, a.settings.getInt("theme", 0)));
     add("Theme", names[cur], Icon::Disc, cycle(1), cycle(-1), cycle(1));
   }
+  add("On-Screen Help", a.helpVisible() ? "Hide" : "Show", Icon::List, toggle("onscreen_help", true));
   add("Sleep timer turns display off", onOff(a.st.sleepDisp), Icon::Clock, [](App& ap) {
     ap.cmd(std::string("SLEEPDISPLAY\t") + (ap.st.sleepDisp ? "off" : "on"));
     ap.poll_now();

@@ -147,6 +147,7 @@ class App {
   void drawChrome(const std::vector<Hint>& hints, bool showHeaderStatus = true);
   void drawHeader();
   void drawFooter(const std::vector<Hint>& hints);
+  bool helpVisible() const { return settings.getBool("onscreen_help", true); }
   void drawArt(R box, const std::string& uri, const std::string& album);
   void drawVis(R box, const std::string& mode);
   void drawTransportButton(R r, Icon ic, const std::string& label, bool focused, bool active = false);

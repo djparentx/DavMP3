@@ -446,6 +446,7 @@ void App::handlePower() {
 }
 
 void App::drawFrame() {
+  gfx.xtra = helpVisible() ? 0.f : 94.f;  // footer starts at 992 of 1086 design units
   gfx.fill({0, 0, gfx.W, gfx.H}, theme::bg);
   size_t base = stack_.size();
   while (base > 1 && stack_[base - 1]->overlay()) base--;
@@ -643,6 +644,7 @@ void App::drawHeader() {
 }
 
 void App::drawFooter(const std::vector<Hint>& hints) {
+  if (!helpVisible()) return;
   const int y0 = gfx.px(992);
   gfx.fill({0, y0, gfx.W, gfx.H - y0}, theme::footer);
   gfx.fill({0, y0 - gfx.px(3), gfx.W, std::max(2, gfx.px(3))}, theme::line);
