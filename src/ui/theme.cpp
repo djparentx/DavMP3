@@ -67,6 +67,8 @@ struct State {
   std::map<std::string, std::map<std::string, Col>> colorOv;  // screen key -> ini key -> colour
   std::vector<FontSet> sets{FontSet{}};                        // [0] = main interface
   std::map<std::string, int> setIdx;
+  std::map<std::string, std::map<std::string, LRect>> layout;         // 'view' or 'view.aspect' -> element -> rectangle
+  std::map<std::string, std::map<std::string, std::string>> opts;     // [buttons], [footer]
   std::map<std::string, std::map<std::string, std::string>> images;  // view ('' = main) -> key -> path or number
 } S;
 std::string curView;
@@ -173,6 +175,16 @@ bool load(const std::string& name, const std::string& root) {
             if (!found) logf("theme '%s' line %d: unknown colour '%s'", name.c_str(), line, key.c_str());
             else n.colorOv[view][key] = c;
           }
+        } else if (kind == "layout") {
+          LRect r;
+          if (lower(val) == "hidden") r.hidden = true;
+          else if (sscanf(val.c_str(), "%f , %f , %f , %f", &r.x, &r.y, &r.w, &r.h) != 4 || r.w <= 0 || r.h <= 0) {
+            logf("theme '%s' line %d: expected x,y,w,h or hidden", name.c_str(), line);
+            continue;
+          }
+          n.layout[view][key] = r;
+        } else if (kind == "buttons" || kind == "footer") {
+          n.opts[kind][key] = val;
         } else if (kind == "images") {
           n.images[view][key] = val;
         } else if (kind == "fonts") {
@@ -243,6 +255,26 @@ int use(const std::string& key) {
   return si == S.setIdx.end() ? 0 : si->second;
 }
 
+bool layout(const std::string& view, const std::string& key, const std::string& aspect, LRect& out) {
+  for (const std::string& v : {aspect.empty() ? std::string() : view + "." + aspect, view}) {
+    if (v.empty()) continue;
+    auto a = S.layout.find(v);
+    if (a == S.layout.end()) continue;
+    auto k = a->second.find(key);
+    if (k != a->second.end()) { out = k->second; return true; }
+  }
+  return false;
+}
+std::string option(const std::string& section, const std::string& key, const std::string& def) {
+  auto a = S.opts.find(section);
+  if (a == S.opts.end()) return def;
+  auto k = a->second.find(key);
+  return k == a->second.end() ? def : k->second;
+}
+float optionNum(const std::string& section, const std::string& key, float def) {
+  std::string v = option(section, key);
+  return v.empty() ? def : (float)atof(v.c_str());
+}
 static const std::string* findImg(const std::string& key) {
   auto v = S.images.find(curView);
   if (v != S.images.end()) {

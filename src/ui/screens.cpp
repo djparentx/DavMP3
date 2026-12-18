@@ -62,9 +62,20 @@ std::string rowTime(int64_t ms) { return fmtTime(ms); }
 
 void saveQueueAs(App& a);  // defined below with the playlist helpers
 
+// A theme may move the whole button row ("buttons" = x,y,w,h, split evenly) and/or single buttons ("button1".."buttonN").
+void themeButtons(Gfx& g, const char* view, R* btn, int n) {
+  R row = g.lay(view, "buttons", R{-1, -1, -1, -1});
+  if (row.w != -1) {
+    int gap = g.px(theme::optionNum("buttons", "gap", 14));
+    int bw = row.w > 0 ? std::max(1, (row.w - gap * (n - 1)) / n) : 0;
+    for (int i = 0; i < n; i++) btn[i] = row.w > 0 ? R{row.x + i * (bw + gap), row.y, bw, row.h} : R{0, 0, 0, 0};
+  }
+  for (int i = 0; i < n; i++) btn[i] = g.lay(view, "button" + std::to_string(i + 1), btn[i]);
+}
+
 // =============================================================== Now Playing
 struct NPL {
-  R art, line, bar, tL, tR, spec, queue, btn[5];
+  R art, line, bar, tL, tR, spec, queue, btn[5], title, artist, album;
   int infoX, infoR, titleY, artistY, albumY;
   bool square;
 };
@@ -98,6 +109,15 @@ NPL npLayout(Gfx& g) {
   l.spec = g.rect(m, (124 + A + 845 + g.xtra) / 2 - 82.5f, qx - 35 - m, 165);  // centred between art and buttons
   float gap = 14, bw = (dw - 48 - 4 * gap) / 5;
   for (int i = 0; i < 5; i++) l.btn[i] = g.rect(24 + i * (bw + gap), 845 + g.xtra, bw, 115);
+  l.title = {l.infoX, l.titleY, l.infoR - l.infoX, g.px(90)};
+  l.artist = {l.infoX, l.artistY, l.infoR - l.infoX, g.px(70)};
+  l.album = {l.infoX, l.albumY, l.infoR - l.infoX, g.px(60)};
+  const char* v = "nowplaying";
+  l.art = g.lay(v, "art", l.art);       l.title = g.lay(v, "title", l.title);   l.artist = g.lay(v, "artist", l.artist);
+  l.album = g.lay(v, "album", l.album); l.line = g.lay(v, "line", l.line);      l.bar = g.lay(v, "progress", l.bar);
+  l.tL = g.lay(v, "time_left", l.tL);   l.tR = g.lay(v, "time_right", l.tR);    l.spec = g.lay(v, "spectrum", l.spec);
+  l.queue = g.lay(v, "queue", l.queue);
+  themeButtons(g, v, l.btn, 5);
   return l;
 }
 
@@ -124,25 +144,26 @@ class NowPlaying : public Screen {
     if (focus != F_QUEUE) qcur = std::max(0, a.st.idx);
     qcur = std::min(qcur, std::max(0, (int)a.queue.size() - 1));
 
-    a.drawArt(l.art, a.st.uri, a.trackAlbum());
-    int tw = l.infoR - l.infoX;
+    if (l.art.w > 0) a.drawArt(l.art, a.st.uri, a.trackAlbum());
     if (a.st.uri != mqUri) { mqUri = a.st.uri; mqT0 = nowMs(); }
     const bool scroll = a.settings.getBool("scroll_titles", true);
-    auto line = [&](const std::string& s, int y, Font f, Col c, int w) {
-      return scroll ? g.textMarquee(s, l.infoX, y, f, c, w, mqT0) : g.text(g.fit(s, f, w), l.infoX, y, f, c);
+    auto line = [&](const std::string& s, R r, Font f, Col c, int w) {
+      if (r.w <= 0) return 0;
+      return scroll ? g.textMarquee(s, r.x, r.y, f, c, w, mqT0) : g.text(g.fit(s, f, w), r.x, r.y, f, c);
     };
-    line(a.trackTitle(), l.titleY, Font::Title, theme::text, tw);
-    line(a.trackArtist(), l.artistY, Font::Pixel, theme::artist, tw);
-    int aw = line(a.trackAlbum(), l.albumY, Font::PixelSmall, theme::text, tw - g.px(70));
-    if (a.currentIsFavorite()) drawIcon(g, Icon::Heart, {l.infoX + aw + g.px(18), l.albumY + g.px(6), g.px(46), g.px(46)}, theme::heart);
-    if (!l.square) g.fill(l.line, theme::line);
+    line(a.trackTitle(), l.title, Font::Title, theme::text, l.title.w);
+    line(a.trackArtist(), l.artist, Font::Pixel, theme::artist, l.artist.w);
+    int aw = line(a.trackAlbum(), l.album, Font::PixelSmall, theme::text, l.album.w - g.px(70));
+    if (l.album.w > 0 && a.currentIsFavorite()) drawIcon(g, Icon::Heart, {l.album.x + aw + g.px(18), l.album.y + g.px(6), g.px(46), g.px(46)}, theme::heart);
+    if (!l.square && l.line.w > 0) g.fill(l.line, theme::line);
 
-    g.text(fmtTime(a.livePos()), l.tL.x, l.tL.y, Font::Time, theme::text);
-    g.textRight(fmtTime(a.st.dur), l.tR.x + l.tR.w, l.tR.y, Font::Time, theme::text);
-    a.drawProgress(l.bar, focus == F_PROG);
-    a.drawVis(l.spec, a.visMode());
+    if (l.tL.w > 0) g.text(fmtTime(a.livePos()), l.tL.x, l.tL.y, Font::Time, theme::text);
+    if (l.tR.w > 0) g.textRight(fmtTime(a.st.dur), l.tR.x + l.tR.w, l.tR.y, Font::Time, theme::text);
+    if (l.bar.w > 0) a.drawProgress(l.bar, focus == F_PROG);
+    if (l.spec.w > 0) a.drawVis(l.spec, a.visMode());
 
     // queue peek: current track on top, as in the mockup
+    if (l.queue.w > 0) {
     if (!g.drawNine("panel", l.queue)) g.fill(l.queue, theme::bgPanel);
     g.fill({l.queue.x - g.px(4), l.queue.y - g.px(4), g.px(4), l.queue.h + g.px(8)}, theme::line);
     int pitch = g.px(50), rows = std::max(1, l.queue.h / pitch);
@@ -160,13 +181,14 @@ class NowPlaying : public Screen {
       g.text(g.fit(t, Font::List, row.w - g.px(100)), row.x + g.px(68), row.cy() - g.fontH(Font::List) / 2, Font::List, theme::text);
     }
     g.unclip();
+    }
 
     static const Icon ics[5] = {Icon::Prev, Icon::Pause, Icon::Next, Icon::Folder, Icon::List};
     static const char* lbl[5] = {"Previous", "Play / Pause", "Next", "Folders", "Playlist"};
     for (int i = 0; i < 5; i++) {
       Icon ic = ics[i];
       if (i == 1 && a.st.state != "playing") ic = Icon::Play;
-      a.drawTransportButton(l.btn[i], ic, lbl[i], focus == F_BTN + i);
+      if (l.btn[i].w > 0) a.drawTransportButton(l.btn[i], ic, lbl[i], focus == F_BTN + i);
     }
   }
 
@@ -428,6 +450,7 @@ class Equalizer : public Screen {
     l.reset = g.rect(l.f.R(1127), 762 + l.xt, l.f.w(295), 50);
     static const float bx[4] = {24, 370, 742, 1100}, bw[4] = {322, 348, 328, 322};
     for (int i = 0; i < 4; i++) l.btn[i] = g.rect(l.f.x(bx[i]), 835 + g.xtra, l.f.w(bw[i]), 115);
+    themeButtons(g, "eq", l.btn, 4);  // the EQ view: only its button row can move
     return l;
   }
   std::vector<R> rects(const L& l) {
@@ -527,7 +550,7 @@ class Equalizer : public Screen {
     for (int i = 0; i < 4; i++) {
       Icon ic = ics[i];
       if (i == 1 && a.st.state != "playing") ic = Icon::Play;
-      a.drawTransportButton(l.btn[i], ic, lb[i], focus == B0 + i);
+      if (l.btn[i].w > 0) a.drawTransportButton(l.btn[i], ic, lb[i], focus == B0 + i);
     }
   }
 
@@ -601,6 +624,13 @@ class QueueScreen : public Screen {
     l.spec = g.rect(l.f.L(42), 760 + g.xtra, l.f.w(430), 62);
     static const float bx[4] = {24, 370, 742, 1100}, bw[4] = {322, 348, 328, 322};
     for (int i = 0; i < 4; i++) l.btn[i] = g.rect(l.f.x(bx[i]), 845 + g.xtra, l.f.w(bw[i]), 115);
+    const char* v = "playlist";
+    l.art = g.lay(v, "art", l.art);
+    l.list = g.lay(v, "list", l.list);
+    l.scroll = g.lay(v, "scroll", l.list.w > 0 ? R{l.list.x + l.list.w + g.px(18), l.list.y + g.px(2), g.px(18), l.list.h - g.px(8)} : R{0, 0, 0, 0});
+    l.bar = g.lay(v, "progress", l.bar);
+    l.spec = g.lay(v, "spectrum", l.spec);
+    themeButtons(g, v, l.btn, 4);
     return l;
   }
 
@@ -611,16 +641,20 @@ class QueueScreen : public Screen {
                   {a.controls.label(Act::Fav), "Save as playlist"}, {a.controls.label(Act::Random), "Random"}, {"MENU", "Menu"}});
     const int total = (int)a.queue.size();
     cur = std::max(0, std::min(cur, std::max(0, total - 1)));
-    a.drawArt(l.art, a.st.uri, a.trackAlbum());
-    int cx = l.art.cx(), ty = l.art.y + l.art.h + g.px(18);
-    int w = std::min(l.art.w + g.px(30), g.px(l.f.w(440)));
-    g.textCenter(g.fit(a.trackTitle(), Font::Pixel, w), cx, ty, Font::Pixel, theme::text);
-    g.textCenter(g.fit(a.trackArtist(), Font::PixelSmall, w), cx, ty + g.px(62), Font::PixelSmall, theme::artist);
-    g.textCenter(g.fit(a.trackAlbum(), Font::Body, w), cx, ty + g.px(116), Font::Body, theme::text);
-    a.drawProgress(l.bar, false);
-    g.text(fmtTime(a.livePos()), l.bar.x, l.bar.y + g.px(22), Font::Body, theme::text);
-    g.textRight(fmtTime(a.st.dur), l.bar.x + l.bar.w, l.bar.y + g.px(22), Font::Body, theme::text);
-    if (g.dw >= 1200) a.drawVis(l.spec, a.visMode());
+    if (l.art.w > 0) {
+      a.drawArt(l.art, a.st.uri, a.trackAlbum());
+      int cx = l.art.cx(), ty = l.art.y + l.art.h + g.px(18);
+      int w = std::min(l.art.w + g.px(30), g.px(l.f.w(440)));
+      g.textCenter(g.fit(a.trackTitle(), Font::Pixel, w), cx, ty, Font::Pixel, theme::text);
+      g.textCenter(g.fit(a.trackArtist(), Font::PixelSmall, w), cx, ty + g.px(62), Font::PixelSmall, theme::artist);
+      g.textCenter(g.fit(a.trackAlbum(), Font::Body, w), cx, ty + g.px(116), Font::Body, theme::text);
+    }
+    if (l.bar.w > 0) {
+      a.drawProgress(l.bar, false);
+      g.text(fmtTime(a.livePos()), l.bar.x, l.bar.y + g.px(22), Font::Body, theme::text);
+      g.textRight(fmtTime(a.st.dur), l.bar.x + l.bar.w, l.bar.y + g.px(22), Font::Body, theme::text);
+    }
+    if (g.dw >= 1200 && l.spec.w > 0) a.drawVis(l.spec, a.visMode());
     g.fill({g.px(l.f.L(505)), g.px(115), std::max(2, g.px(3)), g.px(700 + g.xtra)}, theme::line);
 
     drawIcon(g, Icon::List, g.rect(l.f.L(548), 108, l.f.w(52), 52), theme::accent);
@@ -665,7 +699,7 @@ class QueueScreen : public Screen {
     for (int i = 0; i < 4; i++) {
       Icon ic = ics[i];
       if (i == 1 && a.st.state != "playing") ic = Icon::Play;
-      a.drawTransportButton(l.btn[i], ic, lb[i], focus == 1 + i);
+      if (l.btn[i].w > 0) a.drawTransportButton(l.btn[i], ic, lb[i], focus == 1 + i);
     }
   }
 
@@ -772,6 +806,7 @@ struct ListOpts {
   std::vector<std::string> sortNames;
   bool arrowsChange = false;              // Left/Right call row.onLeft/onRight (settings)
   bool noX = false;                       // X does nothing and is not shown in the footer
+  bool noLayout = false;                  // themes may not move the panel (Folders view)
 };
 
 class ListScreen : public Screen {
@@ -802,6 +837,7 @@ class ListScreen : public Screen {
     if (!note.empty()) g.textRight(note, g.W - g.px(48), g.px(118), Font::Small, theme::textDim);
     g.fill(g.rect(40, 165, g.dw - 80, 5), theme::accent);
     R panel = g.rect(40, 185, g.dw - 80 - 30, 785 + g.xtra);
+    if (!o_.noLayout) panel = g.lay("list", "panel", panel);
     if (!g.drawNine("panel", panel)) g.fill(panel, theme::bgPanel);
     int pitch = g.px(56);
     rowsVis_ = std::max(1, panel.h / pitch);
@@ -1607,6 +1643,7 @@ class FolderBrowser : public Screen {
 
     ListOpts o;
     o.icon = Icon::Folder;
+    o.noLayout = true;
     o.empty = "No folders or audio files here";
     o.hintX = "Up one level";
     o.hintY = "Add to playlist";

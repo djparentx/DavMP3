@@ -63,6 +63,9 @@ class Gfx {
 
   // Theme images (external themes). All return false / do nothing when the theme has no image for the key.
   // Images are authored for the 1448x1086 design screen and scale with the UI.
+  // Layout: the theme's rectangle for element `key` of `view` (design units), else `def`.
+  // A hidden element comes back as an empty rectangle (w == 0): callers skip drawing and focus.
+  R lay(const std::string& view, const std::string& key, R def);
   bool themeImage(const std::string& key);                  // is there an image for this key in the current view?
   bool drawBackground();                                    // "background", scaled to cover the screen
   bool drawStretched(const std::string& key, R dst);        // whole image stretched into dst

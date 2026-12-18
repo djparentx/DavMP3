@@ -94,6 +94,12 @@ int use(const std::string& screenKey);
 // icon_<name>; numeric: <key>_slice. A key set under [images.<view>] wins over [images] for that view.
 std::string image(const std::string& key);       // absolute path for the view being drawn ("" = none)
 int imageNum(const std::string& key, int def);
+// Layout: [layout.<view>] and [layout.<view>.square|wide] give an element a rectangle in design units, or "hidden".
+struct LRect { float x = 0, y = 0, w = 0, h = 0; bool hidden = false; };
+bool layout(const std::string& view, const std::string& key, const std::string& aspect, LRect& out);
+// Plain options from [buttons] and [footer].
+std::string option(const std::string& section, const std::string& key, const std::string& def = "");
+float optionNum(const std::string& section, const std::string& key, float def);
 const std::vector<FontSet>& fontSets();
 const std::string& assetsDir();   // where the current theme's fonts and images live ("" for built-ins)
 const std::string& name();

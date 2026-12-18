@@ -143,6 +143,9 @@ void drawIcon(Gfx& g, Icon ic, R b, Col c) {
 }
 
 void drawButtonGlyph(Gfx& g, const std::string& letter, int cx, int cy, int radius) {
+  std::string lc = letter;
+  for (auto& ch : lc) ch = (char)tolower((unsigned char)ch);
+  if (g.drawContained("glyph_" + lc, {cx - radius, cy - radius, 2 * radius, 2 * radius})) return;  // theme picture for this button
   g.disc((float)cx, (float)cy, (float)radius, theme::glyphRing);
   g.disc((float)cx, (float)cy, (float)radius * 0.82f, theme::glyphFace);
   g.disc((float)cx, (float)cy, (float)radius * 0.66f, theme::glyphBg);

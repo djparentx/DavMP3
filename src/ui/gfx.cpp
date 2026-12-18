@@ -323,6 +323,18 @@ const Gfx::Img* Gfx::img(const std::string& key) {
   return it->second.t ? &it->second : nullptr;
 }
 
+R Gfx::lay(const std::string& view, const std::string& key, R def) {
+  theme::LRect t;
+  if (!theme::layout(view, key, dw < 1200 ? "square" : dw > 1700 ? "wide" : "", t)) return def;
+  if (t.hidden) return R{0, 0, 0, 0};
+  R r = rect(t.x, t.y, t.w, t.h);
+  r.x = std::max(0, std::min(r.x, W - 1));
+  r.y = std::max(0, std::min(r.y, H - 1));
+  r.w = std::max(1, std::min(r.w, W - r.x));
+  r.h = std::max(1, std::min(r.h, H - r.y));
+  return r;
+}
+
 bool Gfx::themeImage(const std::string& key) { return img(key) != nullptr; }
 
 bool Gfx::drawBackground() {

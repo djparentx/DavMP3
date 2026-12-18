@@ -63,6 +63,37 @@ Pictures are drawn for the 1448x1086 design screen and scale with the UI. A them
 
 `<key>_slice = N` gives the corner size in image pixels for a 9-slice picture (for example `button_slice = 28`).
 
+### [layout.<view>]
+
+Moves or hides parts of a view. Each line is `element = x,y,w,h` or `element = hidden`.
+Positions are in design units: the design screen is always 1086 units tall, and as wide as the screen's shape
+requires (1448 for 4:3, about 1931 for 16:9, 1086 for square). Rectangles are clamped to the screen.
+What you leave out keeps its built-in position. A section named `[layout.<view>.square]` or `[layout.<view>.wide]`
+applies only to square (narrower than 1200 units) or wide (wider than 1700 units) screens, and wins over the plain one.
+
+| View | Elements |
+|---|---|
+| nowplaying | art, title, artist, album, line, progress, time_left, time_right, spectrum, queue, buttons, button1 to button5 |
+| playlist | art, list, scroll, progress, spectrum, buttons, button1 to button4 |
+| list | panel (Library, Settings and other lists) |
+| eq | buttons, button1 to button4 (the Equalizer view only moves its button row) |
+
+`buttons = x,y,w,h` is the whole button row, split evenly with `gap` between buttons; `buttonN` places a single button.
+Hidden elements are not drawn and cannot be focused. The Folders view cannot be re-laid-out.
+
+### [buttons]
+
+How the button row looks: `radius`, `border`, `border_focus` (design units), `gap` (used by `buttons`),
+`icon_scale` (percent, 100 = normal) and `labels = hide` for icon-only buttons.
+
+### [footer]
+
+The on-screen help bar (shown or hidden by Settings > On-Screen Help):
+`y` and `height` (design units), `align = left|center|right`, `x` (side margin), `gap` (between hints),
+`glyph_radius` (size of the A/B/X/Y circles) and `menu = hide` to drop the Menu hint.
+Pictures: `glyph_a`, `glyph_b`, `glyph_x`, `glyph_y` replace the button circles (any hint key: `glyph_<letter>`),
+`start_pill` replaces the START pill, `footer` is the bar's background.
+
 ### Views
 
 Views are `nowplaying`, `playlist`, `list` (Library, Settings and other lists), `eq`, `folders` and `visualizer`.
@@ -80,4 +111,4 @@ list_size = 34
 background = eq-background.png
 ```
 
-A `;` after a space ends a value, so you can comment a line. See `themes-example/` for complete examples (Neon uses pictures).
+A `;` after a space ends a value, so you can comment a line. See `themes-example/` for complete examples: Amber (colours), Terminal (fonts), Neon (pictures), Compact (layout, buttons, footer).

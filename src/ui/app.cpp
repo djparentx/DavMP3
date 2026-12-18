@@ -672,28 +672,50 @@ void App::drawHeader() {
 
 void App::drawFooter(const std::vector<Hint>& hints) {
   if (!helpVisible()) return;
-  const int y0 = gfx.px(992);
-  if (!gfx.drawStretched("footer", {0, y0 - gfx.px(3), gfx.W, gfx.H - y0 + gfx.px(3)})) {
-    gfx.fill({0, y0, gfx.W, gfx.H - y0}, theme::footer);
+  const float fy = theme::optionNum("footer", "y", 992), fh = theme::optionNum("footer", "height", -1);
+  const int y0 = std::min(gfx.H - 1, gfx.px(fy));
+  const int bh = fh > 0 ? std::min(gfx.px(fh), gfx.H - y0) : gfx.H - y0;
+  if (!gfx.drawStretched("footer", {0, y0 - gfx.px(3), gfx.W, bh + gfx.px(3)})) {
+    gfx.fill({0, y0, gfx.W, bh}, theme::footer);
     gfx.fill({0, y0 - gfx.px(3), gfx.W, std::max(2, gfx.px(3))}, theme::line);
   }
-  int cy = y0 + (gfx.H - y0) / 2;
-  int x = gfx.px(50);
-  int rad = gfx.px(26);
+  const int cy = y0 + bh / 2;
+  const int rad = gfx.px(theme::optionNum("footer", "glyph_radius", 26));
+  const int gap = gfx.px(theme::optionNum("footer", "gap", 34));
+  const int margin = gfx.px(theme::optionNum("footer", "x", 50));
+  const bool showMenu = theme::option("footer", "menu", "show") != "hide";
+  const std::string align = theme::option("footer", "align", "left");
+  // which hints fit (keeping clear of "Menu"), and how wide the row is
+  struct Item { const Hint* h; int w; };
+  std::vector<Item> items;
+  int total = 0;
   for (auto& h : hints) {
     if (h.key == "MENU") continue;
-    int tx = x + gfx.px(48);
-    if (tx + gfx.textW(h.label, Font::Body) > gfx.W - gfx.px(300)) break;  // keep clear of "Menu"
-    drawButtonGlyph(gfx, h.key, x, cy, rad);
-    int w = gfx.text(h.label, tx, cy - gfx.fontH(Font::Body) / 2, Font::Body, theme::text);
-    x = tx + w + gfx.px(34) + rad;
+    int w = gfx.textW(h.label, Font::Body);
+    int adv = gfx.px(48) + w + gap + rad;
+    if (margin + total + gfx.px(48) + w > gfx.W - (showMenu ? gfx.px(300) : gfx.px(40))) break;
+    items.push_back({&h, w});
+    total += adv;
   }
+  if (!items.empty()) total -= gap + rad;
+  int x = margin;
+  if (align == "center") x = (gfx.W - total) / 2 + 0;
+  else if (align == "right") x = gfx.W - margin - total;
+  for (auto& it : items) {
+    int tx = x + gfx.px(48);
+    drawButtonGlyph(gfx, it.h->key, x, cy, rad);
+    gfx.text(it.h->label, tx, cy - gfx.fontH(Font::Body) / 2, Font::Body, theme::text);
+    x = tx + it.w + gap + rad;
+  }
+  if (!showMenu) return;
   int xr = gfx.W - gfx.px(32);
   int w = gfx.textRight("Menu", xr, cy - gfx.fontH(Font::Body) / 2, Font::Body, theme::text);
   // Start button look: a small pill with START on it
   R pill{xr - w - gfx.px(160), cy - gfx.px(22), gfx.px(120), gfx.px(44)};
-  gfx.rrectBorder(pill, pill.h / 2, std::max(2, gfx.px(4)), theme::glyphRing, theme::glyphBg);
-  gfx.textCenter("START", pill.cx(), pill.cy() - gfx.fontH(Font::Small) / 2, Font::Small, theme::glyphText);
+  if (!gfx.drawContained("start_pill", pill)) {
+    gfx.rrectBorder(pill, pill.h / 2, std::max(2, gfx.px(4)), theme::glyphRing, theme::glyphBg);
+    gfx.textCenter("START", pill.cx(), pill.cy() - gfx.fontH(Font::Small) / 2, Font::Small, theme::glyphText);
+  }
 }
 
 void App::drawChrome(const std::vector<Hint>& hints, bool) {
@@ -704,17 +726,24 @@ void App::drawChrome(const std::vector<Hint>& hints, bool) {
 void App::drawTransportButton(R r, Icon ic, const std::string& label, bool focused, bool active) {
   Col border = focused ? theme::btnFocusBorder : theme::btnBorder;
   Col fillc = focused ? theme::btnFocus : theme::btnFill;
+  const int rad = gfx.px(theme::optionNum("buttons", "radius", 18));
+  const int bw = std::max(2, gfx.px(focused ? theme::optionNum("buttons", "border_focus", 6) : theme::optionNum("buttons", "border", 4)));
   if (gfx.themeImage("button")) {
     gfx.drawNine(focused && gfx.themeImage("button_focus") ? "button_focus" : "button", r);
-    if (focused && !gfx.themeImage("button_focus")) gfx.rrectBorder(r, gfx.px(18), std::max(2, gfx.px(6)), border, Col{0, 0, 0, 0});
+    if (focused && !gfx.themeImage("button_focus")) gfx.rrectBorder(r, rad, bw, border, Col{0, 0, 0, 0});
   } else {
-    gfx.rrectBorder(r, gfx.px(18), std::max(2, gfx.px(focused ? 6 : 4)), border, fillc);
+    gfx.rrectBorder(r, rad, bw, border, fillc);
   }
-  int ih = (int)(r.h * 0.42f);
+  const bool labels = theme::option("buttons", "labels", "show") != "hide";
+  const float scale = std::max(10.f, std::min(300.f, theme::optionNum("buttons", "icon_scale", 100))) / 100.f;
+  int ih = (int)(r.h * 0.42f * scale);
   Col ic_c = active ? theme::accent : theme::text;
-  drawIcon(gfx, ic, {r.cx() - ih / 2 - ih / 8, r.y + (int)(r.h * 0.12f), ih + ih / 4, ih}, ic_c);
-  std::string l = gfx.fit(label, Font::BodyBold, r.w - gfx.px(16));
-  gfx.textCenter(l, r.cx(), r.y + r.h - gfx.fontH(Font::BodyBold) - (int)(r.h * 0.08f), Font::BodyBold, theme::text);
+  int iy = labels ? r.y + (int)(r.h * 0.12f) : r.cy() - ih / 2;
+  drawIcon(gfx, ic, {r.cx() - ih / 2 - ih / 8, iy, ih + ih / 4, ih}, ic_c);
+  if (labels) {
+    std::string l = gfx.fit(label, Font::BodyBold, r.w - gfx.px(16));
+    gfx.textCenter(l, r.cx(), r.y + r.h - gfx.fontH(Font::BodyBold) - (int)(r.h * 0.08f), Font::BodyBold, theme::text);
+  }
 }
 
 void App::drawScrollbar(R t, int first, int visible, int total) {
