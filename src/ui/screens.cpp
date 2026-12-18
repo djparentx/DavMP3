@@ -151,22 +151,23 @@ class NowPlaying : public Screen {
       if (r.w <= 0) return 0;
       return scroll ? g.textMarquee(s, r.x, r.y, f, c, w, mqT0) : g.text(g.fit(s, f, w), r.x, r.y, f, c);
     };
-    line(a.trackTitle(), l.title, Font::Title, theme::text, l.title.w);
+    line(a.trackTitle(), l.title, Font::Title, theme::titleText, l.title.w);
     line(a.trackArtist(), l.artist, Font::Pixel, theme::artist, l.artist.w);
-    int aw = line(a.trackAlbum(), l.album, Font::PixelSmall, theme::text, l.album.w - g.px(70));
+    int aw = line(a.trackAlbum(), l.album, Font::PixelSmall, theme::albumText, l.album.w - g.px(70));
     if (l.album.w > 0 && a.currentIsFavorite()) drawIcon(g, Icon::Heart, {l.album.x + aw + g.px(18), l.album.y + g.px(6), g.px(46), g.px(46)}, theme::heart);
     if (!l.square && l.line.w > 0) g.fill(l.line, theme::line);
 
-    if (l.tL.w > 0) g.text(fmtTime(a.livePos()), l.tL.x, l.tL.y, Font::Time, theme::text);
-    if (l.tR.w > 0) g.textRight(fmtTime(a.st.dur), l.tR.x + l.tR.w, l.tR.y, Font::Time, theme::text);
+    if (l.tL.w > 0) g.text(fmtTime(a.livePos()), l.tL.x, l.tL.y, Font::Clock, theme::timeText);
+    if (l.tR.w > 0) g.textRight(fmtTime(a.st.dur), l.tR.x + l.tR.w, l.tR.y, Font::Clock, theme::timeText);
     if (l.bar.w > 0) a.drawProgress(l.bar, focus == F_PROG);
     if (l.spec.w > 0) a.drawVis(l.spec, a.visMode());
 
     // queue peek: current track on top, as in the mockup
     if (l.queue.w > 0) {
     if (!g.drawNine("panel", l.queue)) g.fill(l.queue, theme::bgPanel);
-    g.fill({l.queue.x - g.px(4), l.queue.y - g.px(4), g.px(4), l.queue.h + g.px(8)}, theme::line);
-    int pitch = g.px(50), rows = std::max(1, l.queue.h / pitch);
+    const bool numbered = theme::option("nowplaying", "queue_style") == "numbered";
+    if (!numbered) g.fill({l.queue.x - g.px(4), l.queue.y - g.px(4), g.px(4), l.queue.h + g.px(8)}, theme::line);
+    int pitch = g.px(theme::optionNum("nowplaying", "queue_row", 50)), rows = std::max(1, l.queue.h / pitch);
     int first = focus == F_QUEUE ? std::max(0, std::min(qcur - rows / 2, (int)a.queue.size() - rows)) : std::max(0, a.st.idx);
     if (a.queue.size() <= (size_t)rows) first = 0;
     g.clip(l.queue);
@@ -176,8 +177,19 @@ class NowPlaying : public Screen {
       bool cur = qi == a.st.idx, cursor = focus == F_QUEUE && qi == qcur;
       if (cur) g.fill(row.inset(g.px(2)), theme::sel);
       if (cursor) g.rrectBorder(row.inset(g.px(2)), g.px(4), g.px(4), theme::cursorBorder, cur ? theme::sel : theme::btnFocus);
-      if (cur) g.poly({{(float)row.x + g.px(16), (float)row.cy() - g.px(11)}, {(float)row.x + g.px(16), (float)row.cy() + g.px(11)}, {(float)row.x + g.px(38), (float)row.cy()}}, theme::selText);
       std::string t = a.queue[(size_t)qi].title.empty() ? a.queue[(size_t)qi].path : a.queue[(size_t)qi].title;
+      if (numbered) {  // "01  Title            03:37", like the Playlist screen
+        const int ry = row.cy() - g.fontH(Font::List) / 2;
+        const Col tc = cur ? theme::selText : theme::text;
+        char num[16];
+        snprintf(num, sizeof(num), "%02d", qi + 1);
+        g.text(num, row.x + g.px(16), ry, Font::List, tc);
+        const int d = a.queue[(size_t)qi].dur;
+        int dw = d ? g.textRight(rowTime(d), row.x + row.w - g.px(18), ry, Font::List, tc), g.textW(rowTime(d), Font::List) : 0;
+        g.text(g.fit(t, Font::List, row.w - g.px(110) - dw), row.x + g.px(76), ry, Font::List, tc);
+        continue;
+      }
+      if (cur) g.poly({{(float)row.x + g.px(16), (float)row.cy() - g.px(11)}, {(float)row.x + g.px(16), (float)row.cy() + g.px(11)}, {(float)row.x + g.px(38), (float)row.cy()}}, theme::selText);
       g.text(g.fit(t, Font::List, row.w - g.px(100)), row.x + g.px(68), row.cy() - g.fontH(Font::List) / 2, Font::List, theme::text);
     }
     g.unclip();
@@ -1247,7 +1259,7 @@ std::vector<ListRow> settingsRows(App& a) {
   {
     auto cycle = [](int d) {
       return [d](App& ap) {
-        auto names = theme::available(ap.themesRoot());
+        auto names = theme::available(ap.themeRoots());
         int cur = 0;
         for (size_t i = 0; i < names.size(); i++)
           if (names[i] == theme::name()) cur = (int)i;

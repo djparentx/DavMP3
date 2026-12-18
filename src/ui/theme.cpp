@@ -28,17 +28,19 @@ Palette darkPalette() {
   p.btnFill = {24, 24, 27};    p.btnBorder = {120, 124, 138}; p.btnFocus = {30, 46, 78};  p.playRow = {26, 44, 80};
   p.track = {70, 72, 78};      p.line = {80, 84, 96};        p.sliderTrack = {40, 41, 46};
   p.popupBorder = {120, 124, 138}; p.field = {18, 18, 20};
+  p.titleText = p.albumText = p.timeText = p.text;
   return p;
 }
 
 Palette lightPalette() {
   Palette p;
   p.bg = {238, 236, 230};      p.bgPanel = {226, 224, 218};  p.bgDeep = {246, 245, 240};  p.footer = {222, 220, 214};
-  p.accent = {30, 110, 215};   p.sel = {40, 120, 225};
+  p.accent = p.headerLine = {30, 110, 215};   p.sel = {40, 120, 225};
   p.text = {28, 30, 36};       p.textDim = {96, 100, 110};   p.artist = {30, 100, 190};
   p.btnFill = {250, 249, 245}; p.btnBorder = {120, 124, 138}; p.btnFocus = {206, 224, 250}; p.playRow = {198, 216, 244};
   p.track = {200, 198, 192};   p.line = {150, 152, 160};     p.sliderTrack = {205, 203, 197};
   p.knob = {255, 255, 255};    p.knobBorder = {100, 104, 116}; p.popupBorder = {120, 124, 138}; p.field = {255, 255, 255};
+  p.titleText = p.albumText = p.timeText = p.text;
   return p;
 }
 
@@ -59,7 +61,7 @@ bool parseColor(std::string s, Col& out) {
   return true;
 }
 
-const char* kRoleKeys[kFontRoles] = {"title", "pixel", "pixel_small", "body", "list", "body_bold", "small", "time", "batt", "batt_small"};
+const char* kRoleKeys[kFontRoles] = {"title", "pixel", "pixel_small", "body", "list", "body_bold", "small", "time", "batt", "batt_small", "clock"};
 
 struct State {
   std::string name = "Default", assets;
@@ -71,7 +73,7 @@ struct State {
   std::map<std::string, std::map<std::string, std::string>> opts;     // [buttons], [footer]
   std::map<std::string, std::map<std::string, std::string>> images;  // view ('' = main) -> key -> path or number
 } S;
-std::string curView;
+std::string curView, curAspect = "standard";
 
 std::string lower(std::string s) {
   for (auto& c : s) c = (char)tolower((unsigned char)c);
@@ -109,24 +111,25 @@ bool setFont(FontSet& fs, const std::string& key, const std::string& val) {
 
 }  // namespace
 
-std::vector<std::string> available(const std::string& root) {
+std::vector<std::string> available(const std::vector<std::string>& roots) {
   std::vector<std::string> v = {"Default", "Dark", "Light"};
   std::vector<std::string> found;
-  if (DIR* d = opendir(root.c_str())) {
-    while (dirent* e = readdir(d)) {
-      std::string n = e->d_name;
-      if (n.empty() || n[0] == '.') continue;
-      if (n == "Default" || n == "Dark" || n == "Light") continue;
-      if (fileExists(root + "/" + n + "/theme.ini")) found.push_back(n);
+  for (const std::string& root : roots)
+    if (DIR* d = opendir(root.c_str())) {
+      while (dirent* e = readdir(d)) {
+        std::string n = e->d_name;
+        if (n.empty() || n[0] == '.') continue;
+        if (n == "Default" || n == "Dark" || n == "Light") continue;
+        if (fileExists(root + "/" + n + "/theme.ini") && std::find(found.begin(), found.end(), n) == found.end()) found.push_back(n);
+      }
+      closedir(d);
     }
-    closedir(d);
-  }
   std::sort(found.begin(), found.end(), [](const std::string& a, const std::string& b) { return lower(a) < lower(b); });
   v.insert(v.end(), found.begin(), found.end());
   return v;
 }
 
-bool load(const std::string& name, const std::string& root) {
+bool load(const std::string& name, const std::vector<std::string>& roots) {
   State n;
   n.name = name;
   bool ok = true;
@@ -134,10 +137,15 @@ bool load(const std::string& name, const std::string& root) {
   else if (name == "Light") n.base = lightPalette();
   else if (name == "Default" || name.empty()) n.name = "Default";
   else {
-    const std::string dir = root + "/" + name;
-    std::string txt;
-    if (name.find('/') != std::string::npos || name[0] == '.' || !readFile(dir + "/theme.ini", txt)) {
-      logf("theme '%s': theme.ini not found in %s, using Default", name.c_str(), root.c_str());
+    std::string dir, txt;
+    bool have = false;
+    if (name.find('/') == std::string::npos && name[0] != '.')
+      for (const std::string& root : roots) {
+        dir = root + "/" + name;
+        if (readFile(dir + "/theme.ini", txt)) { have = true; break; }
+      }
+    if (!have) {
+      logf("theme '%s': theme.ini not found, using Default", name.c_str());
       n.name = "Default";
       ok = false;
     } else {
@@ -183,7 +191,7 @@ bool load(const std::string& name, const std::string& root) {
             continue;
           }
           n.layout[view][key] = r;
-        } else if (kind == "buttons" || kind == "footer") {
+        } else if (kind == "buttons" || kind == "footer" || kind == "nowplaying") {
           n.opts[kind][key] = val;
         } else if (kind == "images") {
           n.images[view][key] = val;
@@ -204,8 +212,9 @@ bool load(const std::string& name, const std::string& root) {
       for (auto& v : n.images)
         for (auto it = v.second.begin(); it != v.second.end();) {
           const std::string& k = it->first;
-          const bool num = k.size() > 6 && k.compare(k.size() - 6, 6, "_slice") == 0;
-          if (!num) {
+          const bool num = (k.size() > 6 && k.compare(k.size() - 6, 6, "_slice") == 0) || k == "background_fit";
+          if (!num && lower(it->second) == "none") it->second.clear();
+          else if (!num) {
             std::string full = resolvePath(n.assets, it->second);
             if (!fileExists(full)) {
               logf("theme '%s': image '%s' not found", name.c_str(), it->second.c_str());
@@ -275,16 +284,14 @@ float optionNum(const std::string& section, const std::string& key, float def) {
   std::string v = option(section, key);
   return v.empty() ? def : (float)atof(v.c_str());
 }
+void setAspect(const std::string& a) { curAspect = a; }
 static const std::string* findImg(const std::string& key) {
-  auto v = S.images.find(curView);
-  if (v != S.images.end()) {
+  for (const std::string& sec : {curView + "." + curAspect, curView, curAspect, std::string()}) {
+    if (sec == "." + curAspect) continue;  // no view: skip the empty-view combination
+    auto v = S.images.find(sec);
+    if (v == S.images.end()) continue;
     auto k = v->second.find(key);
     if (k != v->second.end()) return &k->second;
-  }
-  auto b = S.images.find("");
-  if (b != S.images.end()) {
-    auto k = b->second.find(key);
-    if (k != b->second.end()) return &k->second;
   }
   return nullptr;
 }

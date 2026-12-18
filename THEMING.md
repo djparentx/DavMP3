@@ -1,6 +1,6 @@
 # DavMP3 theming
 
-Themes are folders in `/roms/music/themes/` (set `themes_dir` in `settings.ini` to use another place).
+Themes are folders in `/roms/music/themes/` (set `themes_dir` in `settings.ini` to use another place) or in a `themes` folder next to the app folder (for example `/opt/themes`, where themes shipped with a build live).
 Each theme folder holds a `theme.ini`. Pick one in Settings > Theme. Default, Dark and Light are built in.
 
 Anything a theme leaves out, or gets wrong, falls back to the Default theme for that item.
@@ -40,21 +40,25 @@ assets = assets/        ; where fonts (and later images) live; relative to this 
 | bat_low, bat_mid, bat_ok, bat_bolt | battery indicator |
 | glyph_ring, glyph_face, glyph_bg, glyph_text | A/B/X/Y button glyphs and the START pill |
 | mute | mute icon |
+| header_line | line under the top bar (`#00000000` hides it) |
+| title_text, album_text, time_text | Now Playing track title, album line and elapsed / total times |
 
 ### [fonts]
 
 `role = file.ttf` and `role_size = design units`. Files are looked up in the assets folder.
-Roles: `title`, `pixel`, `pixel_small`, `body`, `list`, `body_bold`, `small`, `time`, `batt`, `batt_small`.
+Roles: `title` (Now Playing track title), `pixel` (artist), `pixel_small` (album), `body`, `list`, `body_bold`, `small`, `time` (screen headings), `clock` (Now Playing times), `batt`, `batt_small`.
 A missing file or size keeps the built-in one. Built-in fallback fonts still cover CJK text.
 
 ### [images]
 
 PNG or JPG files (up to 2560 px on a side and 8 MB each), looked up in the assets folder.
 Pictures are drawn for the 1448x1086 design screen and scale with the UI. A theme without a picture keeps the built-in drawing.
+A picture can be set per screen shape too: the lookup order is `[images.<view>.<shape>]`, `[images.<view>]`, `[images.<shape>]`, `[images]`,
+where shape is `square`, `standard` or `wide`. The value `none` cancels a picture set further down the list.
 
 | Key | Used for |
 |---|---|
-| background | whole screen, scaled to cover it and cropped to fit |
+| background | whole screen, scaled to cover it and cropped to fit (`background_fit = stretch` stretches it instead) |
 | header, footer | stretched behind the top bar and the help bar |
 | panel | list and queue panels (9-slice) |
 | button, button_focus | the button row (9-slice). With only `button`, focus adds an outline in `btn_focus_border` |
@@ -68,8 +72,8 @@ Pictures are drawn for the 1448x1086 design screen and scale with the UI. A them
 Moves or hides parts of a view. Each line is `element = x,y,w,h` or `element = hidden`.
 Positions are in design units: the design screen is always 1086 units tall, and as wide as the screen's shape
 requires (1448 for 4:3, about 1931 for 16:9, 1086 for square). Rectangles are clamped to the screen.
-What you leave out keeps its built-in position. A section named `[layout.<view>.square]` or `[layout.<view>.wide]`
-applies only to square (narrower than 1200 units) or wide (wider than 1700 units) screens, and wins over the plain one.
+What you leave out keeps its built-in position. A section named `[layout.<view>.square]`, `.standard` or `.wide` applies only to square (narrower than 1200 units),
+standard (about 4:3) or wide (wider than 1700 units) screens, and wins over the plain one.
 
 | View | Elements |
 |---|---|
@@ -111,4 +115,8 @@ list_size = 34
 background = eq-background.png
 ```
 
-A `;` after a space ends a value, so you can comment a line. See `themes-example/` for complete examples: Amber (colours), Terminal (fonts), Neon (pictures), Compact (layout, buttons, footer).
+### [nowplaying]
+
+`queue_style = numbered` shows the queue as `01  Title  03:37` rows like the Playlist screen, and `queue_row` sets the row height (design units, default 50).
+
+A `;` after a space ends a value, so you can comment a line. See `themes-example/` for complete examples: Amber (colours), Terminal (fonts), Neon (pictures), Compact (layout, buttons, footer). DavAMP (in `themes/DavAMP`) is the full example that ships with DavMP3.

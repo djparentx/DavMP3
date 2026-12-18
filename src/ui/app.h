@@ -149,7 +149,8 @@ class App {
   void drawHeader();
   void drawFooter(const std::vector<Hint>& hints);
   void loadTheme();  // read the "theme" setting and apply it
-  std::string themesRoot() const { return settings.get("themes_dir", settings.get("music_dir", "/roms/music") + "/themes"); }
+  // Theme folders: the user's themes directory, and "themes" next to the app folder (where themes shipped with a build live).
+  std::vector<std::string> themeRoots() const { return {settings.get("themes_dir", settings.get("music_dir", "/roms/music") + "/themes"), exeDir() + "/../themes"}; }
   bool helpVisible() const { return settings.getBool("onscreen_help", true); }
   void drawArt(R box, const std::string& uri, const std::string& album);
   void drawVis(R box, const std::string& mode);

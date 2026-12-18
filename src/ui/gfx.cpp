@@ -26,6 +26,7 @@ bool Gfx::init(SDL_Renderer* r, int w, int h, const std::string& assetDir) {
     s = (float)w / 1086.f;
   }
   dw = (int)std::round((float)w / s);
+  theme::setAspect(dw < 1200 ? "square" : dw > 1700 ? "wide" : "standard");
   if (TTF_WasInit() == 0 && TTF_Init() != 0) return false;
   SDL_SetRenderDrawBlendMode(r_, SDL_BLENDMODE_BLEND);
   return font(Font::Body) && font(Font::Pixel);
@@ -46,6 +47,7 @@ static void fontSpec(Font f, const char*& file, float& size, bool& bold) {
     case Font::Pixel: file = "PixelOperator.ttf"; size = 76; break;
     case Font::PixelSmall: file = "PixelOperator.ttf"; size = 62; break;
     case Font::Time: file = "PixelOperator-Bold.ttf"; size = 66; break;
+    case Font::Clock: file = "PixelOperator-Bold.ttf"; size = 66; break;  // Now Playing elapsed / total time
     case Font::Body: file = "MPLUSRounded1c-Medium.ttf"; size = 40; break;
     case Font::List: file = "MPLUSRounded1c-Medium.ttf"; size = 36; break;
     case Font::BodyBold: file = "MPLUSRounded1c-Bold.ttf"; size = 38; break;
@@ -325,7 +327,7 @@ const Gfx::Img* Gfx::img(const std::string& key) {
 
 R Gfx::lay(const std::string& view, const std::string& key, R def) {
   theme::LRect t;
-  if (!theme::layout(view, key, dw < 1200 ? "square" : dw > 1700 ? "wide" : "", t)) return def;
+  if (!theme::layout(view, key, dw < 1200 ? "square" : dw > 1700 ? "wide" : "standard", t)) return def;
   if (t.hidden) return R{0, 0, 0, 0};
   R r = rect(t.x, t.y, t.w, t.h);
   r.x = std::max(0, std::min(r.x, W - 1));
@@ -340,6 +342,11 @@ bool Gfx::themeImage(const std::string& key) { return img(key) != nullptr; }
 bool Gfx::drawBackground() {
   const Img* im = img("background");
   if (!im) return false;
+  if (theme::image("background_fit") == "stretch") {
+    SDL_Rect dst{0, 0, W, H};
+    SDL_RenderCopy(r_, im->t, nullptr, &dst);
+    return true;
+  }
   float sc = std::max((float)W / im->w, (float)H / im->h);
   int sw = std::min(im->w, (int)std::ceil(W / sc)), sh = std::min(im->h, (int)std::ceil(H / sc));
   SDL_Rect src{(im->w - sw) / 2, (im->h - sh) / 2, sw, sh}, dst{0, 0, W, H};

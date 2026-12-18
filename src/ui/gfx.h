@@ -22,7 +22,7 @@ struct R {
 };
 
 
-enum class Font { Title, Pixel, PixelSmall, Body, List, BodyBold, Small, Time, Batt, BattSmall };
+enum class Font { Title, Pixel, PixelSmall, Body, List, BodyBold, Small, Time, Batt, BattSmall, Clock };
 
 class Gfx {
  public:

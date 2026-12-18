@@ -450,7 +450,7 @@ void App::loadTheme() {
   if (n == "0") n = "Default";  // older versions stored a number
   else if (n == "1") n = "Dark";
   else if (n == "2") n = "Light";
-  if (!theme::load(n, themesRoot())) settings.set("theme", "Default");
+  if (!theme::load(n, themeRoots())) settings.set("theme", "Default");
   gfx.setFontSets(theme::fontSets());
 }
 
@@ -667,7 +667,7 @@ void App::drawHeader() {
   }
   std::string sl = scanLabel();
   if (!sl.empty()) gfx.textCenter(sl, gfx.W / 2 - gfx.px(narrow ? 80 : 0), gfx.px(26), Font::Small, theme::textDim);
-  gfx.fill({gfx.px(16), gfx.px(83), gfx.W - gfx.px(32), std::max(2, gfx.px(5))}, theme::accent);
+  gfx.fill({gfx.px(16), gfx.px(83), gfx.W - gfx.px(32), std::max(2, gfx.px(5))}, theme::headerLine);
 }
 
 void App::drawFooter(const std::vector<Hint>& hints) {
