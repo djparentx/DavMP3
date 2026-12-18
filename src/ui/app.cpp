@@ -320,9 +320,7 @@ void App::toast(const std::string& m) {
 
 void App::handleInput(const InputEvent& e) {
   if (e.a == Act::Exit) {
-    cmd("STOP");  // Exit stops the music; Minimize (in the menu) keeps it playing
-    cmd("QUIT");
-    quit_ = true;
+    exitAndStop();  // Exit stops the music; Minimize (in the menu) keeps it playing
     return;
   }
   if (e.a == Act::Mute) {
@@ -404,7 +402,7 @@ int App::run() {
     SDL_RenderPresent(ren_);
     SDL_Delay(6);
   }
-  return 0;
+  return stopped_ ? 10 : 0;  // 10 = Exit (music stopped, engine quitting), 0 = Minimize
 }
 
 void App::shellBackground(const std::string& c) {

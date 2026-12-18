@@ -336,7 +336,7 @@ class MainMenu : public Screen {
       case VOL: a.push(makeVolume()); return;
       case DIM: change(a, k, 1); return;
       case MIN: a.quit(); return;  // UI closes, davmp3d keeps playing
-      case EXIT: a.cmd("STOP"); a.cmd("QUIT"); a.quit(); return;
+      case EXIT: a.exitAndStop(); return;
       default: change(a, k, 1);
     }
   }

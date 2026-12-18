@@ -72,10 +72,12 @@ if grep -qiE '^logging *= *(true|1|on|yes)' /home/ark/.local/share/DavMP3/settin
 else
   "$APP/davmp3" > /dev/null 2>&1   # logging is off by default (Settings > Logging)
 fi
-for i in 1 2 3 4 5 6 7 8; do pgrep -x davmp3d >/dev/null || break; sleep 0.25; done
+RC=$?   # 10 = Exit chosen in the app, 0 = Minimize, anything else = crash
+WAIT=8; [ "$RC" = 10 ] && WAIT=40   # after Exit give the engine up to 10 s to quit
+for i in $(seq 1 $WAIT); do pgrep -x davmp3d >/dev/null || break; sleep 0.25; done
 printf "\033c" >> /dev/tty1
 cur=$(grep -o 'audio.bgmusic" value="[a-z]*' "$CFG" | sed 's/.*"//')   # empty = key absent = music on
-if pgrep -x davmp3d >/dev/null; then                    # MINIMIZE: engine still playing
+if [ "$RC" != 10 ] && pgrep -x davmp3d >/dev/null; then   # MINIMIZE: engine still playing (never after Exit)
   if [ ! -f "$ORIG" ]; then
     echo "${cur:-absent}" > "$ORIG"                     # remember the user's original state, once
     [ "$cur" != false ] && sudo systemd-run --no-block "$APP/es-music.sh" false
