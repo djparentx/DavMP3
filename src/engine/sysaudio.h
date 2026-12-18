@@ -7,20 +7,26 @@
 
 namespace dav {
 
-// Reads the 'Playback' simple mixer level as 0..100, or -1 if unavailable.
-// Volume keys stay with ogage; DavMP3 only displays the level.
+// The system volume as 0..100, or -1 if unavailable. Which control it is depends on where the sound goes:
+//  - speaker / headphones: the hardware card's 'Playback' control (hw:0), the one ogage and ES change
+//  - Bluetooth (PulseAudio): the pulse mixer's 'Master' control, i.e. the default sink's volume
+// The ALSA 'default' device is never used here: with PulseAudio installed it is the pulse mixer, which made the
+// slider move a control that does not set the loudness of the speaker.
 class VolumeReader {
  public:
   ~VolumeReader();
   int percent();
   bool set(int pct);  // 0-100, same control that percent() reads
+  void setPulse(bool pulse);  // sound goes out through PulseAudio (Bluetooth): control the pulse sink instead
+  std::string source() const { return src_; }  // e.g. "hw:0/Playback", "pulse/Master", "none"
 
  private:
   bool open();
   void* mixer_ = nullptr;  // snd_mixer_t*
   void* elem_ = nullptr;   // snd_mixer_elem_t*
-  bool tried_ = false;
+  bool tried_ = false, pulse_ = false;
   long lastTry_ = 0;
+  std::string src_ = "none";
 };
 
 // Sets the enumerated control 'Playback Path' (OFF/SPK/HP/SPK_HP on the R36) by item name.

@@ -327,7 +327,9 @@ const Gfx::Img* Gfx::img(const std::string& key) {
 
 R Gfx::lay(const std::string& view, const std::string& key, R def) {
   theme::LRect t;
-  if (!theme::layout(view, key, dw < 1200 ? "square" : dw > 1700 ? "wide" : "standard", t)) return def;
+  const char* asp = dw < 1200 ? "square" : dw > 1700 ? "wide" : "standard";
+  // while On-Screen Help is hidden a theme may give "<key>_nohelp" instead
+  if (!(xtra > 0 && theme::layout(view, key + "_nohelp", asp, t)) && !theme::layout(view, key, asp, t)) return def;
   if (t.hidden) return R{0, 0, 0, 0};
   R r = rect(t.x, t.y, t.w, t.h);
   r.x = std::max(0, std::min(r.x, W - 1));
@@ -340,7 +342,8 @@ R Gfx::lay(const std::string& view, const std::string& key, R def) {
 bool Gfx::themeImage(const std::string& key) { return img(key) != nullptr; }
 
 bool Gfx::drawBackground() {
-  const Img* im = img("background");
+  const Img* im = xtra > 0 ? img("background_nohelp") : nullptr;  // optional picture for hidden On-Screen Help
+  if (!im) im = img("background");
   if (!im) return false;
   if (theme::image("background_fit") == "stretch") {
     SDL_Rect dst{0, 0, W, H};

@@ -59,6 +59,7 @@ where shape is `square`, `standard` or `wide`. The value `none` cancels a pictur
 | Key | Used for |
 |---|---|
 | background | whole screen, scaled to cover it and cropped to fit (`background_fit = stretch` stretches it instead) |
+| background_nohelp | optional; used instead of `background` while On-Screen Help is hidden |
 | header, footer | stretched behind the top bar and the help bar |
 | panel | list and queue panels (9-slice) |
 | button, button_focus | the button row (9-slice). With only `button`, focus adds an outline in `btn_focus_border` |
@@ -83,6 +84,7 @@ standard (about 4:3) or wide (wider than 1700 units) screens, and wins over the 
 | eq | buttons, button1 to button4 (the Equalizer view only moves its button row) |
 
 `buttons = x,y,w,h` is the whole button row, split evenly with `gap` between buttons; `buttonN` places a single button.
+Any layout key can also be given as `<key>_nohelp` (for example `buttons_nohelp`); it is used instead while On-Screen Help is hidden.
 Hidden elements are not drawn and cannot be focused. The Folders view cannot be re-laid-out.
 
 ### [buttons]
