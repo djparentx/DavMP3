@@ -98,13 +98,29 @@ static double rmsGainAt(float hz, const Gains& gains, int mode = 5) {
   return std::sqrt(s / (kRate / 2)) / (0.1 / std::sqrt(2.0));
 }
 
+static void testLimiter() {
+  // Full-scale loud signal through +12 dB boosts: output never exceeds the ceiling, and quiet material is untouched
+  Equalizer e;
+  e.setEnabled(true);
+  e.setGains({12, 12, 12, 12, 12});
+  std::vector<float> b((size_t)kRate * 2);
+  for (int i = 0; i < kRate; i++) b[(size_t)i * 2] = b[(size_t)i * 2 + 1] = 0.99f * (float)std::sin(2 * M_PI * 200 * i / kRate);
+  float mx = 0;
+  for (int off = 0; off < kRate; off += 1024) {
+    int n = std::min(1024, kRate - off);
+    e.process(b.data() + (size_t)off * 2, n);
+  }
+  for (float v : b) mx = std::max(mx, std::fabs(v));
+  CHECK(mx <= 0.9661f);
+  CHECK(mx > 0.9f);  // it limits, it does not squash the signal
+}
+
 static void testEq() {
-  // +6 dB on 1 kHz: the preamp takes 6 dB off everything, so the net gain at 1 kHz is ~0 dB
-  // and a far-away frequency (60 Hz untouched band) drops by ~6 dB.
+  // +6 dB on 1 kHz really raises 1 kHz by ~6 dB and leaves a far-away frequency alone (no preamp cut)
   double at1k = rmsGainAt(1000, {0, 0, 6, 0, 0});
-  CHECK(std::fabs(20 * std::log10(at1k) - 0.0) < 0.3);
+  CHECK(std::fabs(20 * std::log10(at1k) - 6.0) < 0.5);
   double at60 = rmsGainAt(60, {0, 0, 6, 0, 0});
-  CHECK(std::fabs(20 * std::log10(at60) + 6.0) < 1.5);
+  CHECK(std::fabs(20 * std::log10(at60)) < 1.0);
   // Flat is a bit-exact bypass.
   CHECK(std::fabs(rmsGainAt(1000, {0, 0, 0, 0, 0}) - 1.0) < 1e-6);
   // Clamp at +-12 dB
@@ -126,11 +142,11 @@ static void testEq() {
     CHECK(t.bands() == 10 && t.gains()[5] == 12.f);
     t.setMode(5);
     CHECK(t.bands() == 5 && t.gains()[5] == 0.f);
-    // 10-band: +6 dB at 1 kHz (band 5): net gain ~0 dB there, 31 Hz (band 0) drops ~6 dB with the preamp
+    // 10-band: +6 dB at 1 kHz (band 5) raises 1 kHz by ~6 dB, 8 kHz stays put
     double a1k = rmsGainAt(1000, {0, 0, 0, 0, 0, 6, 0, 0, 0, 0}, 10);
-    CHECK(std::fabs(20 * std::log10(a1k)) < 0.3);
+    CHECK(std::fabs(20 * std::log10(a1k) - 6.0) < 0.5);
     double a8k = rmsGainAt(8000, {0, 0, 0, 0, 0, 6, 0, 0, 0, 0}, 10);
-    CHECK(std::fabs(20 * std::log10(a8k) + 6.0) < 1.5);
+    CHECK(std::fabs(20 * std::log10(a8k)) < 1.0);
     CHECK(std::fabs(rmsGainAt(1000, Gains{}, 10) - 1.0) < 1e-6);  // flat = bypass
   }
 }
@@ -474,6 +490,7 @@ static void testI18n() {
 
 int main() {
   testEq();
+  testLimiter();
   testPlaylist();
   testLibrary();
   testEngine();
