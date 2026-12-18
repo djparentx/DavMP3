@@ -39,6 +39,16 @@ MUSIC=$(grep -m1 '^music_dir=' "$SET" 2>/dev/null | cut -d= -f2-); MUSIC=${MUSIC
 PLAYLISTS=$(grep -m1 '^playlists_dir=' "$SET" 2>/dev/null | cut -d= -f2-); PLAYLISTS=${PLAYLISTS:-$MUSIC/playlists}
 sudo mkdir -p "$MUSIC" "$PLAYLISTS" 2>/dev/null
 sudo chown ark:ark "$MUSIC" "$PLAYLISTS" 2>/dev/null
+# The engine runs in its own systemd unit, not in ES's service group: when the launcher stops ES to switch its
+# background music off (Minimize), systemd would otherwise kill the engine with it and the music would stop.
+start_engine() {
+  pgrep -x davmp3d >/dev/null && return
+  sudo systemd-run --quiet --collect --unit=davmp3d --uid=ark --gid=ark --working-directory=/ \
+    -E HOME=/home/ark -E DAVMP3_ASSETS="$APP/assets" -E LD_LIBRARY_PATH="$LD_LIBRARY_PATH" \
+    -E PULSE_SERVER=unix:/run/user/1000/pulse/native "$ENGINE" >/dev/null 2>&1
+  for i in $(seq 1 20); do pgrep -x davmp3d >/dev/null && break; sleep 0.25; done
+}
+ENGINE="$APP/davmp3d"; start_engine
 if grep -qiE '^logging *= *(true|1|on|yes)' /home/ark/.local/share/DavMP3/settings.ini 2>/dev/null; then
   "$APP/davmp3" > /dev/null 2>> "$APP/davmp3.stderr.log"
 else
