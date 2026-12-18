@@ -92,6 +92,7 @@ class Screen {
   virtual void input(App& a, const InputEvent& e) = 0;
   virtual bool overlay() const { return false; }
   virtual bool wantsVis() const { return false; }
+  virtual const char* themeKey() const { return ""; }  // theme.ini view name ("" = main interface)
 };
 
 struct Options {
@@ -147,6 +148,10 @@ class App {
   void drawChrome(const std::vector<Hint>& hints, bool showHeaderStatus = true);
   void drawHeader();
   void drawFooter(const std::vector<Hint>& hints);
+  void loadTheme();  // read the "theme" setting and apply it
+  // Theme folders: the user's themes directory, and "themes" next to the app folder (where themes shipped with a build live).
+  std::vector<std::string> themeRoots() const { return {settings.get("themes_dir", settings.get("music_dir", "/roms/music") + "/themes"), exeDir() + "/../themes"}; }
+  bool helpVisible() const { return settings.getBool("onscreen_help", true); }
   void drawArt(R box, const std::string& uri, const std::string& album);
   void drawVis(R box, const std::string& mode);
   void drawTransportButton(R r, Icon ic, const std::string& label, bool focused, bool active = false);

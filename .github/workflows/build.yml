@@ -16,7 +16,7 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends \
             git ca-certificates cmake g++ make pkg-config binutils file \
-            libsdl2-dev libsdl2-ttf-dev libavformat-dev libavcodec-dev libavutil-dev \
+            libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev libavformat-dev libavcodec-dev libavutil-dev \
             libswresample-dev libswscale-dev libsqlite3-dev libasound2-dev zlib1g-dev
       - uses: actions/checkout@v4
       - name: Configure and build
@@ -36,6 +36,8 @@ jobs:
           cmake --install build --prefix stage/ports/davmp3
           # Ports layout: the launcher sits beside the davmp3 folder, not inside it
           mv stage/ports/davmp3/DavMP3.sh stage/ports/DavMP3.sh
+          mkdir -p stage/ports/themes
+          cp -r themes/DavAMP stage/ports/themes/DavAMP   # themes/ sits next to the davmp3 folder
       - uses: actions/upload-artifact@v4
         with:
           name: davmp3-arm64-ports-build

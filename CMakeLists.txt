@@ -13,6 +13,7 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET libavformat libavcodec libavutil libswresample libswscale)
 pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
 pkg_check_modules(SDL2TTF REQUIRED IMPORTED_TARGET SDL2_ttf)
+pkg_check_modules(SDL2IMG REQUIRED IMPORTED_TARGET SDL2_image)
 pkg_check_modules(SQLITE REQUIRED IMPORTED_TARGET sqlite3)
 pkg_check_modules(ALSA REQUIRED IMPORTED_TARGET alsa)
 find_package(ZLIB REQUIRED)
@@ -52,6 +53,7 @@ target_link_libraries(davcore PUBLIC davcommon PkgConfig::FFMPEG PkgConfig::SQLI
 add_executable(davmp3
   src/ui/main.cpp
   src/ui/gfx.cpp
+  src/ui/theme.cpp
   src/ui/icons.cpp
   src/ui/controls.cpp
   src/ui/app.cpp
@@ -59,7 +61,7 @@ add_executable(davmp3
   src/ui/png.cpp
   src/ui/power.cpp
   src/ui/dialogs.cpp)
-target_link_libraries(davmp3 PRIVATE davcore PkgConfig::SDL2 PkgConfig::SDL2TTF ZLIB::ZLIB)
+target_link_libraries(davmp3 PRIVATE davcore PkgConfig::SDL2 PkgConfig::SDL2TTF PkgConfig::SDL2IMG ZLIB::ZLIB)
 
 # ---- tools ---------------------------------------------------------------
 add_executable(davmp3ctl src/tools/davmp3ctl.cpp)

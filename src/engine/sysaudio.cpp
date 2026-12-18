@@ -19,36 +19,45 @@ VolumeReader::~VolumeReader() {
   if (mixer_) snd_mixer_close((snd_mixer_t*)mixer_);
 }
 
+void VolumeReader::setPulse(bool pulse) {
+  if (pulse == pulse_) return;
+  pulse_ = pulse;
+  if (mixer_) snd_mixer_close((snd_mixer_t*)mixer_);
+  mixer_ = elem_ = nullptr;
+  tried_ = false;
+  src_ = "none";
+}
+
 bool VolumeReader::open() {
   snd_mixer_t* m = nullptr;
   if (snd_mixer_open(&m, 0) < 0) return false;
-  const char* cards[] = {"default", "hw:0"};
-  bool ok = false;
-  for (const char* c : cards) {
-    if (snd_mixer_attach(m, c) == 0) {
-      ok = true;
-      break;
-    }
-  }
-  if (!ok || snd_mixer_selem_register(m, nullptr, nullptr) < 0 || snd_mixer_load(m) < 0) {
+  const char* card = pulse_ ? "pulse" : "hw:0";
+  if (snd_mixer_attach(m, card) < 0 || snd_mixer_selem_register(m, nullptr, nullptr) < 0 || snd_mixer_load(m) < 0) {
+    logf("volume: cannot open mixer '%s'", card);
     snd_mixer_close(m);
     return false;
   }
   snd_mixer_selem_id_t* id;
   snd_mixer_selem_id_alloca(&id);
   snd_mixer_selem_id_set_index(id, 0);
-  snd_mixer_selem_id_set_name(id, "Playback");
-  snd_mixer_elem_t* e = snd_mixer_find_selem(m, id);
-  if (!e) {
-    snd_mixer_selem_id_set_name(id, "Master");
+  snd_mixer_elem_t* e = nullptr;
+  const char* name = nullptr;
+  static const char* const kNames[] = {"Playback", "Master"};
+  for (int i = pulse_ ? 1 : 0; i < 2; i++) {
+    const char* n = kNames[i];
+    snd_mixer_selem_id_set_name(id, n);
     e = snd_mixer_find_selem(m, id);
+    if (e) { name = n; break; }
   }
   if (!e) {
+    logf("volume: mixer '%s' has no usable playback control", card);
     snd_mixer_close(m);
     return false;
   }
   mixer_ = m;
   elem_ = e;
+  src_ = std::string(card) + "/" + name;
+  logf("volume: controlling %s", src_.c_str());
   return true;
 }
 

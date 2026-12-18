@@ -1,5 +1,8 @@
 #include "ui/gfx.h"
 
+#include <SDL_image.h>
+#include <sys/stat.h>
+
 #include <cmath>
 #include <tuple>
 
@@ -23,6 +26,7 @@ bool Gfx::init(SDL_Renderer* r, int w, int h, const std::string& assetDir) {
     s = (float)w / 1086.f;
   }
   dw = (int)std::round((float)w / s);
+  theme::setAspect(dw < 1200 ? "square" : dw > 1700 ? "wide" : "standard");
   if (TTF_WasInit() == 0 && TTF_Init() != 0) return false;
   SDL_SetRenderDrawBlendMode(r_, SDL_BLENDMODE_BLEND);
   return font(Font::Body) && font(Font::Pixel);
@@ -30,6 +34,7 @@ bool Gfx::init(SDL_Renderer* r, int w, int h, const std::string& assetDir) {
 
 Gfx::~Gfx() {
   for (auto& c : cache_) SDL_DestroyTexture(c.second.t);
+  for (auto& i : imgs_) if (i.second.t) SDL_DestroyTexture(i.second.t);
   for (auto& f : fonts_) TTF_CloseFont(f.second);
   TTF_Quit();
 }
@@ -42,6 +47,7 @@ static void fontSpec(Font f, const char*& file, float& size, bool& bold) {
     case Font::Pixel: file = "PixelOperator.ttf"; size = 76; break;
     case Font::PixelSmall: file = "PixelOperator.ttf"; size = 62; break;
     case Font::Time: file = "PixelOperator-Bold.ttf"; size = 66; break;
+    case Font::Clock: file = "PixelOperator-Bold.ttf"; size = 66; break;  // Now Playing elapsed / total time
     case Font::Body: file = "MPLUSRounded1c-Medium.ttf"; size = 40; break;
     case Font::List: file = "MPLUSRounded1c-Medium.ttf"; size = 36; break;
     case Font::BodyBold: file = "MPLUSRounded1c-Bold.ttf"; size = 38; break;
@@ -55,8 +61,20 @@ TTF_Font* Gfx::font(Font f) { return face(f, 0); }
 
 static bool boldRole(Font f) { return f == Font::Title || f == Font::Time || f == Font::BodyBold; }
 
+void Gfx::setFontSets(const std::vector<FontSet>& sets) {
+  for (auto& c : cache_) SDL_DestroyTexture(c.second.t);
+  cache_.clear();
+  for (auto& f : fonts_) TTF_CloseFont(f.second);
+  fonts_.clear();
+  pick_.clear();
+  for (auto& i : imgs_) if (i.second.t) SDL_DestroyTexture(i.second.t);
+  imgs_.clear();
+  sets_ = sets.empty() ? std::vector<FontSet>{FontSet{}} : sets;
+  fs_ = 0;
+}
+
 TTF_Font* Gfx::face(Font f, int idx) {
-  const int key = (int)f * 8 + idx;
+  const int key = ((fs_ * kFontRoles) + (int)f) * 8 + idx;
   auto it = fonts_.find(key);
   if (it != fonts_.end()) return it->second;
   const char* file = "PixelOperator.ttf";
@@ -68,9 +86,14 @@ TTF_Font* Gfx::face(Font f, int idx) {
   else if (idx == 2) name = "NotoSansKR-subset.otf";
   else if (idx == 3) name = "NotoSansSC-subset.otf";
   else if (idx == 4) name = "NotoSansTC-subset.otf";
-  TTF_Font* t = TTF_OpenFont((assets_ + "/fonts/" + name).c_str(), std::max(8, px(size)));
+  const FontRole& ov = sets_[(size_t)fs_].r[(size_t)f];
+  const bool themed = idx == 0 && !ov.path.empty();
+  if (idx == 0 && ov.size > 0) size = ov.size;
+  TTF_Font* t = nullptr;
+  if (themed) t = TTF_OpenFont(ov.path.c_str(), std::max(8, px(size)));  // falls back to the built-in face if it will not open
+  if (!t) t = TTF_OpenFont((assets_ + "/fonts/" + name).c_str(), std::max(8, px(size)));
   if (t) {
-    if (bold || (idx >= 2 && boldRole(f))) TTF_SetFontStyle(t, TTF_STYLE_BOLD);
+    if (!themed && (bold || (idx >= 2 && boldRole(f)))) TTF_SetFontStyle(t, TTF_STYLE_BOLD);
     TTF_SetFontHinting(t, TTF_HINTING_LIGHT);
   }
   fonts_[key] = t;
@@ -98,7 +121,7 @@ TTF_Font* Gfx::pick(const std::string& t, Font f) {
   for (unsigned char c : t)
     if (c >= 0x80) { ascii = false; break; }
   if (ascii) return font(f);
-  auto key = std::make_pair((int)f, t);
+  auto key = std::make_pair((int)f + fs_ * kFontRoles, t);
   auto it = pick_.find(key);
   if (it != pick_.end()) return face(f, it->second);
   std::vector<uint32_t> cps = codepoints(t);
@@ -130,7 +153,7 @@ TTF_Font* Gfx::pick(const std::string& t, Font f) {
 }
 
 Gfx::Tex& Gfx::cached(const std::string& t, Font f, Col c) {
-  Key k{t, (int)f, pack(c)};
+  Key k{t, (int)f + fs_ * kFontRoles, pack(c)};
   auto it = cache_.find(k);
   if (it != cache_.end()) return it->second;
   if (cache_.size() > 400) {
@@ -275,6 +298,101 @@ void Gfx::arc(float cx, float cy, float rad, float a0, float a1, float thick, Co
 }
 
 void Gfx::ring(float cx, float cy, float rad, float thick, Col c) { arc(cx, cy, rad, 0, 2 * (float)M_PI, thick, c); }
+
+const Gfx::Img* Gfx::img(const std::string& key) {
+  const std::string path = theme::image(key);
+  if (path.empty()) return nullptr;
+  auto it = imgs_.find(path);
+  if (it == imgs_.end()) {
+    Img im;
+    struct stat st;
+    if (stat(path.c_str(), &st) == 0 && st.st_size <= 8 * 1024 * 1024) {
+      static bool init = false;
+      if (!init) { IMG_Init(IMG_INIT_PNG | IMG_INIT_JPG); init = true; }
+      if (SDL_Surface* sf = IMG_Load(path.c_str())) {
+        if (sf->w <= 2560 && sf->h <= 2560) {
+          im.t = SDL_CreateTextureFromSurface(r_, sf);
+          im.w = sf->w;
+          im.h = sf->h;
+          if (im.t) SDL_SetTextureScaleMode(im.t, SDL_ScaleModeLinear);
+        } else logf("theme image %s is larger than 2560 px, ignored", path.c_str());
+        SDL_FreeSurface(sf);
+      } else logf("theme image %s: %s", path.c_str(), IMG_GetError());
+    } else logf("theme image %s missing or over 8 MB, ignored", path.c_str());
+    if (imgs_.size() > 64) { for (auto& i : imgs_) if (i.second.t) SDL_DestroyTexture(i.second.t); imgs_.clear(); }
+    it = imgs_.emplace(path, im).first;
+  }
+  return it->second.t ? &it->second : nullptr;
+}
+
+R Gfx::lay(const std::string& view, const std::string& key, R def) {
+  theme::LRect t;
+  const char* asp = dw < 1200 ? "square" : dw > 1700 ? "wide" : "standard";
+  // while On-Screen Help is hidden a theme may give "<key>_nohelp" instead
+  if (!(xtra > 0 && theme::layout(view, key + "_nohelp", asp, t)) && !theme::layout(view, key, asp, t)) return def;
+  if (t.hidden) return R{0, 0, 0, 0};
+  R r = rect(t.x, t.y, t.w, t.h);
+  r.x = std::max(0, std::min(r.x, W - 1));
+  r.y = std::max(0, std::min(r.y, H - 1));
+  r.w = std::max(1, std::min(r.w, W - r.x));
+  r.h = std::max(1, std::min(r.h, H - r.y));
+  return r;
+}
+
+bool Gfx::themeImage(const std::string& key) { return img(key) != nullptr; }
+
+bool Gfx::drawBackground() {
+  const Img* im = xtra > 0 ? img("background_nohelp") : nullptr;  // optional picture for hidden On-Screen Help
+  if (!im) im = img("background");
+  if (!im) return false;
+  if (theme::image("background_fit") == "stretch") {
+    SDL_Rect dst{0, 0, W, H};
+    SDL_RenderCopy(r_, im->t, nullptr, &dst);
+    return true;
+  }
+  float sc = std::max((float)W / im->w, (float)H / im->h);
+  int sw = std::min(im->w, (int)std::ceil(W / sc)), sh = std::min(im->h, (int)std::ceil(H / sc));
+  SDL_Rect src{(im->w - sw) / 2, (im->h - sh) / 2, sw, sh}, dst{0, 0, W, H};
+  SDL_RenderCopy(r_, im->t, &src, &dst);
+  return true;
+}
+
+bool Gfx::drawStretched(const std::string& key, R d) {
+  const Img* im = img(key);
+  if (!im) return false;
+  SDL_Rect dst{d.x, d.y, d.w, d.h};
+  SDL_RenderCopy(r_, im->t, nullptr, &dst);
+  return true;
+}
+
+bool Gfx::drawContained(const std::string& key, R d) {
+  const Img* im = img(key);
+  if (!im) return false;
+  float sc = std::min((float)d.w / im->w, (float)d.h / im->h);
+  int w = std::max(1, (int)(im->w * sc)), h = std::max(1, (int)(im->h * sc));
+  SDL_Rect dst{d.cx() - w / 2, d.cy() - h / 2, w, h};
+  SDL_RenderCopy(r_, im->t, nullptr, &dst);
+  return true;
+}
+
+bool Gfx::drawNine(const std::string& key, R d) {
+  const Img* im = img(key);
+  if (!im) return false;
+  int sl = std::max(0, std::min(theme::imageNum(key + "_slice", 0), std::min(im->w, im->h) / 2 - 1));
+  if (sl == 0) return drawStretched(key, d);
+  int ds = std::max(1, std::min(px((float)sl), std::min(d.w, d.h) / 2));  // corner size on screen
+  const int sx[3] = {0, sl, im->w - sl}, sw[3] = {sl, im->w - 2 * sl, sl};
+  const int sy[3] = {0, sl, im->h - sl}, sh[3] = {sl, im->h - 2 * sl, sl};
+  const int dx[3] = {d.x, d.x + ds, d.x + d.w - ds}, dw[3] = {ds, d.w - 2 * ds, ds};
+  const int dy[3] = {d.y, d.y + ds, d.y + d.h - ds}, dh[3] = {ds, d.h - 2 * ds, ds};
+  for (int j = 0; j < 3; j++)
+    for (int i = 0; i < 3; i++) {
+      if (sw[i] <= 0 || sh[j] <= 0 || dw[i] <= 0 || dh[j] <= 0) continue;
+      SDL_Rect s{sx[i], sy[j], sw[i], sh[j]}, t{dx[i], dy[j], dw[i], dh[j]};
+      SDL_RenderCopy(r_, im->t, &s, &t);
+    }
+  return true;
+}
 
 SDL_Texture* Gfx::textureFromRgba(const uint8_t* rgba, int w, int h) {
   SDL_Surface* sf = SDL_CreateRGBSurfaceWithFormatFrom((void*)rgba, w, h, 32, w * 4, SDL_PIXELFORMAT_ABGR8888);

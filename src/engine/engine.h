@@ -125,6 +125,7 @@ class Engine {
 
   VisTap vis_;
   VolumeReader vol_;
+  void syncVolumeTarget();
   JackWatcher jack_;
   std::mt19937 rng_{std::random_device{}()};
   bool dirty_ = false;
