@@ -64,10 +64,10 @@ tar -C "$WORK" -xzf "$WORK/ffmpeg.tgz"
 cd "$WORK"/FFmpeg-*
 ./configure --prefix="$DEPS" --enable-shared --disable-static --enable-pic \
   --disable-programs --disable-doc --disable-avdevice --disable-avfilter --disable-network \
-  --disable-autodetect --disable-everything \
+  --disable-autodetect --enable-zlib --disable-everything \
   --enable-swscale --enable-swresample \
   --enable-protocol=file \
-  --enable-demuxer=mp3,flac,ogg,wav,aac,mov,ape,asf,matroska \
+  --enable-demuxer=mp3,flac,ogg,wav,aac,mov,ape,asf,matroska,image2,image_jpeg_pipe,image_png_pipe \
   --enable-parser=mpegaudio,flac,vorbis,opus,aac,mjpeg,png \
   --enable-decoder=mp3float,mp3,flac,vorbis,opus,aac,alac,wmav1,wmav2,wmapro,ape,pcm_s16le,pcm_s24le,pcm_s32le,pcm_f32le,pcm_u8,mjpeg,png
 make -j"$JOBS"
