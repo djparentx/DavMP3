@@ -1,6 +1,6 @@
 # DavMP3
 
-A music player for DavOS (arm64, Debian Trixie, R36-class handhelds). Two programs work together:
+A music player for DavOS and Ubuntu-based images such as arkos4clone (arm64, R36-class handhelds). Two programs work together:
 
 - `davmp3d` is the playback engine. It decodes with FFmpeg, applies the equalizer, handles gapless playback and crossfade, keeps the queue, runs the sleep timer, and switches speaker/headphone output. It keeps playing when the screen app closes.
 - `davmp3` is the SDL2 screen app. It talks to the engine over a Unix socket (tab-separated text lines).
@@ -20,11 +20,11 @@ See also [INSTRUCTIONS.md](INSTRUCTIONS.md): a short feature list and the button
 
 ## Install
 
-> **Compatibility build.** This branch builds in an old Debian (glibc 2.28) and bundles FFmpeg 7.1 (audio decoders only) and SDL2_ttf with FreeType in `davmp3/lib/`, so it runs on older images such as arkos4clone as well as on DavOS. It needs the device's own SDL2 (with `SDL_RenderGeometry`, SDL 2.0.18 or newer), ALSA and zlib. The artifact is `davmp3-arm64-compatibility-build`. The launcher checks the system libraries on every launch; on an image whose apt no longer works it shows which library is missing instead of installing it.
+> **Compatibility build.** This branch is for Ubuntu-based images (such as arkos4clone, glibc about 2.30) and also runs on DavOS. It is built inside a Debian Buster container (glibc 2.28), only so the binaries run on those older systems. FFmpeg 7.1 (audio decoders only, LGPL), SDL2_ttf and FreeType are bundled in `davmp3/lib/` and SQLite is built in. The device must provide its own SDL2 (2.0.18 or newer, for `SDL_RenderGeometry`), ALSA and zlib. Check the SDL2 version with `dpkg -l | grep libsdl2-2`. The artifact is `davmp3-arm64-compatibility-build`. The launcher checks the system libraries on every launch; if one is missing and apt cannot install it, it shows which library is missing.
 
 This is the Ports build: the player lives in the Ports folder, next to its launcher.
 
-1. Download the `davmp3-arm64-ports-build` artifact from the GitHub Actions run (a file called `davmp3-arm64-ports-build.zip`) and unzip it. Inside are `DavMP3.sh` and a folder called `davmp3`, side by side.
+1. Download the `davmp3-arm64-compatibility-build` artifact from the GitHub Actions run (a file called `davmp3-arm64-compatibility-build.zip`) and unzip it. Inside are `DavMP3.sh` and a folder called `davmp3`, side by side.
 2. Copy both into the `ports` folder of your games card, for example `/roms/ports/` (or `/roms2/ports/`). You then have `/roms/ports/DavMP3.sh` and `/roms/ports/davmp3/`.
 3. Make the launcher executable once: `chmod +x /roms/ports/DavMP3.sh`, then refresh the game list in EmulationStation. DavMP3 appears in the Ports menu.
 4. Put music in `/roms/music` (or change the folder in Settings).
@@ -35,7 +35,7 @@ The `davmp3` folder contains: `davmp3`, `davmp3d`, `davmp3ctl`, `es-music.sh` an
 
 ## Starting, minimizing and exiting
 
-**Dependency check.** On every launch `DavMP3.sh` runs `ldd` on `davmp3` and `davmp3d`. If a library is missing it installs the matching Debian package with `sudo -n apt-get install` (needs internet and passwordless sudo). If it can't, it shows the reason on the console for 10 seconds, writes it to `davmp3/dependency-error.txt`, and exits. Libraries checked: SDL2, SDL2_ttf, SQLite, zlib, FFmpeg (avformat, avcodec, avutil, swscale, swresample) and ALSA.
+**Dependency check.** On every launch `DavMP3.sh` runs `ldd` on `davmp3` and `davmp3d`. FFmpeg, SDL2_ttf, FreeType and SQLite come with the app. Only SDL2, zlib and ALSA are taken from the system: if one is missing the launcher installs the matching package with `sudo -n apt-get install` (needs internet and passwordless sudo). If it can't, it shows the reason on the console for 10 seconds, writes it to `davmp3/dependency-error.txt`, and exits. If a bundled library is reported missing, copy the whole `davmp3` folder again.
 
 Start DavMP3 from the Ports menu in EmulationStation (`DavMP3.sh`). The screen app starts the engine if it is not already running.
 
@@ -276,7 +276,7 @@ Send these three files with a problem report. (`davmp3.stderr.log` is only writt
 
 - C++17, CMake. Libraries: SDL2, SDL2_ttf, FFmpeg (libav*, swresample, swscale), SQLite, ALSA, zlib.
 - Build: `cmake -S . -B build && cmake --build build && ctest --test-dir build`.
-- The CI workflow (`.github/workflows/build.yml`) builds on an arm64 runner inside Debian Trixie, runs the tests, renders screenshots at the four resolutions, and uploads the `davmp3-arm64` and `screenshots` artifacts.
+- The CI workflow (`.github/workflows/build.yml`) builds on an arm64 runner inside Debian Buster (glibc 2.28) with `dist/compat/build.sh`, which also builds the bundled FFmpeg, SDL2_ttf and FreeType, runs the tests, renders screenshots at the four resolutions, and uploads the `davmp3-arm64-compatibility-build` and `screenshots` artifacts.
 - Fonts: Pixel Operator (CC0) for titles and M PLUS Rounded 1c (OFL) for text. See `assets/fonts/LICENSES.md`.
 
 ## Languages
