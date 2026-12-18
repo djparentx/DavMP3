@@ -62,11 +62,17 @@ PLAYLISTS=$(grep -m1 '^playlists_dir=' "$SET" 2>/dev/null | cut -d= -f2-); PLAYL
 sudo mkdir -p "$MUSIC" "$PLAYLISTS" 2>/dev/null
 sudo chown ark:ark "$MUSIC" "$PLAYLISTS" 2>/dev/null
 # engine runs from /tmp with / as working folder, so it holds no file or folder on the SD card (/roms2 is vfat)
-if ! pgrep -x davmp3d >/dev/null; then
-  cp -f "$APP/davmp3d" /tmp/davmp3d && chmod +x /tmp/davmp3d
-  ( cd / && setsid env HOME=/home/ark DAVMP3_ASSETS="$APP/assets" LD_LIBRARY_PATH="$LD_LIBRARY_PATH" /tmp/davmp3d </dev/null >/dev/null 2>&1 & )
-  for i in 1 2 3 4 5 6 7 8; do pgrep -x davmp3d >/dev/null && break; sleep 0.25; done
-fi
+# The engine runs in its own systemd unit, not in ES's service group: when the launcher stops ES to switch its
+# background music off (Minimize), systemd would otherwise kill the engine with it and the music would stop.
+start_engine() {
+  pgrep -x davmp3d >/dev/null && return
+  sudo systemd-run --quiet --collect --unit=davmp3d --uid=ark --gid=ark --working-directory=/ \
+    -E HOME=/home/ark -E DAVMP3_ASSETS="$APP/assets" -E LD_LIBRARY_PATH="$LD_LIBRARY_PATH" \
+    -E PULSE_SERVER=unix:/run/user/1000/pulse/native "$ENGINE" >/dev/null 2>&1
+  for i in $(seq 1 20); do pgrep -x davmp3d >/dev/null && break; sleep 0.25; done
+}
+cp -f "$APP/davmp3d" /tmp/davmp3d && chmod +x /tmp/davmp3d   # run from /tmp: /roms2 is vfat
+ENGINE=/tmp/davmp3d; start_engine
 if grep -qiE '^logging *= *(true|1|on|yes)' /home/ark/.local/share/DavMP3/settings.ini 2>/dev/null; then
   "$APP/davmp3" > /dev/null 2>> "$APP/davmp3.stderr.log"
 else
