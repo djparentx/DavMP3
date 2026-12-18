@@ -43,7 +43,16 @@ class Equalizer {
   int n_ = 5;
   Gains gains_{};
   std::array<Biquad, kBands> bq_{};
-  float preampLin_ = 1.f;
+  // Lookahead peak limiter, only used while the EQ is active: lets boosts really raise a band
+  // (no preamp cut of everything else) and only turns the level down when a peak would clip.
+  static constexpr int kLook = 64;  // about 1.5 ms
+  void limit(float* buf, int frames);
+  std::array<float, 2 * kLook> dl_{};
+  std::array<float, kLook> need_{}, mr_{};
+  int pos_ = 0;
+  float mrel_ = 1.f;
+  double sum_ = kLook;
+  bool wasActive_ = false;
 };
 
 }  // namespace dav
