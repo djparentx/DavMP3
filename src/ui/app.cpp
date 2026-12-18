@@ -716,11 +716,12 @@ void App::drawVis(R b, const std::string& mode) {
   if (mode == "VU Meter") {
     gfx.fill(b, Col{34, 35, 38});
     for (int ch = 0; ch < 2; ch++) {
-      R m{b.x + gfx.px(20), b.y + b.h / 4 + ch * b.h / 2 - gfx.px(20), b.w - gfx.px(40), gfx.px(40)};
+      const int lab = gfx.px(64);  // label column: the letter sits clear of the bar
+      R m{b.x + lab, b.y + b.h / 4 + ch * b.h / 2 - gfx.px(20), b.w - lab - gfx.px(20), gfx.px(40)};
       gfx.fill(m, Col{20, 20, 22});
       int v = ch ? vis.right : vis.left;
       gfx.fill({m.x, m.y, m.w * v / 255, m.h}, v > 220 ? Col{240, 90, 80} : theme::accent);
-      gfx.text(ch ? "R" : "L", m.x - gfx.px(16), m.y, Font::Small, Col{190, 192, 200});
+      gfx.textCenter(ch ? "R" : "L", b.x + lab / 2, m.cy() - gfx.fontH(Font::Small) / 2, Font::Small, Col{190, 192, 200});
     }
     return;
   }

@@ -83,7 +83,6 @@ void Equalizer::setGains(const Gains& g) {
 }
 
 void Equalizer::rebuild() {
-  float maxBoost = 0;
   for (int i = 0; i < n_; i++) {
     double c[5];
     coeffs(bandHz(n_, i), gains_[i], n_ == 10 ? kQ10 : kQ5, c);
@@ -92,9 +91,7 @@ void Equalizer::rebuild() {
     bq_[i].b2 = c[2];
     bq_[i].a1 = c[3];
     bq_[i].a2 = c[4];  // state kept: no click when a slider moves
-    maxBoost = std::max(maxBoost, gains_[i]);
   }
-  preampLin_ = std::pow(10.f, -maxBoost / 20.f);  // headroom so boosts cannot clip
 }
 
 bool Equalizer::active() const {
@@ -104,11 +101,47 @@ bool Equalizer::active() const {
   return false;
 }
 
+// Lookahead limiter: the gain needed for each incoming sample goes through a minimum filter and
+// then a moving average of the same length, so the gain is already low when the peak comes out of
+// the delay line. Release is slow (150 ms). Ceiling -0.3 dBFS.
+void Equalizer::limit(float* buf, int frames) {
+  const float ceil = 0.966f, relStep = 1.f / (0.15f * (float)kRate);
+  for (int i = 0; i < frames; i++) {
+    float l = buf[i * 2], r = buf[i * 2 + 1];
+    float peak = std::max(std::fabs(l), std::fabs(r));
+    need_[(size_t)pos_] = peak > ceil ? ceil / peak : 1.f;
+    dl_[(size_t)pos_ * 2] = l;
+    dl_[(size_t)pos_ * 2 + 1] = r;
+    float m = 1.f;
+    for (float n : need_) m = std::min(m, n);
+    mrel_ = std::min(m, mrel_ + relStep);
+    sum_ += (double)mrel_ - (double)mr_[(size_t)pos_];
+    mr_[(size_t)pos_] = mrel_;
+    const float g = (float)(sum_ / kLook);
+    const int rd = (pos_ + 1) % kLook;  // written kLook-1 frames ago
+    buf[i * 2] = dl_[(size_t)rd * 2] * g;
+    buf[i * 2 + 1] = dl_[(size_t)rd * 2 + 1] * g;
+    pos_ = (pos_ + 1) % kLook;
+  }
+}
+
 void Equalizer::process(float* buf, int frames) {
-  if (!active()) return;
+  if (!active()) {
+    wasActive_ = false;
+    return;
+  }
+  if (!wasActive_) {  // fresh limiter state
+    dl_.fill(0.f);
+    need_.fill(1.f);
+    mr_.fill(1.f);
+    mrel_ = 1.f;
+    sum_ = kLook;
+    pos_ = 0;
+    wasActive_ = true;
+  }
   for (int i = 0; i < frames; i++) {
     for (int ch = 0; ch < 2; ch++) {
-      double x = buf[i * 2 + ch] * preampLin_;
+      double x = buf[i * 2 + ch];
       for (int k = 0; k < n_; k++) {  // transposed direct form II
         Biquad& b = bq_[(size_t)k];
         double y = b.b0 * x + b.z1[ch];
@@ -119,6 +152,7 @@ void Equalizer::process(float* buf, int frames) {
       buf[i * 2 + ch] = (float)x;
     }
   }
+  limit(buf, frames);
 }
 
 }  // namespace dav
