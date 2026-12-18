@@ -67,7 +67,9 @@ struct State {
   std::map<std::string, std::map<std::string, Col>> colorOv;  // screen key -> ini key -> colour
   std::vector<FontSet> sets{FontSet{}};                        // [0] = main interface
   std::map<std::string, int> setIdx;
+  std::map<std::string, std::map<std::string, std::string>> images;  // view ('' = main) -> key -> path or number
 } S;
+std::string curView;
 
 std::string lower(std::string s) {
   for (auto& c : s) c = (char)tolower((unsigned char)c);
@@ -148,6 +150,8 @@ bool load(const std::string& name, const std::string& root) {
         size_t eq = l.find('=');
         if (eq == std::string::npos) { logf("theme '%s' line %d: expected key = value", name.c_str(), line); continue; }
         std::string key = lower(trim(l.substr(0, eq))), val = trim(l.substr(eq + 1));
+        for (size_t c = 1; c < val.size(); c++)  // a ';' after a space starts a comment
+          if (val[c] == ';' && (val[c - 1] == ' ' || val[c - 1] == '\t')) { val = trim(val.substr(0, c)); break; }
         if (section == "info") {
           if (key == "assets" && !val.empty()) n.assets = resolvePath(dir, val);
           continue;
@@ -169,6 +173,8 @@ bool load(const std::string& name, const std::string& root) {
             if (!found) logf("theme '%s' line %d: unknown colour '%s'", name.c_str(), line, key.c_str());
             else n.colorOv[view][key] = c;
           }
+        } else if (kind == "images") {
+          n.images[view][key] = val;
         } else if (kind == "fonts") {
           int idx = 0;
           if (!view.empty()) {
@@ -182,6 +188,22 @@ bool load(const std::string& name, const std::string& root) {
           if (!setFont(n.sets[(size_t)idx], key, val)) logf("theme '%s' line %d: unknown font key '%s'", name.c_str(), line, key.c_str());
         }
       }
+      // image files: resolve against the assets folder, drop the ones that are missing
+      for (auto& v : n.images)
+        for (auto it = v.second.begin(); it != v.second.end();) {
+          const std::string& k = it->first;
+          const bool num = k.size() > 6 && k.compare(k.size() - 6, 6, "_slice") == 0;
+          if (!num) {
+            std::string full = resolvePath(n.assets, it->second);
+            if (!fileExists(full)) {
+              logf("theme '%s': image '%s' not found", name.c_str(), it->second.c_str());
+              it = v.second.erase(it);
+              continue;
+            }
+            it->second = full;
+          }
+          ++it;
+        }
       // view font sets inherit what they do not set from the main interface
       for (size_t si = 1; si < n.sets.size(); si++)
         for (size_t i = 0; i < (size_t)kFontRoles; i++) {
@@ -205,6 +227,7 @@ bool load(const std::string& name, const std::string& root) {
 }
 
 int use(const std::string& key) {
+  curView = key;
   publish(S.base);
   if (key.empty()) return 0;
   auto it = S.colorOv.find(key);
@@ -220,6 +243,27 @@ int use(const std::string& key) {
   return si == S.setIdx.end() ? 0 : si->second;
 }
 
+static const std::string* findImg(const std::string& key) {
+  auto v = S.images.find(curView);
+  if (v != S.images.end()) {
+    auto k = v->second.find(key);
+    if (k != v->second.end()) return &k->second;
+  }
+  auto b = S.images.find("");
+  if (b != S.images.end()) {
+    auto k = b->second.find(key);
+    if (k != b->second.end()) return &k->second;
+  }
+  return nullptr;
+}
+std::string image(const std::string& key) {
+  const std::string* p = findImg(key);
+  return p ? *p : std::string();
+}
+int imageNum(const std::string& key, int def) {
+  const std::string* p = findImg(key);
+  return p ? atoi(p->c_str()) : def;
+}
 const std::vector<FontSet>& fontSets() { return S.sets; }
 const std::string& assetsDir() { return S.assets; }
 const std::string& name() { return S.name; }

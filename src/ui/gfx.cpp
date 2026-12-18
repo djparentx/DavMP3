@@ -1,5 +1,8 @@
 #include "ui/gfx.h"
 
+#include <SDL_image.h>
+#include <sys/stat.h>
+
 #include <cmath>
 #include <tuple>
 
@@ -30,6 +33,7 @@ bool Gfx::init(SDL_Renderer* r, int w, int h, const std::string& assetDir) {
 
 Gfx::~Gfx() {
   for (auto& c : cache_) SDL_DestroyTexture(c.second.t);
+  for (auto& i : imgs_) if (i.second.t) SDL_DestroyTexture(i.second.t);
   for (auto& f : fonts_) TTF_CloseFont(f.second);
   TTF_Quit();
 }
@@ -61,6 +65,8 @@ void Gfx::setFontSets(const std::vector<FontSet>& sets) {
   for (auto& f : fonts_) TTF_CloseFont(f.second);
   fonts_.clear();
   pick_.clear();
+  for (auto& i : imgs_) if (i.second.t) SDL_DestroyTexture(i.second.t);
+  imgs_.clear();
   sets_ = sets.empty() ? std::vector<FontSet>{FontSet{}} : sets;
   fs_ = 0;
 }
@@ -290,6 +296,81 @@ void Gfx::arc(float cx, float cy, float rad, float a0, float a1, float thick, Co
 }
 
 void Gfx::ring(float cx, float cy, float rad, float thick, Col c) { arc(cx, cy, rad, 0, 2 * (float)M_PI, thick, c); }
+
+const Gfx::Img* Gfx::img(const std::string& key) {
+  const std::string path = theme::image(key);
+  if (path.empty()) return nullptr;
+  auto it = imgs_.find(path);
+  if (it == imgs_.end()) {
+    Img im;
+    struct stat st;
+    if (stat(path.c_str(), &st) == 0 && st.st_size <= 8 * 1024 * 1024) {
+      static bool init = false;
+      if (!init) { IMG_Init(IMG_INIT_PNG | IMG_INIT_JPG); init = true; }
+      if (SDL_Surface* sf = IMG_Load(path.c_str())) {
+        if (sf->w <= 2560 && sf->h <= 2560) {
+          im.t = SDL_CreateTextureFromSurface(r_, sf);
+          im.w = sf->w;
+          im.h = sf->h;
+          if (im.t) SDL_SetTextureScaleMode(im.t, SDL_ScaleModeLinear);
+        } else logf("theme image %s is larger than 2560 px, ignored", path.c_str());
+        SDL_FreeSurface(sf);
+      } else logf("theme image %s: %s", path.c_str(), IMG_GetError());
+    } else logf("theme image %s missing or over 8 MB, ignored", path.c_str());
+    if (imgs_.size() > 64) { for (auto& i : imgs_) if (i.second.t) SDL_DestroyTexture(i.second.t); imgs_.clear(); }
+    it = imgs_.emplace(path, im).first;
+  }
+  return it->second.t ? &it->second : nullptr;
+}
+
+bool Gfx::themeImage(const std::string& key) { return img(key) != nullptr; }
+
+bool Gfx::drawBackground() {
+  const Img* im = img("background");
+  if (!im) return false;
+  float sc = std::max((float)W / im->w, (float)H / im->h);
+  int sw = std::min(im->w, (int)std::ceil(W / sc)), sh = std::min(im->h, (int)std::ceil(H / sc));
+  SDL_Rect src{(im->w - sw) / 2, (im->h - sh) / 2, sw, sh}, dst{0, 0, W, H};
+  SDL_RenderCopy(r_, im->t, &src, &dst);
+  return true;
+}
+
+bool Gfx::drawStretched(const std::string& key, R d) {
+  const Img* im = img(key);
+  if (!im) return false;
+  SDL_Rect dst{d.x, d.y, d.w, d.h};
+  SDL_RenderCopy(r_, im->t, nullptr, &dst);
+  return true;
+}
+
+bool Gfx::drawContained(const std::string& key, R d) {
+  const Img* im = img(key);
+  if (!im) return false;
+  float sc = std::min((float)d.w / im->w, (float)d.h / im->h);
+  int w = std::max(1, (int)(im->w * sc)), h = std::max(1, (int)(im->h * sc));
+  SDL_Rect dst{d.cx() - w / 2, d.cy() - h / 2, w, h};
+  SDL_RenderCopy(r_, im->t, nullptr, &dst);
+  return true;
+}
+
+bool Gfx::drawNine(const std::string& key, R d) {
+  const Img* im = img(key);
+  if (!im) return false;
+  int sl = std::max(0, std::min(theme::imageNum(key + "_slice", 0), std::min(im->w, im->h) / 2 - 1));
+  if (sl == 0) return drawStretched(key, d);
+  int ds = std::max(1, std::min(px((float)sl), std::min(d.w, d.h) / 2));  // corner size on screen
+  const int sx[3] = {0, sl, im->w - sl}, sw[3] = {sl, im->w - 2 * sl, sl};
+  const int sy[3] = {0, sl, im->h - sl}, sh[3] = {sl, im->h - 2 * sl, sl};
+  const int dx[3] = {d.x, d.x + ds, d.x + d.w - ds}, dw[3] = {ds, d.w - 2 * ds, ds};
+  const int dy[3] = {d.y, d.y + ds, d.y + d.h - ds}, dh[3] = {ds, d.h - 2 * ds, ds};
+  for (int j = 0; j < 3; j++)
+    for (int i = 0; i < 3; i++) {
+      if (sw[i] <= 0 || sh[j] <= 0 || dw[i] <= 0 || dh[j] <= 0) continue;
+      SDL_Rect s{sx[i], sy[j], sw[i], sh[j]}, t{dx[i], dy[j], dw[i], dh[j]};
+      SDL_RenderCopy(r_, im->t, &s, &t);
+    }
+  return true;
+}
 
 SDL_Texture* Gfx::textureFromRgba(const uint8_t* rgba, int w, int h) {
   SDL_Surface* sf = SDL_CreateRGBSurfaceWithFormatFrom((void*)rgba, w, h, 32, w * 4, SDL_PIXELFORMAT_ABGR8888);

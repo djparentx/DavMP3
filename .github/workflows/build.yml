@@ -16,7 +16,7 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends \
             git ca-certificates cmake g++ make pkg-config binutils file \
-            libsdl2-dev libsdl2-ttf-dev libavformat-dev libavcodec-dev libavutil-dev \
+            libsdl2-dev libsdl2-ttf-dev libsdl2-image-dev libavformat-dev libavcodec-dev libavutil-dev \
             libswresample-dev libswscale-dev libsqlite3-dev libasound2-dev zlib1g-dev
       - uses: actions/checkout@v4
       - name: Configure and build

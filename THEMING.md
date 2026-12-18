@@ -47,9 +47,26 @@ assets = assets/        ; where fonts (and later images) live; relative to this 
 Roles: `title`, `pixel`, `pixel_small`, `body`, `list`, `body_bold`, `small`, `time`, `batt`, `batt_small`.
 A missing file or size keeps the built-in one. Built-in fallback fonts still cover CJK text.
 
+### [images]
+
+PNG or JPG files (up to 2560 px on a side and 8 MB each), looked up in the assets folder.
+Pictures are drawn for the 1448x1086 design screen and scale with the UI. A theme without a picture keeps the built-in drawing.
+
+| Key | Used for |
+|---|---|
+| background | whole screen, scaled to cover it and cropped to fit |
+| header, footer | stretched behind the top bar and the help bar |
+| panel | list and queue panels (9-slice) |
+| button, button_focus | the button row (9-slice). With only `button`, focus adds an outline in `btn_focus_border` |
+| art_frame | frame drawn over the album art; it reaches `art_frame_slice` outside the art |
+| icon_note, icon_speaker, icon_headphones, icon_prev, icon_next, icon_play, icon_pause, icon_folder, icon_list, icon_gear, icon_eq, icon_shuffle, icon_repeat, icon_clock, icon_gapless, icon_crossfade, icon_bars, icon_library, icon_minimize, icon_exit, icon_heart, icon_search, icon_disc, icon_up, icon_mute | replaces that icon, fitted into its box |
+
+`<key>_slice = N` gives the corner size in image pixels for a 9-slice picture (for example `button_slice = 28`).
+
 ### Views
 
-The Equalizer (`eq`) and Folders (`folders`) views may override colours and fonts for that view only.
+Views are `nowplaying`, `playlist`, `list` (Library, Settings and other lists), `eq`, `folders` and `visualizer`.
+Each may override colours, fonts and images for that view only.
 Anything they do not set comes from the main interface.
 
 ```ini
@@ -58,6 +75,9 @@ slider_fill = #ffd54f
 
 [fonts.folders]
 list_size = 34
+
+[images.eq]
+background = eq-background.png
 ```
 
-See `themes-example/` for two complete examples.
+A `;` after a space ends a value, so you can comment a line. See `themes-example/` for complete examples (Neon uses pictures).

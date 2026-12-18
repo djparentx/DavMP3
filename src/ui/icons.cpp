@@ -5,7 +5,12 @@
 
 namespace dav {
 
+static const char* kIconNames[] = {"note", "speaker", "headphones", "prev", "next", "play", "pause", "folder", "list", "gear", "eq",
+                                   "shuffle", "repeat", "clock", "gapless", "crossfade", "bars", "library", "minimize", "exit",
+                                   "heart", "search", "disc", "up", "mute"};
+
 void drawIcon(Gfx& g, Icon ic, R b, Col c) {
+  if (g.drawContained(std::string("icon_") + kIconNames[(int)ic], b)) return;  // the theme supplies its own picture
   const float x = (float)b.x, y = (float)b.y, w = (float)b.w, h = (float)b.h;
   const float cx = x + w / 2, cy = y + h / 2, u = std::min(w, h);  // u = icon unit box
   const float th = std::max(1.5f, u * 0.09f);

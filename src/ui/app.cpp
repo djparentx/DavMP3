@@ -463,7 +463,10 @@ void App::drawFrame() {
   if (base == 0) return;
   for (size_t i = base - 1; i < stack_.size(); i++) {
     gfx.useFontSet(theme::use(stack_[i]->themeKey()));
-    if (i == base - 1) gfx.fill({0, 0, gfx.W, gfx.H}, theme::bg);  // a view may have its own background colour
+    if (i == base - 1) {  // a view may have its own background colour and picture
+      gfx.fill({0, 0, gfx.W, gfx.H}, theme::bg);
+      gfx.drawBackground();
+    }
     stack_[i]->draw(*this);
   }
   gfx.useFontSet(theme::use(""));
@@ -563,10 +566,17 @@ void App::drawDefaultArt(R b) {
 }
 
 void App::drawArt(R box, const std::string& uri, const std::string& album) {
-  gfx.rrect({box.x - gfx.px(4), box.y - gfx.px(4), box.w + gfx.px(8), box.h + gfx.px(8)}, gfx.px(6), theme::artFrame);
+  const bool themed = gfx.themeImage("art_frame");
+  if (!themed) gfx.rrect({box.x - gfx.px(4), box.y - gfx.px(4), box.w + gfx.px(8), box.h + gfx.px(8)}, gfx.px(6), theme::artFrame);
+  auto frame = [&] {  // a theme's frame is drawn over the art; its corner size is how far it reaches outside
+    if (!themed) return;
+    int e = gfx.imageSlicePx("art_frame");
+    gfx.drawNine("art_frame", {box.x - e, box.y - e, box.w + 2 * e, box.h + 2 * e});
+  };
   SDL_Texture* t = (demo || uri.empty()) ? nullptr : artTexture(uri, album, box.w);
   if (!t) {
     drawDefaultArt(box);
+    frame();
     return;
   }
   int tw, th;
@@ -575,6 +585,7 @@ void App::drawArt(R box, const std::string& uri, const std::string& album) {
   SDL_Rect d{box.cx() - (int)(tw * sc / 2), box.cy() - (int)(th * sc / 2), (int)(tw * sc), (int)(th * sc)};
   gfx.fill(box, theme::artBg);
   SDL_RenderCopy(ren_, t, nullptr, &d);
+  frame();
 }
 
 // ---------------------------------------------------------------- shared drawing
@@ -622,6 +633,7 @@ int App::drawBattery(int xr) {
 }
 
 void App::drawHeader() {
+  gfx.drawStretched("header", {0, 0, gfx.W, gfx.px(88)});
   const int dw = gfx.dw;
   const bool narrow = dw < 1200;
   const Font hf = narrow ? Font::Small : Font::Body;
@@ -661,8 +673,10 @@ void App::drawHeader() {
 void App::drawFooter(const std::vector<Hint>& hints) {
   if (!helpVisible()) return;
   const int y0 = gfx.px(992);
-  gfx.fill({0, y0, gfx.W, gfx.H - y0}, theme::footer);
-  gfx.fill({0, y0 - gfx.px(3), gfx.W, std::max(2, gfx.px(3))}, theme::line);
+  if (!gfx.drawStretched("footer", {0, y0 - gfx.px(3), gfx.W, gfx.H - y0 + gfx.px(3)})) {
+    gfx.fill({0, y0, gfx.W, gfx.H - y0}, theme::footer);
+    gfx.fill({0, y0 - gfx.px(3), gfx.W, std::max(2, gfx.px(3))}, theme::line);
+  }
   int cy = y0 + (gfx.H - y0) / 2;
   int x = gfx.px(50);
   int rad = gfx.px(26);
@@ -690,7 +704,12 @@ void App::drawChrome(const std::vector<Hint>& hints, bool) {
 void App::drawTransportButton(R r, Icon ic, const std::string& label, bool focused, bool active) {
   Col border = focused ? theme::btnFocusBorder : theme::btnBorder;
   Col fillc = focused ? theme::btnFocus : theme::btnFill;
-  gfx.rrectBorder(r, gfx.px(18), std::max(2, gfx.px(focused ? 6 : 4)), border, fillc);
+  if (gfx.themeImage("button")) {
+    gfx.drawNine(focused && gfx.themeImage("button_focus") ? "button_focus" : "button", r);
+    if (focused && !gfx.themeImage("button_focus")) gfx.rrectBorder(r, gfx.px(18), std::max(2, gfx.px(6)), border, Col{0, 0, 0, 0});
+  } else {
+    gfx.rrectBorder(r, gfx.px(18), std::max(2, gfx.px(focused ? 6 : 4)), border, fillc);
+  }
   int ih = (int)(r.h * 0.42f);
   Col ic_c = active ? theme::accent : theme::text;
   drawIcon(gfx, ic, {r.cx() - ih / 2 - ih / 8, r.y + (int)(r.h * 0.12f), ih + ih / 4, ih}, ic_c);

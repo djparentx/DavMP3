@@ -61,6 +61,15 @@ class Gfx {
   void setFontSets(const std::vector<FontSet>& sets);
   void useFontSet(int i) { fs_ = i >= 0 && i < (int)sets_.size() ? i : 0; }
 
+  // Theme images (external themes). All return false / do nothing when the theme has no image for the key.
+  // Images are authored for the 1448x1086 design screen and scale with the UI.
+  bool themeImage(const std::string& key);                  // is there an image for this key in the current view?
+  bool drawBackground();                                    // "background", scaled to cover the screen
+  bool drawStretched(const std::string& key, R dst);        // whole image stretched into dst
+  bool drawNine(const std::string& key, R dst);             // 9-slice with "<key>_slice" image pixels per corner
+  bool drawContained(const std::string& key, R dst);        // fitted inside dst, keeping the aspect ratio
+  int imageSlicePx(const std::string& key) { return px((float)theme::imageNum(key + "_slice", 0)); }
+
   SDL_Texture* textureFromRgba(const uint8_t* rgba, int w, int h);
 
   void clip(R r) { SDL_Rect q{r.x, r.y, r.w, r.h}; SDL_RenderSetClipRect(r_, &q); }
@@ -71,6 +80,9 @@ class Gfx {
   TTF_Font* face(Font f, int idx);                 // 0 primary, 1 M PLUS, 2 Korean, 3 Simplified, 4 Traditional
   TTF_Font* pick(const std::string& t, Font f);    // first face that has every glyph of t
   std::map<std::pair<int, std::string>, int> pick_;
+  struct Img { SDL_Texture* t = nullptr; int w = 0, h = 0; };
+  const Img* img(const std::string& key);
+  std::map<std::string, Img> imgs_;
   std::vector<FontSet> sets_{FontSet{}};
   int fs_ = 0;
   struct Key {

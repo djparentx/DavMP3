@@ -90,6 +90,10 @@ bool load(const std::string& name, const std::string& root);
 // Apply the colours for one view ("" = main interface; "eq", "folders" may override colours and fonts).
 // Returns the font set index to pass to Gfx::useFontSet().
 int use(const std::string& screenKey);
+// Images (external themes only). Keys: background, header, footer, panel, button, button_focus, art_frame,
+// icon_<name>; numeric: <key>_slice. A key set under [images.<view>] wins over [images] for that view.
+std::string image(const std::string& key);       // absolute path for the view being drawn ("" = none)
+int imageNum(const std::string& key, int def);
 const std::vector<FontSet>& fontSets();
 const std::string& assetsDir();   // where the current theme's fonts and images live ("" for built-ins)
 const std::string& name();

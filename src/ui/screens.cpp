@@ -103,6 +103,7 @@ NPL npLayout(Gfx& g) {
 
 class NowPlaying : public Screen {
  public:
+  const char* themeKey() const override { return "nowplaying"; }
   enum { F_PROG = 0, F_QUEUE = 1, F_BTN = 2 };
   int focus = F_BTN + 1, qcur = 0;
   int64_t mqT0 = 0;
@@ -142,7 +143,7 @@ class NowPlaying : public Screen {
     a.drawVis(l.spec, a.visMode());
 
     // queue peek: current track on top, as in the mockup
-    g.fill(l.queue, theme::bgPanel);
+    if (!g.drawNine("panel", l.queue)) g.fill(l.queue, theme::bgPanel);
     g.fill({l.queue.x - g.px(4), l.queue.y - g.px(4), g.px(4), l.queue.h + g.px(8)}, theme::line);
     int pitch = g.px(50), rows = std::max(1, l.queue.h / pitch);
     int first = focus == F_QUEUE ? std::max(0, std::min(qcur - rows / 2, (int)a.queue.size() - rows)) : std::max(0, a.st.idx);
@@ -583,6 +584,7 @@ class Equalizer : public Screen {
 // =============================================================== Playlist (queue)
 class QueueScreen : public Screen {
  public:
+  const char* themeKey() const override { return "playlist"; }
   int focus = 0;  // 0 = list, 1..4 = buttons
   int cur = 0, first = 0;
   bool picking = false;
@@ -723,6 +725,7 @@ class QueueScreen : public Screen {
 // =============================================================== Visualizer
 class Visualizer : public Screen {
  public:
+  const char* themeKey() const override { return "visualizer"; }
   bool wantsVis() const override { return true; }
   void draw(App& a) override {
     Gfx& g = a.gfx;
@@ -773,6 +776,7 @@ struct ListOpts {
 
 class ListScreen : public Screen {
  public:
+  const char* themeKey() const override { return "list"; }
   ListScreen(ListOpts o, std::vector<ListRow> rows) : o_(std::move(o)), rows_(std::move(rows)) {}
   void setSort(int s) { sort_ = s; }
   void setSel(int s) { sel_ = std::max(0, s); first_ = 0; }  // draw() scrolls it into view
@@ -798,7 +802,7 @@ class ListScreen : public Screen {
     if (!note.empty()) g.textRight(note, g.W - g.px(48), g.px(118), Font::Small, theme::textDim);
     g.fill(g.rect(40, 165, g.dw - 80, 5), theme::accent);
     R panel = g.rect(40, 185, g.dw - 80 - 30, 785 + g.xtra);
-    g.fill(panel, theme::bgPanel);
+    if (!g.drawNine("panel", panel)) g.fill(panel, theme::bgPanel);
     int pitch = g.px(56);
     rowsVis_ = std::max(1, panel.h / pitch);
     if (rows_.empty()) {
