@@ -3,6 +3,7 @@
 #include <map>
 #include <linux/input.h>
 #include "engine/avrcp.h"
+#include "common/esinput.h"
 #include "common/i18n.h"
 #include <sys/stat.h>
 #include <unistd.h>
@@ -453,6 +454,32 @@ static void testAvrcp() {
   CHECK(got.size() == 3 && got[0] == "NEXT" && got[1] == "NEXT" && got[2] == "TOGGLE");
 }
 
+static void testEsInput() {
+  const std::string xml =
+      "<inputList>\n"
+      "<inputConfig type=\"joystick\" deviceName=\"Other Pad\" deviceGUID=\"aaaa\">\n"
+      "  <input name=\"a\" type=\"button\" id=\"7\" value=\"1\" />\n</inputConfig>\n"
+      "<inputConfig type=\"joystick\" deviceName=\"GO-Super Gamepad\" deviceGUID=\"190000004B4800000011000000010000\">\n"
+      "  <input name=\"a\" type=\"button\" id=\"1\" value=\"1\" />\n"
+      "  <input name=\"b\" type=\"button\" id=\"0\" value=\"1\" />\n"
+      "  <input name=\"leftthumb\" type=\"button\" id=\"14\" value=\"1\" />\n"
+      "  <input name=\"rightthumb\" type=\"button\" id=\"15\" value=\"1\" />\n"
+      "  <input name=\"up\" type=\"hat\" id=\"0\" value=\"1\" />\n"
+      "  <input name=\"leftanalogleft\" type=\"axis\" id=\"0\" value=\"-1\" />\n"
+      "  <input name=\"rightanalogup\" type=\"axis\" id=\"3\" value=\"-1\" />\n"
+      "  <input name=\"system_hk\" type=\"button\" id=\"15\" value=\"1\" />\n"
+      "</inputConfig>\n</inputList>\n";
+  dav::EsPad p;
+  CHECK(dav::findEsInput(xml, {{"whatever", "190000004b4800000011000000010000"}}, p));  // matched by GUID (case-insensitive)
+  CHECK(p.buttons["a"] == 1 && p.buttons["b"] == 0 && p.buttons["l3"] == 14 && p.buttons["r3"] == 15);
+  CHECK(p.buttons.count("up") == 0 && p.axLX == 0 && p.axRY == 3);  // hat entries are left to the hat handler
+  CHECK(dav::findEsInput(xml, {{"Other Pad", "zzzz"}}, p) && p.buttons["a"] == 7);  // matched by name
+  CHECK(!dav::findEsInput(xml, {{"Nope", "0000"}}, p));
+  // a shuffled layout (clone console) is taken as given
+  std::string x2 = "<inputConfig type=\"joystick\" deviceName=\"Clone\" deviceGUID=\"11\"><input name=\"a\" type=\"button\" id=\"0\" value=\"1\" /><input name=\"select\" type=\"button\" id=\"8\" value=\"1\" /><input name=\"rightanalogup\" type=\"axis\" id=\"4\" value=\"-1\" /></inputConfig>";
+  CHECK(dav::findEsInput(x2, {{"Clone", "11"}}, p) && p.buttons["a"] == 0 && p.buttons["select"] == 8 && p.axRY == 4);
+}
+
 static void testI18n() {
   using namespace dav::i18n;
   CHECK(codeFromEs("ua") == "uk" && codeFromEs("br") == "br" && codeFromEs("xx") == "en");
@@ -498,6 +525,7 @@ int main() {
   testAutoSink();
   testDim();
   testI18n();
+  testEsInput();
   testAvrcp();
   printf("%d checks, %d failed\n", g_checks, g_fail);
   return g_fail ? 1 : 0;

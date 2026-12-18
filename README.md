@@ -300,3 +300,7 @@ Main menu > Dim sets the idle time. How far the screen dims is `dim_level` in `s
 ## License
 
 DavMP3, Copyright (c) 2026 djparentx. Source code, translations, build scripts and documentation are licensed under [CC BY-NC-ND 4.0](LICENSE) (attribution, non-commercial, no derivatives). The launcher scripts `dist/DavMP3.sh` and `dist/es-music.sh` are CC0 1.0 so they can be adapted by packagers. FFmpeg (LGPL), SDL2, SDL2_ttf, FreeType, SQLite and the fonts keep their own licenses: see [licenses/THIRD-PARTY.md](licenses/THIRD-PARTY.md).
+
+## Button layout per console
+
+DavMP3 finds the gamepad's button and stick numbers in EmulationStation's `es_input.cfg` (`~/.emulationstation/` first, then `/etc/emulationstation/`), matching the joystick by GUID and then by name. R36 numbers are the fallback for anything missing. `controls.cfg` in the data folder only holds your overrides (commented template, `config_version=2`); an older file with the former R36 defaults is replaced by the template, an edited one is kept.

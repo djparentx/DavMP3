@@ -28,7 +28,8 @@ struct InputEvent {
 
 class Controls {
  public:
-  void load(const std::string& cfgPath, bool invertAB);
+  // pads: (name, GUID) of the opened joysticks, used to find this device in es_input.cfg
+  void load(const std::string& cfgPath, bool invertAB, const std::vector<std::pair<std::string, std::string>>& pads = {});
   void translate(const SDL_Event& e, std::vector<InputEvent>& out);
   void tick(int64_t nowMs, std::vector<InputEvent>& out);  // key repeat
   std::string label(Act a) const;                            // "A", "B", "X", "Y"
