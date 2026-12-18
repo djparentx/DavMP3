@@ -89,7 +89,13 @@ bool App::init(const Options& o) {
 
   settings.load(dataDir() + "/settings.ini");
   logEnable(settings.getBool("logging", false));
-  controls.load(dataDir() + "/controls.cfg", esInvertButtons());
+  std::vector<std::pair<std::string, std::string>> pads;
+  for (int i = 0; i < SDL_NumJoysticks(); i++) {
+    char guid[64] = {0};
+    SDL_JoystickGetGUIDString(SDL_JoystickGetDeviceGUID(i), guid, sizeof guid);
+    pads.push_back({SDL_JoystickNameForIndex(i) ? SDL_JoystickNameForIndex(i) : "", guid});
+  }
+  controls.load(dataDir() + "/controls.cfg", esInvertButtons(), pads);
   controls.l1r1Tracks = settings.getBool("l1r1_tracks", true);
   controls.stickVolume = settings.getBool("stick_volume", true);
   theme::apply(settings.getInt("theme", 0));

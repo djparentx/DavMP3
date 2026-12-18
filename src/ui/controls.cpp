@@ -1,5 +1,7 @@
 #include "ui/app.h"
 
+#include "common/esinput.h"
+
 namespace dav {
 
 // Default joystick indices from the device's button map (SDL joystick order on the R36).
@@ -7,26 +9,45 @@ static const std::pair<const char*, int> kDefaultJoy[] = {
     {"b", 0}, {"a", 1}, {"x", 2}, {"y", 3}, {"l1", 4}, {"r1", 5}, {"l2", 6}, {"r2", 7},
     {"up", 8}, {"down", 9}, {"left", 10}, {"right", 11}, {"select", 12}, {"start", 13}, {"l3", 14}, {"r3", 15}, {"fn", 16}};
 
-void Controls::load(const std::string& cfgPath, bool invertAB) {
+void Controls::load(const std::string& cfgPath, bool invertAB, const std::vector<std::pair<std::string, std::string>>& pads) {
   invert_ = invertAB;
   joy_.clear();
   keys_.clear();
+  names_.clear();
   Ini ini;
   bool have = ini.load(cfgPath);
-  std::string out = "# DavMP3 controls: name=SDL joystick button index (see system_button_map).\n"
-                    "# Names: a b x y l1 r1 l2 r2 up down left right select start l3 r3 fn\n"
-                    "# Hat (D-pad) events are always accepted as well.\n";
+  const bool v2 = have && ini.getInt("config_version", 1) >= 2;
+  // Button numbers come from EmulationStation's es_input.cfg for this device; the R36 numbers are the fallback.
+  EsPad es;
+  bool haveEs = false;
+  for (std::string p : {homeDir() + "/.emulationstation/es_input.cfg", std::string("/etc/emulationstation/es_input.cfg")}) {
+    std::string xml;
+    if (!haveEs && readFile(p, xml)) haveEs = findEsInput(xml, pads, es);
+  }
+  // A controls.cfg from before version 2 holds the old R36 defaults: only values that differ from them count as the user's.
+  bool custom = false;  // an old file that the user edited: leave it alone
+  auto pick = [&](const char* key, int esValue, int def) {
+    int base = esValue >= 0 ? esValue : def;
+    if (!ini.has(key)) return base;
+    int v = ini.getInt(key, base);
+    if (!v2 && v != def) custom = true;
+    return (v2 || v != def) ? v : base;
+  };
   for (auto& d : kDefaultJoy) {
-    int idx = have ? ini.getInt(d.first, d.second) : d.second;
+    auto it = es.buttons.find(d.first);
+    int idx = pick(d.first, haveEs && it != es.buttons.end() ? it->second : -1, d.second);
     joy_[idx] = d.first;
     names_[d.first] = idx;
-    out += std::string(d.first) + "=" + std::to_string(idx) + "\n";
   }
-  axLX_ = have ? ini.getInt("axis_lx", 0) : 0;
-  axRY_ = have ? ini.getInt("axis_ry", 3) : 3;
-  out += "# Sticks: SDL axis numbers. axis_lx = left stick left/right (seek), axis_ry = right stick up/down (volume)\n"
-         "axis_lx=" + std::to_string(axLX_) + "\naxis_ry=" + std::to_string(axRY_) + "\n";
-  if (!have) writeFileAtomic(cfgPath, out);  // write defaults once so they can be edited
+  axLX_ = pick("axis_lx", haveEs ? es.axLX : -1, 0);
+  axRY_ = pick("axis_ry", haveEs ? es.axRY : -1, 3);
+  if (!v2 && !custom)  // template: every line is commented out, so only lines you uncomment override the detected layout
+    writeFileAtomic(cfgPath, "# DavMP3 controls. The layout is read from EmulationStation's es_input.cfg.\n"
+                             "# To override a button, remove the # and set name=SDL joystick button index.\n"
+                             "# Names: a b x y l1 r1 l2 r2 up down left right select start l3 r3 fn\n"
+                             "# Sticks: SDL axis numbers. axis_lx = left stick left/right (seek), axis_ry = right stick up/down (volume)\n"
+                             "# a=1\n# b=0\n# axis_lx=0\n# axis_ry=3\n"
+                             "config_version=2\n");
   keys_[SDLK_UP] = "up";
   keys_[SDLK_DOWN] = "down";
   keys_[SDLK_LEFT] = "left";
