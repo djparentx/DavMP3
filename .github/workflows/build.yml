@@ -9,7 +9,7 @@ jobs:
   build-arm64:
     # Native arm64 runner; the build itself runs in Debian Trixie, same as DavOS.
     runs-on: ubuntu-24.04-arm
-    container: debian:trixie
+    container: public.ecr.aws/docker/library/debian:trixie
     steps:
       - name: Install build dependencies
         run: |
@@ -34,12 +34,10 @@ jobs:
       - name: Package
         run: |
           cmake --install build --prefix stage/davmp3
-          { echo "== readelf NEEDED =="; for b in davmp3 davmp3d davmp3ctl; do echo "-- $b"; readelf -d stage/davmp3/$b | grep NEEDED; done; } > stage/davmp3/linked-libraries.txt
-          cat stage/davmp3/linked-libraries.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: davmp3
-          path: stage/davmp3
+          name: davmp3-arm64
+          path: stage
       - uses: actions/upload-artifact@v4
         with:
           name: screenshots

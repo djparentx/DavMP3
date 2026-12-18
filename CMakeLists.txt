@@ -21,6 +21,8 @@ find_package(Threads REQUIRED)
 # ---- shared pieces -------------------------------------------------------
 add_library(davcommon STATIC
   src/common/util.cpp
+  src/common/i18n.cpp
+  src/common/esinput.cpp
   src/common/client.cpp)
 target_include_directories(davcommon PUBLIC src)
 target_link_libraries(davcommon PUBLIC Threads::Threads)
@@ -30,6 +32,7 @@ add_library(daveng STATIC
   src/engine/decoder.cpp
   src/engine/eq.cpp
   src/engine/audio_sink.cpp
+  src/engine/avrcp.cpp
   src/engine/sysaudio.cpp
   src/engine/engine.cpp
   src/engine/vis.cpp)
@@ -66,9 +69,12 @@ target_link_libraries(davmp3ctl PRIVATE davcommon)
 enable_testing()
 add_executable(davmp3-tests tests/tests.cpp)
 target_link_libraries(davmp3-tests PRIVATE daveng davcore)
+target_compile_definitions(davmp3-tests PRIVATE DAVMP3_SRC="${CMAKE_SOURCE_DIR}")
 add_test(NAME unit COMMAND davmp3-tests)
 
 # ---- install -------------------------------------------------------------
 install(TARGETS davmp3 davmp3d davmp3ctl RUNTIME DESTINATION .)
-install(PROGRAMS dist/davmp3.sh dist/es-music.sh DESTINATION .)
+install(PROGRAMS dist/DavMP3.sh dist/es-music.sh DESTINATION .)
 install(DIRECTORY assets/ DESTINATION assets)
+install(DIRECTORY licenses/ DESTINATION licenses)
+install(FILES LICENSE INSTRUCTIONS.md DESTINATION .)

@@ -1,0 +1,212 @@
+# DavMP3 translation: English text <TAB> translation. {1} {2} are filled in by the program.
+{1} min	{1} min
+{1} s	{1} s
+{1} Tracks	{1} spår
+{1} tracks	{1} spår
+{1} albums, {2} tracks	{1} album, {2} spår
+{1} bands	{1} band
+{1} min left	{1} min kvar
+{1} minutes	{1} minuter
+Sleep timer: {1}	Sovtimer: {1}
+L1/R1 sort: {1}	Sortering L1/R1: {1}
+Sort: {1}	Sortering: {1}
+Save to Custom {1}	Spara som Egen {1}
+Saved to Custom {1}	Sparad som Egen {1}
+Added {1} to {2}	{1} tillagda i {2}
+Saved playlist {1}	Spellistan {1} sparad
+Removed from {1}	Borttagen från {1}
+Add {1} track to...	Lägg till {1} spår i...
+Add {1} tracks to...	Lägg till {1} spår i...
+Search: {1}	Sök: {1}
+No matches for "{1}"	Inga träffar för "{1}"
+Cannot open {1}	Kan inte öppna {1}
+Playing {1} tracks	Spelar {1} spår
+Playing: {1}	Spelar: {1}
+Delete playlist "{1}"?	Ta bort spellistan "{1}"?
+Volume {1}%	Volym {1}%
+Scanning {1}	Söker igenom {1}
+Repeat: {1}	Upprepa: {1}
+EQ: {1}	EQ: {1}
+{1} type   {2} delete   {3} space   Start OK   {4} cancel	{1} skriv   {2} radera   {3} blanksteg   Start OK   {4} avbryt
+{1} Yes	{1} Ja
+{1} No	{1} Nej
+Auto ({1})	Auto ({1})
+Playlist	Spellista
+track	spår
+active now	aktiv nu
++ New playlist from queue	+ Ny spellista från kön
++ New playlist...	+ Ny spellista...
+.. (up one level)	.. (en nivå upp)
+About	Om
+Add to playlist	Lägg till i spellista
+Added to Favorites	Tillagd i Favoriter
+Album	Album
+Albums	Album
+All Tracks	Alla spår
+All	Alla
+Already at the top folder	Redan i översta mappen
+Artist	Artist
+Artists	Artister
+Audio Output	Ljudutgång
+Audio device (ALSA)	Ljudenhet (ALSA)
+Audio	Ljud
+Auto (follow system)	Auto (följ systemet)
+Back	Tillbaka
+Bars	Staplar
+Bass	Bas
+Cancel	Avbryt
+Change Preset	Byt förinställning
+Charging	Laddar
+Classical	Klassiskt
+Clear the whole queue?	Töm hela kön?
+Close Playlist	Stäng spellista
+Controls	Kontroller
+Could not delete	Kunde inte ta bort
+Could not rename	Kunde inte byta namn
+Could not write Favorites.m3u8	Kunde inte skriva Favorites.m3u8
+Could not write the playlist	Kunde inte skriva spellistan
+Crossfade	Crossfade
+Custom	Egen
+Custom 1	Egen 1
+Custom 2	Egen 2
+Custom duration...	Egen längd...
+Dark	Mörkt
+Default	Standard
+Del	Radera
+Deleted	Borttagen
+Dim	Dimma
+EQ is off. Turn it on in Menu > Equalizer	EQ är av. Slå på under Meny > Equalizer
+Empty playlist	Tom spellista
+End of current track	Slutet av aktuellt spår
+End of track	Slutet av spåret
+Enter 1 to 1440 minutes	Ange 1 till 1440 minuter
+Equalizer bands	Equalizer-band
+Equalizer	Equalizer
+Exit	Avsluta
+Favorite	Favorit
+Favorites	Favoriter
+Flat	Platt
+Folders	Mappar
+Full Rescan	Fullständig genomsökning
+Full rescan	Fullständig genomsökning
+Gapless Playback	Glappfri uppspelning
+Headphone EQ preset	EQ-förinställning hörlurar
+Headphones detected	Hörlurar upptäckta
+Headphones	Hörlurar
+High Mid	Höga mellan
+Invalid name	Ogiltigt namn
+Jazz	Jazz
+L1 move   Select+Y remove   Select+X clear	L1 flytta   Select+Y ta bort   Select+X töm
+L1/R1 = Previous/Next	L1/R1 = Föregående/Nästa
+Left stick = seek	Vänster spak = spola
+Left/Right change   B close	Vänster/Höger ändra   B stäng
+Left/Right: style    Select or B: back	Vänster/Höger: stil    Select eller B: tillbaka
+Library	Bibliotek
+Light	Ljust
+Logging off	Loggning av
+Logging on	Loggning på
+Logging	Loggning
+Low Mid	Låga mellan
+Main Menu	Huvudmeny
+Manual	Manuell
+Menu	Meny
+Mid	Mellan
+Minimize	Minimera
+Moving: Up/Down, A to drop	Flyttar: Upp/Ned, A för att släppa
+Music folder set; scanning	Musikmapp vald; söker igenom
+Music folder	Musikmapp
+New playlist name	Namn på ny spellista
+Next	Nästa
+No albums yet	Inga album ännu
+No artists yet. Menu > Library > Rescan Library	Inga artister ännu. Meny > Bibliotek > Sök igenom biblioteket
+No favorites yet. Press Y on a track.	Inga favoriter ännu. Tryck Y på ett spår.
+No folders or audio files here	Inga mappar eller ljudfiler här
+No music in this folder	Ingen musik i den här mappen
+No tracks. Menu > Library > Rescan Library	Inga spår. Meny > Bibliotek > Sök igenom biblioteket
+Nothing here yet	Inget här ännu
+Nothing playing	Inget spelas
+Nothing to add	Inget att lägga till
+Off	Av
+On	På
+One	Ett
+Oscilloscope	Oscilloskop
+Play / Pause	Spela / Paus
+Play	Spela
+Playback and display	Uppspelning och skärm
+Playing on the speakers	Spelar på högtalarna
+Playlists folder changed	Spellistmappen ändrad
+Playlists folder	Spellistmapp
+Playlists	Spellistor
+Pop	Pop
+Preset:	Förinställning:
+Previous	Föregående
+Queue	Kö
+Random	Slumpa
+Re-reading every file	Läser om alla filer
+Removed from Favorites	Borttagen från Favoriter
+Rename playlist	Byt namn på spellista
+Renamed	Namnet ändrat
+Repeat Mode	Upprepningsläge
+Rescan Library	Sök igenom biblioteket
+Rescan library	Sök igenom biblioteket
+Reset	Återställ
+Right stick = volume	Höger spak = volym
+Rock	Rock
+Save Preset	Spara förinställning
+Save as playlist	Spara som spellista
+Save preset to...	Spara förinställning som...
+Save queue as playlist	Spara kön som spellista
+Saved. Use Exit, then start DavMP3 again to apply	Sparat. Använd Avsluta och starta DavMP3 igen för att tillämpa
+Scan on start	Sök igenom vid start
+Scanning for new and changed files	Letar efter nya och ändrade filer
+Scanning new and changed files	Söker igenom nya och ändrade filer
+Scroll long titles	Rulla långa titlar
+Search artist, album or track	Sök artist, album eller spår
+Search	Sök
+Select	Välj
+Select+X rename   Select+Y delete	Select+X byt namn   Select+Y ta bort
+Select+Y remove	Select+Y ta bort
+Settings	Inställningar
+Shift	Shift
+SHIFT	SHIFT
+Shuffle	Slumpa
+Sleep Timer	Sovtimer
+Sleep timer in minutes	Sovtimer i minuter
+Sleep timer off	Sovtimer av
+Sleep timer turns display off	Sovtimern stänger av skärmen
+Sleep timer: end of track	Sovtimer: slutet av spåret
+Space	Blanksteg
+Speaker EQ preset	EQ-förinställning högtalare
+Speaker	Högtalare
+Speakers	Högtalare
+Spectrum	Spektrum
+Status	Status
+System	System
+The queue is empty	Kön är tom
+Theme	Tema
+Title	Titel
+Track #	Spårnr
+Treble	Diskant
+Turn display off when done	Stäng av skärmen när klart
+Turn timer off	Stäng av timern
+Up one level	En nivå upp
+Use a full path starting with /	Använd en fullständig sökväg som börjar med /
+VU Meter	VU-mätare
+Visualization	Visualisering
+Volume	Volym
+re-read every file	läs om alla filer
+this folder and subfolders	den här mappen och undermappar
+<Play Folder>	<Spela mapp>
+Language	Språk
+Auto	Auto
+15 min	15 min
+30 min	30 min
+45 min	45 min
+60 min	60 min
+90 min	90 min
+120 min	120 min
+Bluetooth headset buttons	Bluetooth-headsetknappar
+Music level	Musiknivå
+Muted	Ljud av
+Unmuted	Ljud på
+Dim Level	Dimningsnivå

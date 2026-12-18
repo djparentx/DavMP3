@@ -52,28 +52,42 @@ VisTap::Frame VisTap::snapshot() {
     uint32_t idx = (end + (uint32_t)i) % kVisFft;  // oldest..newest
     float w = 0.5f - 0.5f * std::cos(2.f * (float)M_PI * (float)i / (kVisFft - 1));
     a[(size_t)i] = ring_[idx] * w;
-    pl = std::max(pl, std::fabs(ringL_[idx]));
-    pr = std::max(pr, std::fabs(ringR_[idx]));
+    if (i >= kVisFft - 1024) {  // level meters keep the last ~23 ms
+      pl = std::max(pl, std::fabs(ringL_[idx]));
+      pr = std::max(pr, std::fabs(ringR_[idx]));
+    }
   }
   fft(a);
-  // Log-spaced bars from ~40 Hz to ~16 kHz.
-  const float hzPerBin = (float)kRate / kVisFft;
+  // Second, short FFT over the newest ~23 ms: quick response for the bars above ~250 Hz.
+  std::vector<std::complex<float>> s(kVisFftShort);
+  for (int i = 0; i < kVisFftShort; i++) {
+    uint32_t idx = (end + (uint32_t)(kVisFft - kVisFftShort + i)) % kVisFft;
+    float w = 0.5f - 0.5f * std::cos(2.f * (float)M_PI * (float)i / (kVisFftShort - 1));
+    s[(size_t)i] = ring_[idx] * w;
+  }
+  fft(s);
+  // Log-spaced bars from ~40 Hz to ~16 kHz. Bars below 250 Hz read the long FFT (10.8 Hz bins keep the
+  // bass bars apart), the others the short one (43 Hz bins, 23 ms window).
   for (int b = 0; b < kVisBars; b++) {
     float lo = 40.f * std::pow(16000.f / 40.f, (float)b / kVisBars);
     float hi = 40.f * std::pow(16000.f / 40.f, (float)(b + 1) / kVisBars);
+    const bool longWin = lo < 250.f;
+    const std::vector<std::complex<float>>& sp = longWin ? a : s;
+    const int n = longWin ? kVisFft : kVisFftShort;
+    const float hzPerBin = (float)kRate / (float)n;
     int i0 = std::max(1, (int)(lo / hzPerBin)), i1 = std::max(i0 + 1, (int)(hi / hzPerBin));
     float m = 0;
-    for (int i = i0; i < i1 && i < kVisFft / 2; i++) m = std::max(m, std::abs(a[(size_t)i]));
-    float db = 20.f * std::log10(m / (kVisFft / 4.f) + 1e-6f);  // 0 dB = full scale sine
+    for (int i = i0; i < i1 && i < n / 2; i++) m = std::max(m, std::abs(sp[(size_t)i]));
+    float db = 20.f * std::log10(m / (n / 4.f) + 1e-6f);  // 0 dB = full scale sine
     float v = std::max(0.f, std::min(1.f, (db + 70.f) / 70.f));
-    // fast attack, slow release
-    smooth_[(size_t)b] = v > smooth_[(size_t)b] ? v : smooth_[(size_t)b] * 0.85f + v * 0.15f;
+    // fast attack, quick release
+    smooth_[(size_t)b] = v > smooth_[(size_t)b] ? v : smooth_[(size_t)b] * 0.70f + v * 0.30f;
     f.bars[(size_t)b] = (uint8_t)(smooth_[(size_t)b] * 255.f);
   }
   f.left = (uint8_t)(std::min(1.f, pl) * 255.f);
   f.right = (uint8_t)(std::min(1.f, pr) * 255.f);
   for (int i = 0; i < 64; i++) {
-    uint32_t idx = (end + (uint32_t)(i * (kVisFft / 64))) % kVisFft;
+    uint32_t idx = (end + (uint32_t)(kVisFft - 1024 + i * (1024 / 64))) % kVisFft;
     f.scope[(size_t)i] = (int8_t)(std::max(-1.f, std::min(1.f, ring_[idx])) * 127.f);
   }
   return f;

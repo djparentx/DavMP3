@@ -1,11 +1,13 @@
 #include "common/util.h"
 
 #include <fcntl.h>
+#include <atomic>
 #include <sys/stat.h>
 #include <unistd.h>
 
 #include <algorithm>
 #include <chrono>
+#include <atomic>
 #include <cstdarg>
 #include <cerrno>
 #include <cstdio>
@@ -195,14 +197,28 @@ bool Ini::getBool(const std::string& k, bool def) const {
 // ---- logging ----
 static FILE* g_log = nullptr;
 static std::mutex g_logMu;
+static std::string g_logPath;
+static std::atomic<bool> g_logOn{false};  // logging is off until switched on
 
 void logOpen(const std::string& file) {
   std::lock_guard<std::mutex> l(g_logMu);
   if (g_log) fclose(g_log);
-  g_log = fopen(file.c_str(), "a");
+  g_log = nullptr;
+  g_logPath = file;
+  if (g_logOn) g_log = fopen(file.c_str(), "a");
 }
 
+void logEnable(bool on) {
+  std::lock_guard<std::mutex> l(g_logMu);
+  g_logOn = on;
+  if (on && !g_log && !g_logPath.empty()) g_log = fopen(g_logPath.c_str(), "a");
+  if (!on && g_log) { fclose(g_log); g_log = nullptr; }
+}
+
+bool logEnabled() { return g_logOn; }
+
 void logf(const char* fmt, ...) {
+  if (!g_logOn) return;
   char msg[1024];
   va_list ap;
   va_start(ap, fmt);
@@ -247,6 +263,27 @@ bool screenOn() {
   FILE* f = fopen((dir + "/brightness").c_str(), "w");
   if (!f) return false;
   fputs(trim(prev).c_str(), f);
+  fclose(f);
+  return true;
+}
+
+bool dimBacklight(std::string& original, int byPercent) {
+  std::string path = backlightDir() + "/brightness", cur;
+  if (!readFile(path, cur)) return false;
+  int v = atoi(trim(cur).c_str());
+  if (v <= 1) return false;  // already off or at the lowest level
+  FILE* f = fopen(path.c_str(), "w");
+  if (!f) return false;
+  fputs(std::to_string(std::max(1, v * (100 - std::max(0, std::min(95, byPercent))) / 100)).c_str(), f);
+  fclose(f);
+  original = std::to_string(v);
+  return true;
+}
+
+bool restoreBacklight(const std::string& original) {
+  FILE* f = fopen((backlightDir() + "/brightness").c_str(), "w");
+  if (!f) return false;
+  fputs(original.c_str(), f);
   fclose(f);
   return true;
 }

@@ -24,24 +24,57 @@ struct R {
 
 // Colours sampled from the four mockup PNGs.
 namespace theme {
-constexpr Col bg{90, 91, 94};          // main background
-constexpr Col bgPanel{73, 74, 77};     // list / queue panel
-constexpr Col bgDeep{44, 45, 48};      // menu popup
-constexpr Col footer{55, 55, 57};
-constexpr Col accent{62, 154, 247};    // header line, progress, spectrum
-constexpr Col sel{50, 132, 250};       // selected row
-constexpr Col selText{255, 255, 255};
-constexpr Col text{248, 248, 248};
-constexpr Col textDim{190, 192, 200};
-constexpr Col artist{96, 156, 227};
-constexpr Col btnFill{59, 60, 63};
-constexpr Col btnBorder{194, 198, 213};
-constexpr Col track{183, 184, 189};    // progress track
-constexpr Col line{159, 163, 176};
-constexpr Col sliderTrack{30, 31, 34};
+// Colours in use. Reassigned by apply(); everything reads these by name.
+inline Col bg{90, 91, 94};          // main background
+inline Col bgPanel{73, 74, 77};     // list / queue panel
+inline Col bgDeep{44, 45, 48};      // menu popup
+inline Col footer{55, 55, 57};
+inline Col accent{62, 154, 247};    // header line, progress, spectrum
+inline Col sel{50, 132, 250};       // selected row
+inline Col selText{255, 255, 255};
+inline Col text{248, 248, 248};
+inline Col textDim{190, 192, 200};
+inline Col artist{96, 156, 227};
+inline Col btnFill{59, 60, 63};
+inline Col btnBorder{194, 198, 213};
+inline Col btnFocus{58, 74, 104};   // focused button / highlighted queue entry fill
+inline Col playRow{58, 78, 118};    // row of the track that is playing
+inline Col track{183, 184, 189};    // progress track
+inline Col line{159, 163, 176};
+inline Col sliderTrack{30, 31, 34};
+inline Col knob{228, 232, 242};     // EQ / volume slider knob
+inline Col knobBorder{215, 220, 232};
+inline Col popupBorder{205, 208, 218};
+inline Col field{20, 21, 24};       // text entry box
+
+// 0 = Default (grey), 1 = Dark (black), 2 = Light (off-white)
+inline void apply(int id) {
+  if (id == 1) {
+    bg = {0, 0, 0};            bgPanel = {18, 18, 20};     bgDeep = {10, 10, 12};     footer = {12, 12, 14};
+    accent = {62, 154, 247};   sel = {50, 132, 250};       selText = {255, 255, 255};
+    text = {240, 240, 240};    textDim = {165, 168, 176};  artist = {110, 170, 240};
+    btnFill = {24, 24, 27};    btnBorder = {120, 124, 138}; btnFocus = {30, 46, 78};  playRow = {26, 44, 80};
+    track = {70, 72, 78};      line = {80, 84, 96};        sliderTrack = {40, 41, 46};
+    knob = {228, 232, 242};    knobBorder = {215, 220, 232}; popupBorder = {120, 124, 138}; field = {18, 18, 20};
+  } else if (id == 2) {
+    bg = {238, 236, 230};      bgPanel = {226, 224, 218};  bgDeep = {246, 245, 240};  footer = {222, 220, 214};
+    accent = {30, 110, 215};   sel = {40, 120, 225};       selText = {255, 255, 255};
+    text = {28, 30, 36};       textDim = {96, 100, 110};   artist = {30, 100, 190};
+    btnFill = {250, 249, 245}; btnBorder = {120, 124, 138}; btnFocus = {206, 224, 250}; playRow = {198, 216, 244};
+    track = {200, 198, 192};   line = {150, 152, 160};     sliderTrack = {205, 203, 197};
+    knob = {255, 255, 255};    knobBorder = {100, 104, 116}; popupBorder = {120, 124, 138}; field = {255, 255, 255};
+  } else {
+    bg = {90, 91, 94};         bgPanel = {73, 74, 77};     bgDeep = {44, 45, 48};     footer = {55, 55, 57};
+    accent = {62, 154, 247};   sel = {50, 132, 250};       selText = {255, 255, 255};
+    text = {248, 248, 248};    textDim = {190, 192, 200};  artist = {96, 156, 227};
+    btnFill = {59, 60, 63};    btnBorder = {194, 198, 213}; btnFocus = {58, 74, 104}; playRow = {58, 78, 118};
+    track = {183, 184, 189};   line = {159, 163, 176};     sliderTrack = {30, 31, 34};
+    knob = {228, 232, 242};    knobBorder = {215, 220, 232}; popupBorder = {205, 208, 218}; field = {20, 21, 24};
+  }
+}
 }  // namespace theme
 
-enum class Font { Title, Pixel, PixelSmall, Body, List, BodyBold, Small, Time };
+enum class Font { Title, Pixel, PixelSmall, Body, List, BodyBold, Small, Time, Batt, BattSmall };
 
 class Gfx {
  public:
@@ -71,6 +104,7 @@ class Gfx {
   int textRight(const std::string& t, int xr, int y, Font f, Col c);
   int textCenter(const std::string& t, int xc, int y, Font f, Col c);
   int textW(const std::string& t, Font f);
+  int textMarquee(const std::string& t, int x, int y, Font f, Col c, int maxW, int64_t sinceMs);
   int fontH(Font f);
   std::string fit(const std::string& t, Font f, int maxW);  // adds "..." when too wide
 
@@ -80,7 +114,10 @@ class Gfx {
   void unclip() { SDL_RenderSetClipRect(r_, nullptr); }
 
  private:
-  TTF_Font* font(Font f);
+  TTF_Font* font(Font f);                          // primary face of a role
+  TTF_Font* face(Font f, int idx);                 // 0 primary, 1 M PLUS, 2 Korean, 3 Simplified, 4 Traditional
+  TTF_Font* pick(const std::string& t, Font f);    // first face that has every glyph of t
+  std::map<std::pair<int, std::string>, int> pick_;
   struct Key {
     std::string t; int f; uint32_t c;
     bool operator<(const Key& o) const { return std::tie(f, c, t) < std::tie(o.f, o.c, o.t); }
@@ -95,7 +132,7 @@ class Gfx {
 
 enum class Icon {
   Note, Speaker, Headphones, Prev, Next, Play, Pause, Folder, List, Gear, Eq, Shuffle, Repeat, Clock, Gapless,
-  Crossfade, Bars, Library, Minimize, Exit, Heart, Search, Disc
+  Crossfade, Bars, Library, Minimize, Exit, Heart, Search, Disc, Up, Mute
 };
 void drawIcon(Gfx& g, Icon ic, R box, Col c);
 void drawButtonGlyph(Gfx& g, const std::string& letter, int cx, int cy, int radius);  // A/B/X/Y circle

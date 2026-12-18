@@ -19,31 +19,39 @@
 namespace dav {
 
 // ---- input ----
-enum class Act { None, Up, Down, Left, Right, Confirm, Back, Fav, Random, Menu, Vis, PlayPause, Exit, L1, R1, SelX, SelY };
+enum class Act { None, Up, Down, Left, Right, Confirm, Back, Fav, Random, Menu, Vis, PlayPause, Exit, L1, R1, SelX, SelY, StickVol, StickSeek, Mute };
 struct InputEvent {
   Act a = Act::None;
   int repeats = 0;  // 0 = first press, n = nth auto-repeat while held
+  int dir = 0;      // StickVol/StickSeek: -1 = up/left, +1 = down/right
 };
 
 class Controls {
  public:
-  void load(const std::string& cfgPath, bool invertAB);
+  // pads: (name, GUID) of the opened joysticks, used to find this device in es_input.cfg
+  void load(const std::string& cfgPath, bool invertAB, const std::vector<std::pair<std::string, std::string>>& pads = {});
   void translate(const SDL_Event& e, std::vector<InputEvent>& out);
   void tick(int64_t nowMs, std::vector<InputEvent>& out);  // key repeat
   std::string label(Act a) const;                            // "A", "B", "X", "Y"
-  bool l1r1Tracks = false;
+  bool l1r1Tracks = true;
+  bool stickVolume = true, stickSeek = true;  // right stick up/down = volume, left stick left/right = seek
+  void chordUsed() { r3Used_ = true; }  // Power was pressed while R3 was held: that was the chord, not a mute
   bool fnHeld() const { return fn_; }  // Fn or R3: the hotkey chord used with Power
   bool locked = false;                 // screen off: ignore every button
 
  private:
   void press(Act a, int64_t now, std::vector<InputEvent>& out);
   void release(Act a);
-  bool select_ = false, selectUsed_ = false, fn_ = false;
+  bool select_ = false, selectUsed_ = false, fn_ = false, r3Down_ = false, r3Used_ = false;
   std::map<int, std::string> joy_;       // button index -> name
   std::map<int, std::string> keys_;      // SDL keycode -> name
   std::map<std::string, int> names_;
   bool invert_ = false;
   Act held_ = Act::None;
+  int axLX_ = 0, axRY_ = 3;               // SDL axis numbers (override in controls.cfg: axis_lx, axis_ry)
+  struct Stick { int dir = 0, rep = 0; int64_t since = 0, last = 0; } svol_, sseek_;  // tap, then repeat like the D-pad
+  void stickStep(Stick& s, int dir, Act act, int64_t now, std::vector<InputEvent>& out);
+  void stickTick(Stick& s, Act act, int64_t now, std::vector<InputEvent>& out);
   int64_t heldSince_ = 0, lastRepeat_ = 0;
   int repeatCount_ = 0;
   Act fromName(const std::string& n) const;
@@ -55,10 +63,12 @@ struct Status {
   std::string state = "stopped", repeat = "off", preset = "Flat", spk = "Flat", hp = "Flat", route = "spk", sleep = "off",
               uri;
   int64_t pos = 0, dur = 0;
-  int idx = -1, qlen = 0, xf = 0, vol = -1;
+  int idx = -1, qlen = 0, xf = 0, vol = -1, level = 100;
+  bool mute = false;
   uint32_t qver = 0;
   bool shuffle = false, gapless = true, eq = false, sleepDisp = false;
-  float gains[5] = {0, 0, 0, 0, 0};
+  float gains[10] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+  int bands = 5;  // 5 or 10 band equalizer
 };
 struct QRow {
   std::string path, title, artist, album;
@@ -97,7 +107,12 @@ class App {
   bool init(const Options& o);
   int run();
   void quit() { quit_ = true; }
+  void exitAndStop() { cmd("STOP"); cmd("QUIT"); stopped_ = true; quit_ = true; }  // real Exit: exit code 10 tells the launcher
   void poll_now() { poll(true); }
+  int dimPercent = 95;  // dim_level in settings.ini (10..95): the screen dims BY this percent
+  int dimSecs = 0;  // "Dim" in the main menu: 0 = off, else seconds without input before the backlight halves
+  void noteInput();  // any button, stick or Power press: wakes a dimmed screen and restarts the idle timer
+  void noteVolumeSet() { volSetAt_ = nowMs(); }  // the app itself changed the volume: no "outside change" toast
 
   // services used by screens
   Gfx gfx;
@@ -111,9 +126,11 @@ class App {
   VisData vis;
   bool demo = false;
 
+  // While a button press is being handled, screen changes are queued and applied afterwards, so a screen
+  // is never destroyed while its own callback is still running.
   void push(std::unique_ptr<Screen> s);
   void pop();
-  void popToRoot() { while (stack_.size() > 1) stack_.pop_back(); epoch++; }
+  void popToRoot();
   uint32_t epoch = 0;  // bumps on every push/pop so list screens can refresh themselves
   Screen* top() { return stack_.empty() ? nullptr : stack_.back().get(); }
   void toast(const std::string& msg);
@@ -161,7 +178,9 @@ class App {
   SDL_Window* win_ = nullptr;
   SDL_Renderer* ren_ = nullptr;
   std::vector<std::unique_ptr<Screen>> stack_;
-  bool quit_ = false;
+  bool dispatching_ = false;
+  std::vector<std::function<void()>> pendingOps_;
+  bool quit_ = false, stopped_ = false;
   int64_t lastPoll_ = 0, lastVisPoll_ = 0, lastPollPos_ = 0;
   std::string toast_;
   int64_t toastUntil_ = 0;
@@ -189,6 +208,11 @@ class App {
   std::string pendingKey_;
   PowerWatcher power_;
   int64_t lastLockSync_ = 0;
+  bool dimmed_ = false;
+  std::string dimOrig_;
+  int64_t lastInput_ = 0;
+  int prevVol_ = -1, stickVolTarget_ = -1;  // volume seen last poll; where the stick last set it
+  int64_t volSetAt_ = 0, stickVolAt_ = 0;   // when the app last changed the volume itself
   int batPct_ = -1;
   bool batCharging_ = false;
   int64_t batRead_ = 0;
@@ -199,12 +223,14 @@ class App {
 std::unique_ptr<Screen> makeNowPlaying();
 std::unique_ptr<Screen> makeMainMenu();
 std::unique_ptr<Screen> makeEqualizer();
+std::unique_ptr<Screen> makeSavePresetPopup(App& a);
 std::unique_ptr<Screen> makeQueueScreen();
 std::unique_ptr<Screen> makeVisualizer();
 std::unique_ptr<Screen> makeLibraryRoot();
 std::unique_ptr<Screen> makeFolders(const std::string& dir);
 std::unique_ptr<Screen> makeSettings();
 std::unique_ptr<Screen> makeSleepTimer();
+std::unique_ptr<Screen> makeVolume();
 std::unique_ptr<Screen> makePlaylistsScreen();
 std::unique_ptr<Screen> makeSearch();
 std::unique_ptr<Screen> makeTextInput(const std::string& title, const std::string& initial, bool digitsOnly,

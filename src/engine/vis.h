@@ -8,7 +8,8 @@
 namespace dav {
 
 constexpr int kVisBars = 32;
-constexpr int kVisFft = 1024;
+constexpr int kVisFft = 4096;       // long window: bass bars
+constexpr int kVisFftShort = 1024;  // short window: everything above ~250 Hz
 
 class VisTap {
  public:

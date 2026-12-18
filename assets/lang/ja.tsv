@@ -1,0 +1,212 @@
+# DavMP3 translation: English text <TAB> translation. {1} {2} are filled in by the program.
+{1} min	{1}分
+{1} s	{1}秒
+{1} Tracks	{1}曲
+{1} tracks	{1}曲
+{1} albums, {2} tracks	アルバム{1}枚、{2}曲
+{1} bands	{1}バンド
+{1} min left	残り{1}分
+{1} minutes	{1}分
+Sleep timer: {1}	スリープタイマー: {1}
+L1/R1 sort: {1}	L1/R1 並べ替え: {1}
+Sort: {1}	並べ替え: {1}
+Save to Custom {1}	カスタム{1}に保存
+Saved to Custom {1}	カスタム{1}に保存しました
+Added {1} to {2}	{1}曲を{2}に追加しました
+Saved playlist {1}	プレイリスト{1}を保存しました
+Removed from {1}	{1}から削除しました
+Add {1} track to...	{1}曲をプレイリストに追加...
+Add {1} tracks to...	{1}曲をプレイリストに追加...
+Search: {1}	検索: {1}
+No matches for "{1}"	「{1}」に一致する曲はありません
+Cannot open {1}	{1}を開けません
+Playing {1} tracks	{1}曲を再生中
+Playing: {1}	再生中: {1}
+Delete playlist "{1}"?	プレイリスト「{1}」を削除しますか?
+Volume {1}%	音量 {1}%
+Scanning {1}	{1}をスキャン中
+Repeat: {1}	リピート: {1}
+EQ: {1}	EQ: {1}
+{1} type   {2} delete   {3} space   Start OK   {4} cancel	{1} 入力   {2} 削除   {3} スペース   Start OK   {4} キャンセル
+{1} Yes	{1} はい
+{1} No	{1} いいえ
+Auto ({1})	自動 ({1})
+Playlist	プレイリスト
+track	曲
+active now	使用中
++ New playlist from queue	+ キューから新規プレイリスト
++ New playlist...	+ 新規プレイリスト...
+.. (up one level)	.. (1つ上へ)
+About	このアプリについて
+Add to playlist	プレイリストに追加
+Added to Favorites	お気に入りに追加しました
+Album	アルバム
+Albums	アルバム
+All Tracks	すべての曲
+All	すべて
+Already at the top folder	すでに最上位のフォルダです
+Artist	アーティスト
+Artists	アーティスト
+Audio Output	音声出力
+Audio device (ALSA)	オーディオデバイス (ALSA)
+Audio	オーディオ
+Auto (follow system)	自動 (システムに従う)
+Back	戻る
+Bars	バー
+Bass	低音
+Cancel	キャンセル
+Change Preset	プリセット変更
+Charging	充電中
+Classical	クラシック
+Clear the whole queue?	キューをすべて消去しますか?
+Close Playlist	プレイリストを閉じる
+Controls	操作
+Could not delete	削除できません
+Could not rename	名前を変更できません
+Could not write Favorites.m3u8	Favorites.m3u8を書き込めません
+Could not write the playlist	プレイリストを書き込めません
+Crossfade	クロスフェード
+Custom	カスタム
+Custom 1	カスタム1
+Custom 2	カスタム2
+Custom duration...	時間を指定...
+Dark	ダーク
+Default	デフォルト
+Del	削除
+Deleted	削除しました
+Dim	減光
+EQ is off. Turn it on in Menu > Equalizer	EQはオフです。メニュー > イコライザーでオンにします
+Empty playlist	空のプレイリスト
+End of current track	現在の曲の終わり
+End of track	曲の終わり
+Enter 1 to 1440 minutes	1〜1440分で入力してください
+Equalizer bands	イコライザーのバンド数
+Equalizer	イコライザー
+Exit	終了
+Favorite	お気に入り
+Favorites	お気に入り
+Flat	フラット
+Folders	フォルダ
+Full Rescan	完全再スキャン
+Full rescan	完全再スキャン
+Gapless Playback	ギャップレス再生
+Headphone EQ preset	ヘッドホンのEQプリセット
+Headphones detected	ヘッドホンを検出しました
+Headphones	ヘッドホン
+High Mid	中高音
+Invalid name	無効な名前です
+Jazz	ジャズ
+L1 move   Select+Y remove   Select+X clear	L1 移動   Select+Y 削除   Select+X 全消去
+L1/R1 = Previous/Next	L1/R1 = 前へ/次へ
+Left stick = seek	左スティック = シーク
+Left/Right change   B close	左右 変更   B 閉じる
+Left/Right: style    Select or B: back	左右: スタイル    Select または B: 戻る
+Library	ライブラリ
+Light	ライト
+Logging off	ログ オフ
+Logging on	ログ オン
+Logging	ログ
+Low Mid	中低音
+Main Menu	メインメニュー
+Manual	手動
+Menu	メニュー
+Mid	中音
+Minimize	最小化
+Moving: Up/Down, A to drop	移動中: 上下、Aで置く
+Music folder set; scanning	音楽フォルダを設定しました。スキャン中
+Music folder	音楽フォルダ
+New playlist name	新しいプレイリスト名
+Next	次へ
+No albums yet	アルバムはまだありません
+No artists yet. Menu > Library > Rescan Library	アーティストはまだありません。メニュー > ライブラリ > ライブラリを再スキャン
+No favorites yet. Press Y on a track.	お気に入りはまだありません。曲でYを押してください
+No folders or audio files here	フォルダも音声ファイルもありません
+No music in this folder	このフォルダに音楽はありません
+No tracks. Menu > Library > Rescan Library	曲がありません。メニュー > ライブラリ > ライブラリを再スキャン
+Nothing here yet	まだ何もありません
+Nothing playing	再生中の曲はありません
+Nothing to add	追加する曲がありません
+Off	オフ
+On	オン
+One	1曲
+Oscilloscope	オシロスコープ
+Play / Pause	再生 / 一時停止
+Play	再生
+Playback and display	再生と表示
+Playing on the speakers	スピーカーで再生中
+Playlists folder changed	プレイリストフォルダを変更しました
+Playlists folder	プレイリストフォルダ
+Playlists	プレイリスト
+Pop	ポップ
+Preset:	プリセット:
+Previous	前へ
+Queue	キュー
+Random	ランダム
+Re-reading every file	すべてのファイルを再読み込み中
+Removed from Favorites	お気に入りから削除しました
+Rename playlist	プレイリスト名を変更
+Renamed	名前を変更しました
+Repeat Mode	リピートモード
+Rescan Library	ライブラリを再スキャン
+Rescan library	ライブラリを再スキャン
+Reset	リセット
+Right stick = volume	右スティック = 音量
+Rock	ロック
+Save Preset	プリセットを保存
+Save as playlist	プレイリストとして保存
+Save preset to...	プリセットの保存先...
+Save queue as playlist	キューをプレイリストとして保存
+Saved. Use Exit, then start DavMP3 again to apply	保存しました。終了してDavMP3を再起動すると反映されます
+Scan on start	起動時にスキャン
+Scanning for new and changed files	新規・変更ファイルを検索中
+Scanning new and changed files	新規・変更ファイルをスキャン中
+Scroll long titles	長いタイトルをスクロール
+Search artist, album or track	アーティスト、アルバム、曲を検索
+Search	検索
+Select	選択
+Select+X rename   Select+Y delete	Select+X 名前変更   Select+Y 削除
+Select+Y remove	Select+Y 削除
+Settings	設定
+Shift	Shift
+SHIFT	SHIFT
+Shuffle	シャッフル
+Sleep Timer	スリープタイマー
+Sleep timer in minutes	スリープタイマー (分)
+Sleep timer off	スリープタイマー オフ
+Sleep timer turns display off	スリープタイマーで画面を消す
+Sleep timer: end of track	スリープタイマー: 曲の終わり
+Space	スペース
+Speaker EQ preset	スピーカーのEQプリセット
+Speaker	スピーカー
+Speakers	スピーカー
+Spectrum	スペクトラム
+Status	状態
+System	システム
+The queue is empty	キューは空です
+Theme	テーマ
+Title	タイトル
+Track #	トラック番号
+Treble	高音
+Turn display off when done	終了時に画面を消す
+Turn timer off	タイマーを切る
+Up one level	1つ上へ
+Use a full path starting with /	/ で始まる完全なパスを入力してください
+VU Meter	VUメーター
+Visualization	ビジュアライゼーション
+Volume	音量
+re-read every file	すべてのファイルを再読み込み
+this folder and subfolders	このフォルダとサブフォルダ
+<Play Folder>	<フォルダを再生>
+Language	言語
+Auto	自動
+15 min	15分
+30 min	30分
+45 min	45分
+60 min	60分
+90 min	90分
+120 min	120分
+Bluetooth headset buttons	Bluetoothヘッドセットのボタン
+Music level	ミュージックレベル
+Muted	ミュート
+Unmuted	ミュート解除
+Dim Level	減光レベル

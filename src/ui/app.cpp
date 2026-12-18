@@ -1,6 +1,7 @@
 #include "ui/app.h"
 
 #include <algorithm>
+#include "common/i18n.h"
 #include <cmath>
 #include <cstdlib>
 #include <unistd.h>
@@ -34,6 +35,7 @@ bool esInvertButtons() {
 
 App::~App() {
   power_.stop();  // hand the Power button back to ogage
+  if (dimmed_) restoreBacklight(dimOrig_);
   if (controls.locked) screenOn();
   logf("davmp3 exit");
   artQuit_ = true;
@@ -86,8 +88,23 @@ bool App::init(const Options& o) {
   }
 
   settings.load(dataDir() + "/settings.ini");
-  controls.load(dataDir() + "/controls.cfg", esInvertButtons());
-  controls.l1r1Tracks = settings.getBool("l1r1_tracks", false);
+  logEnable(settings.getBool("logging", false));
+  std::vector<std::pair<std::string, std::string>> pads;
+  for (int i = 0; i < SDL_NumJoysticks(); i++) {
+    char guid[64] = {0};
+    SDL_JoystickGetGUIDString(SDL_JoystickGetDeviceGUID(i), guid, sizeof guid);
+    pads.push_back({SDL_JoystickNameForIndex(i) ? SDL_JoystickNameForIndex(i) : "", guid});
+  }
+  controls.load(dataDir() + "/controls.cfg", esInvertButtons(), pads);
+  controls.l1r1Tracks = settings.getBool("l1r1_tracks", true);
+  controls.stickVolume = settings.getBool("stick_volume", true);
+  theme::apply(settings.getInt("theme", 0));
+  i18n::setLanguage(settings.get("language", "auto"), assetDir());
+  dimSecs = settings.getInt("dim_seconds", 0);
+  dimPercent = std::max(10, std::min(95, settings.getInt("dim_level", 95)));
+  if (!settings.has("dim_level")) { settings.set("dim_level", "95"); saveSettings(); }  // make the setting visible in settings.ini
+  lastInput_ = nowMs();
+  controls.stickSeek = settings.getBool("stick_seek", true);
   for (int i = 0; i < SDL_NumJoysticks(); i++) SDL_JoystickOpen(i);
 
   if (demo) {
@@ -152,17 +169,22 @@ void App::poll(bool force) {
   st.hp = str("hp", "Flat");
   st.route = str("route", "spk");
   st.vol = (int)num("vol", -1);
+  st.level = (int)num("lvl", 100);
+  st.mute = num("mute", 0);
+  if (st.vol >= 0 && prevVol_ >= 0 && st.vol != prevVol_ && nowMs() - volSetAt_ > 600) toast(i18n::f("Volume {1}%", {std::to_string(st.vol)}));  // changed by the volume keys
+  prevVol_ = st.vol;
   st.sleep = str("sleep", "off");
   st.sleepDisp = num("sleepdisp", 0);
   st.uri = str("uri", "");
   auto g = split(str("gains", "0,0,0,0,0"), ',');
-  for (int i = 0; i < 5 && i < (int)g.size(); i++) st.gains[i] = (float)atof(g[(size_t)i].c_str());
+  st.bands = num("bands", 5) == 10 ? 10 : 5;
+  for (int i = 0; i < 10; i++) st.gains[i] = i < (int)g.size() ? (float)atof(g[(size_t)i].c_str()) : 0.f;
   if (qv != st.qver || (st.qlen != (int)queue.size())) {
     st.qver = qv;
     refreshQueue();
   }
   Screen* t = top();
-  if (t && t->wantsVis() && now - lastVisPoll_ >= 50) {
+  if (t && t->wantsVis() && now - lastVisPoll_ >= 33) {
     lastVisPoll_ = now;
     std::vector<std::string> vl;
     if (cmd("VIS", &vl) && !vl.empty()) {
@@ -248,7 +270,7 @@ std::string App::trackAlbum() {
 
 std::string App::scanLabel() {
   if (!scanning_) return "";
-  return "Scanning " + std::to_string(scanDone_.load()) + "/" + std::to_string(scanTotal_.load());
+  return i18n::f("Scanning {1}", {std::to_string(scanDone_.load()) + "/" + std::to_string(scanTotal_.load())});
 }
 
 // ---------------------------------------------------------------- scan
@@ -273,11 +295,28 @@ void App::startScan(bool full) {
 // ---------------------------------------------------------------- screens / input
 
 void App::push(std::unique_ptr<Screen> s) {
+  if (dispatching_) {
+    auto h = std::make_shared<std::unique_ptr<Screen>>(std::move(s));
+    pendingOps_.push_back([this, h] { stack_.push_back(std::move(*h)); epoch++; });
+    return;
+  }
   stack_.push_back(std::move(s));
   epoch++;
 }
 void App::pop() {
+  if (dispatching_) {
+    pendingOps_.push_back([this] { pop(); });
+    return;
+  }
   if (stack_.size() > 1) stack_.pop_back();
+  epoch++;
+}
+void App::popToRoot() {
+  if (dispatching_) {
+    pendingOps_.push_back([this] { popToRoot(); });
+    return;
+  }
+  while (stack_.size() > 1) stack_.pop_back();
   epoch++;
 }
 void App::toast(const std::string& m) {
@@ -287,9 +326,34 @@ void App::toast(const std::string& m) {
 
 void App::handleInput(const InputEvent& e) {
   if (e.a == Act::Exit) {
-    cmd("STOP");  // Exit stops the music; Minimize (in the menu) keeps it playing
-    cmd("QUIT");
-    quit_ = true;
+    exitAndStop();  // Exit stops the music; Minimize (in the menu) keeps it playing
+    return;
+  }
+  if (e.a == Act::Mute) {
+    cmd("MUTE\ttoggle");
+    st.mute = !st.mute;
+    toast(st.mute ? "Muted" : "Unmuted");
+    return;
+  }
+  if (e.a == Act::StickVol) {  // right stick up = louder
+    // Step from the value the stick set last (the engine reads back a rounded value, which made down steps jump)
+    int64_t now = nowMs();
+    int base = stickVolTarget_ >= 0 && now - stickVolAt_ < 1500 ? stickVolTarget_ : st.vol;
+    if (base >= 0) {
+      int v = std::max(0, std::min(100, base - e.dir));
+      stickVolTarget_ = v;
+      stickVolAt_ = now;
+      noteVolumeSet();
+      cmd("VOL\t" + std::to_string(v));
+      st.vol = v;
+      toast(i18n::f("Volume {1}%", {std::to_string(v)}));
+    }
+    return;
+  }
+  if (e.a == Act::StickSeek) {  // left stick left/right
+    int64_t step = e.repeats == 0 ? 5000 : std::min<int64_t>(60000, 3000 + (int64_t)e.repeats * 1500);  // same as the D-pad
+    cmd("SEEKREL\t" + std::to_string(e.dir * step));
+    poll(true);
     return;
   }
   if (e.a == Act::PlayPause) {
@@ -297,7 +361,22 @@ void App::handleInput(const InputEvent& e) {
     poll(true);
     return;
   }
-  if (Screen* t = top()) t->input(*this, e);
+  if (Screen* t = top()) {
+    dispatching_ = true;
+    t->input(*this, e);
+    dispatching_ = false;
+    auto ops = std::move(pendingOps_);  // apply screen changes now that the callback has returned
+    pendingOps_.clear();
+    for (auto& op : ops) op();
+  }
+}
+
+void App::noteInput() {
+  lastInput_ = nowMs();
+  if (dimmed_) {
+    restoreBacklight(dimOrig_);
+    dimmed_ = false;
+  }
 }
 
 int App::run() {
@@ -305,13 +384,19 @@ int App::run() {
   while (!quit_) {
     SDL_Event ev;
     std::vector<InputEvent> in;
+    bool touched = false;
     while (SDL_PollEvent(&ev)) {
+      if (ev.type == SDL_JOYBUTTONDOWN || ev.type == SDL_JOYHATMOTION || ev.type == SDL_KEYDOWN ||
+          (ev.type == SDL_JOYAXISMOTION && std::abs((int)ev.jaxis.value) > 13000)) touched = true;
       if (ev.type == SDL_QUIT) quit_ = true;
       else if (ev.type == SDL_JOYDEVICEADDED) SDL_JoystickOpen(ev.jdevice.which);
       else controls.translate(ev, in);
     }
     controls.tick(nowMs(), in);
+    if (touched || !in.empty()) noteInput();
     handlePower();
+    if (dimSecs > 0 && !dimmed_ && !controls.locked && nowMs() - lastInput_ > (int64_t)dimSecs * 1000)
+      dimmed_ = dimBacklight(dimOrig_, dimPercent);
     for (auto& e : in) handleInput(e);
     if (controls.locked) {  // screen is off: no drawing, slow polling
       SDL_Delay(120);
@@ -323,7 +408,7 @@ int App::run() {
     SDL_RenderPresent(ren_);
     SDL_Delay(6);
   }
-  return 0;
+  return stopped_ ? 10 : 0;  // 10 = Exit (music stopped, engine quitting), 0 = Minimize
 }
 
 void App::shellBackground(const std::string& c) {
@@ -338,7 +423,9 @@ void App::shellBackground(const std::string& c) {
 
 void App::handlePower() {
   int n = power_.takePresses();
+  if (n > 0) noteInput();  // a dimmed screen goes back to full brightness before Power turns it off
   for (int i = 0; i < n; i++) {
+    if (controls.fnHeld()) controls.chordUsed();
     if (controls.fnHeld()) {  // Fn + Power: shutdown dialog script, like ogage does
       logf("Fn+Power: running finish.sh");
       shellBackground("finish.sh");
@@ -367,7 +454,7 @@ void App::drawFrame() {
   if (!toast_.empty() && nowMs() < toastUntil_) {
     int w = gfx.textW(toast_, Font::Body) + gfx.px(60), h = gfx.px(76);
     R b{(gfx.W - w) / 2, gfx.H - gfx.px(200), w, h};
-    gfx.rrectBorder(b, gfx.px(16), gfx.px(3), theme::accent, Col{25, 26, 30, 240});
+    gfx.rrectBorder(b, gfx.px(16), gfx.px(3), theme::accent, Col{theme::bgDeep.r, theme::bgDeep.g, theme::bgDeep.b, 240});
     gfx.textCenter(toast_, b.cx(), b.y + (h - gfx.fontH(Font::Body)) / 2, Font::Body, theme::text);
   }
 }
@@ -496,18 +583,25 @@ int App::drawBattery(int xr) {
   if (demo) { batPct_ = 78; batCharging_ = false; }
   if (batPct_ < 0) return 0;
   std::string txt = std::to_string(batPct_) + "%";
-  Font f = gfx.dw < 1200 ? Font::Small : Font::Body;
+  Font f = gfx.dw < 1200 ? Font::BattSmall : Font::Batt;
   int tw = gfx.textW(txt, f);
-  gfx.textRight(txt, xr, gfx.px(20), f, theme::text);
+  gfx.textRight(txt, xr, gfx.px(gfx.dw < 1200 ? 28 : 26), f, theme::text);
   int bx = xr - tw - gfx.px(78), by = gfx.px(26), bw = gfx.px(62), bh = gfx.px(36);
   Col c = batPct_ < 20 ? Col{235, 85, 75} : batPct_ < 40 ? Col{240, 190, 70} : Col{90, 205, 110};
   gfx.rrectBorder({bx, by, bw, bh}, gfx.px(6), std::max(2, gfx.px(4)), theme::textDim, theme::bg);
   gfx.fill({bx + gfx.px(10), by + gfx.px(10), bw - gfx.px(20) < 0 ? 0 : (bw - gfx.px(20)) * std::max(2, batPct_) / 100, bh - gfx.px(20)}, c);
   gfx.fill({bx + bw, by + gfx.px(10), gfx.px(7), bh - gfx.px(20)}, theme::textDim);
-  if (batCharging_)
-    gfx.poly({{(float)bx + bw * 0.55f, (float)by - 1}, {(float)bx + bw * 0.25f, (float)by + bh * 0.55f}, {(float)bx + bw * 0.48f, (float)by + bh * 0.55f},
-              {(float)bx + bw * 0.4f, (float)by + bh + 1}, {(float)bx + bw * 0.78f, (float)by + bh * 0.4f}, {(float)bx + bw * 0.52f, (float)by + bh * 0.4f}},
-             Col{255, 245, 160});
+  if (batCharging_) {
+    // lightning bolt from the supplied SVG (viewBox 326.387 x 326.387), centred on the battery
+    static const float sv[6][2] = {{252.086f, 178.355f}, {171.154f, 144.27f}, {231.9f, 0.f},
+                                   {74.301f, 148.018f},  {155.236f, 182.104f}, {94.487f, 326.387f}};
+    const float s = (bh * 1.35f) / 326.387f, mx = (float)bx + bw / 2.f, my = (float)by + bh / 2.f;
+    SDL_FPoint p[6];
+    for (int i = 0; i < 6; i++) p[i] = {mx + (sv[i][0] - 163.2f) * s, my + (sv[i][1] - 163.2f) * s};
+    // gfx.poly() is a triangle fan (convex only); the bolt is concave, so it is drawn as four triangles
+    static const int tri[4][3] = {{2, 3, 1}, {3, 4, 1}, {1, 4, 0}, {4, 5, 0}};
+    for (auto& t : tri) gfx.poly({p[t[0]], p[t[1]], p[t[2]]}, Col{255, 214, 0});
+  }
   return xr - bx + gfx.px(26);
 }
 
@@ -520,12 +614,12 @@ void App::drawHeader() {
   if (!narrow) gfx.text("DavMP3", gfx.px(128), gfx.px(10), Font::Time, theme::text);
   int x = gfx.px((float)dw - 38);
   x -= drawBattery(x);
-  std::string rep = std::string("Repeat: ") + (st.repeat == "all" ? "All" : st.repeat == "one" ? "One" : "Off");
+  std::string rep = i18n::f("Repeat: {1}", {i18n::tr(st.repeat == "all" ? "All" : st.repeat == "one" ? "One" : "Off")});
   gfx.textRight(rep, x, ty, hf, theme::text);
   x -= gfx.textW(rep, hf) + gfx.px(30);
   gfx.fill({x, gfx.px(22), std::max(2, gfx.px(4)), gfx.px(46)}, theme::line);
   x -= gfx.px(30);
-  std::string eq = std::string("EQ: ") + (st.eq ? "On" : "Off");
+  std::string eq = i18n::f("EQ: {1}", {i18n::tr(st.eq ? "On" : "Off")});
   gfx.textRight(eq, x, ty, hf, st.eq ? theme::accent : theme::text);
   x -= gfx.textW(eq, hf) + gfx.px(30);
   gfx.fill({x, gfx.px(22), std::max(2, gfx.px(4)), gfx.px(46)}, theme::line);
@@ -534,12 +628,13 @@ void App::drawHeader() {
   for (int i = 4; i >= 0; i--) {
     int bh = gfx.px(14 + i * 8);
     R b{x - gfx.px(12), gfx.px(66) - bh, gfx.px(12), bh};
-    gfx.fill(b, i < filled ? theme::accent : Col{60, 90, 140});
+    gfx.fill(b, i < filled ? theme::accent : theme::btnFocus);
     x -= gfx.px(19);
   }
   x -= gfx.px(60);
+  if (st.mute) drawIcon(gfx, Icon::Mute, {x, gfx.px(22), gfx.px(48), gfx.px(46)}, Col{255, 96, 96});
   if (!narrow) {
-    drawIcon(gfx, st.route == "hp" ? Icon::Headphones : Icon::Speaker, {x, gfx.px(22), gfx.px(48), gfx.px(46)}, theme::textDim);
+    if (!st.mute) drawIcon(gfx, st.route == "hp" ? Icon::Headphones : Icon::Speaker, {x, gfx.px(22), gfx.px(48), gfx.px(46)}, theme::textDim);
     if (st.shuffle) drawIcon(gfx, Icon::Shuffle, {x - gfx.px(58), gfx.px(24), gfx.px(42), gfx.px(42)}, theme::accent);
   }
   std::string sl = scanLabel();
@@ -577,7 +672,7 @@ void App::drawChrome(const std::vector<Hint>& hints, bool) {
 
 void App::drawTransportButton(R r, Icon ic, const std::string& label, bool focused, bool active) {
   Col border = focused ? Col{120, 190, 255} : theme::btnBorder;
-  Col fillc = focused ? Col{58, 74, 104} : theme::btnFill;
+  Col fillc = focused ? theme::btnFocus : theme::btnFill;
   gfx.rrectBorder(r, gfx.px(18), std::max(2, gfx.px(focused ? 6 : 4)), border, fillc);
   int ih = (int)(r.h * 0.42f);
   Col ic_c = active ? theme::accent : theme::text;
@@ -587,7 +682,7 @@ void App::drawTransportButton(R r, Icon ic, const std::string& label, bool focus
 }
 
 void App::drawScrollbar(R t, int first, int visible, int total) {
-  gfx.rrect(t, gfx.px(6), Col{34, 35, 38});
+  gfx.rrect(t, gfx.px(6), theme::sliderTrack);
   if (total <= visible || total == 0) return;
   int th = std::max(gfx.px(30), t.h * visible / total);
   int ty = t.y + (t.h - th) * first / std::max(1, total - visible);
@@ -625,11 +720,12 @@ void App::drawVis(R b, const std::string& mode) {
   if (mode == "VU Meter") {
     gfx.fill(b, Col{34, 35, 38});
     for (int ch = 0; ch < 2; ch++) {
-      R m{b.x + gfx.px(20), b.y + b.h / 4 + ch * b.h / 2 - gfx.px(20), b.w - gfx.px(40), gfx.px(40)};
+      const int lab = gfx.px(64);  // label column: the letter sits clear of the bar
+      R m{b.x + lab, b.y + b.h / 4 + ch * b.h / 2 - gfx.px(20), b.w - lab - gfx.px(20), gfx.px(40)};
       gfx.fill(m, Col{20, 20, 22});
       int v = ch ? vis.right : vis.left;
       gfx.fill({m.x, m.y, m.w * v / 255, m.h}, v > 220 ? Col{240, 90, 80} : theme::accent);
-      gfx.text(ch ? "R" : "L", m.x - gfx.px(16), m.y, Font::Small, theme::textDim);
+      gfx.textCenter(ch ? "R" : "L", b.x + lab / 2, m.cy() - gfx.fontH(Font::Small) / 2, Font::Small, Col{190, 192, 200});
     }
     return;
   }
@@ -683,21 +779,27 @@ bool App::shootAll() {
     while (stack_.size() > 1) stack_.pop_back();
     loadDemoData();
   };
+  auto eqDemo = [&](int bands) {
+    reset();
+    st.eq = true;
+    st.preset = "Headphones";
+    st.bands = bands;
+    static const float g5[5] = {5, 0, 2, 1, 3}, g10[10] = {5, 5, 3, 0, 1, 2, 2, 1, 2, 3};
+    for (int i = 0; i < 10; i++) st.gains[i] = bands == 10 ? g10[i] : (i < 5 ? g5[i] : 0.f);
+    push(makeEqualizer());
+  };
   std::vector<Shot> shots = {
       {"now-playing", [&] { reset(); }},
       {"main-menu", [&] { reset(); push(makeMainMenu()); }},
-      {"equalizer", [&] {
-         reset();
-         st.eq = true;
-         st.preset = "Headphones";
-         float g[5] = {5, 0, 2, 1, 3};
-         for (int i = 0; i < 5; i++) st.gains[i] = g[i];
-         push(makeEqualizer());
-       }},
+      {"equalizer", [&] { eqDemo(5); }},
+      {"equalizer10", [&] { eqDemo(10); }},
+      {"eq-save-popup", [&] { eqDemo(5); push(makeSavePresetPopup(*this)); }},
       {"playlist", [&] { reset(); push(makeQueueScreen()); }},
       {"visualizer", [&] { reset(); push(makeVisualizer()); }},
       {"settings", [&] { reset(); push(makeSettings()); }},
       {"sleep-timer", [&] { reset(); push(makeSleepTimer()); }},
+      {"volume", [&] { reset(); push(makeVolume()); }},
+      {"muted", [&] { reset(); st.mute = true; }},
       {"keyboard", [&] { reset(); push(makeTextInput("Save queue as playlist", "Road Trip", false, nullptr)); }},
       {"folders", [&] { reset(); push(makeFolders("/roms/music")); }},
       {"library", [&] { reset(); push(makeLibraryRoot()); }},

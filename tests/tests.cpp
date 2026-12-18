@@ -1,5 +1,15 @@
 // Unit tests: EQ maths, M3U8, library scan + tags, engine gapless/crossfade/queue logic.
+#include <fstream>
+#include <map>
+#include <linux/input.h>
+#include "engine/avrcp.h"
+#include "common/esinput.h"
+#include "common/i18n.h"
+#include <sys/stat.h>
 #include <unistd.h>
+
+#include <chrono>
+#include <thread>
 
 #include <cmath>
 #include <cstdio>
@@ -76,8 +86,9 @@ static void writeWav(const std::string& path, double secs, double hz, const char
   fclose(f);
 }
 
-static double rmsGainAt(float hz, const std::array<float, kBands>& gains) {
+static double rmsGainAt(float hz, const Gains& gains, int mode = 5) {
   Equalizer eq;
+  eq.setMode(mode);
   eq.setEnabled(true);
   eq.setGains(gains);
   std::vector<float> b((size_t)kRate * 2);
@@ -88,13 +99,29 @@ static double rmsGainAt(float hz, const std::array<float, kBands>& gains) {
   return std::sqrt(s / (kRate / 2)) / (0.1 / std::sqrt(2.0));
 }
 
+static void testLimiter() {
+  // Full-scale loud signal through +12 dB boosts: output never exceeds the ceiling, and quiet material is untouched
+  Equalizer e;
+  e.setEnabled(true);
+  e.setGains({12, 12, 12, 12, 12});
+  std::vector<float> b((size_t)kRate * 2);
+  for (int i = 0; i < kRate; i++) b[(size_t)i * 2] = b[(size_t)i * 2 + 1] = 0.99f * (float)std::sin(2 * M_PI * 200 * i / kRate);
+  float mx = 0;
+  for (int off = 0; off < kRate; off += 1024) {
+    int n = std::min(1024, kRate - off);
+    e.process(b.data() + (size_t)off * 2, n);
+  }
+  for (float v : b) mx = std::max(mx, std::fabs(v));
+  CHECK(mx <= 0.9661f);
+  CHECK(mx > 0.9f);  // it limits, it does not squash the signal
+}
+
 static void testEq() {
-  // +6 dB on 1 kHz: the preamp takes 6 dB off everything, so the net gain at 1 kHz is ~0 dB
-  // and a far-away frequency (60 Hz untouched band) drops by ~6 dB.
+  // +6 dB on 1 kHz really raises 1 kHz by ~6 dB and leaves a far-away frequency alone (no preamp cut)
   double at1k = rmsGainAt(1000, {0, 0, 6, 0, 0});
-  CHECK(std::fabs(20 * std::log10(at1k) - 0.0) < 0.3);
+  CHECK(std::fabs(20 * std::log10(at1k) - 6.0) < 0.5);
   double at60 = rmsGainAt(60, {0, 0, 6, 0, 0});
-  CHECK(std::fabs(20 * std::log10(at60) + 6.0) < 1.5);
+  CHECK(std::fabs(20 * std::log10(at60)) < 1.0);
   // Flat is a bit-exact bypass.
   CHECK(std::fabs(rmsGainAt(1000, {0, 0, 0, 0, 0}) - 1.0) < 1e-6);
   // Clamp at +-12 dB
@@ -103,6 +130,26 @@ static void testEq() {
   CHECK(e.gains()[0] == 12.f && e.gains()[1] == -12.f);
   CHECK(builtinPresets().size() == 9);
   CHECK(builtinPresets()[2].name == "Headphones");
+  // 10-band mode: same preset names, gains interpolated from the 5-band ones, band centres 31 Hz .. 16 kHz
+  CHECK(builtinPresets(10).size() == 9);
+  CHECK(builtinPresets(10)[2].name == "Headphones");
+  CHECK(bandHz(10, 0) == 31.f && bandHz(10, 9) == 16000.f && bandHz(5, 4) == 12000.f);
+  CHECK(builtinPresets(10)[2].gains[0] == 5.f && builtinPresets(10)[2].gains[9] == 3.f);  // ends match the 5-band curve
+  CHECK(builtinPresets(10)[0].gains[4] == 0.f);  // Flat stays flat
+  {
+    Equalizer t;
+    t.setMode(10);
+    t.setGains({0, 0, 0, 0, 0, 12, 0, 0, 0, 0});
+    CHECK(t.bands() == 10 && t.gains()[5] == 12.f);
+    t.setMode(5);
+    CHECK(t.bands() == 5 && t.gains()[5] == 0.f);
+    // 10-band: +6 dB at 1 kHz (band 5) raises 1 kHz by ~6 dB, 8 kHz stays put
+    double a1k = rmsGainAt(1000, {0, 0, 0, 0, 0, 6, 0, 0, 0, 0}, 10);
+    CHECK(std::fabs(20 * std::log10(a1k) - 6.0) < 0.5);
+    double a8k = rmsGainAt(8000, {0, 0, 0, 0, 0, 6, 0, 0, 0, 0}, 10);
+    CHECK(std::fabs(20 * std::log10(a8k)) < 1.0);
+    CHECK(std::fabs(rmsGainAt(1000, Gains{}, 10) - 1.0) < 1e-6);  // flat = bypass
+  }
 }
 
 static void testPlaylist() {
@@ -193,6 +240,49 @@ static int longestSilence(const std::vector<int16_t>& d, size_t from, size_t to)
   return best;
 }
 
+static double rmsOf(const std::vector<int16_t>& d, size_t from) {
+  double a = 0;
+  size_t n = 0;
+  for (size_t i = from; i < d.size(); i += 2, n++) a += (double)d[i] * d[i];
+  return n ? std::sqrt(a / (double)n) : 0;
+}
+
+static void testLevelMute() {
+  std::string dir = "/tmp/davmp3-test-lvl";
+  fs::remove_all(dir);
+  fs::create_directories(dir);
+  writeWav(dir + "/a.wav", 4.0, 300);
+  EngineConfig cfg;
+  cfg.sink = "null";
+  cfg.dataDir = dir + "/data";
+  cfg.watchJack = false;
+  cfg.applyRoute = false;
+  Engine e(cfg);
+  e.handle("QADD\t" + dir + "/a.wav\tA");
+  e.handle("PLAY\t0");
+  auto full = renderAll(e, 8192);
+  double r100 = rmsOf(full, 4096);
+  CHECK(r100 > 1000);
+  CHECK(e.handle("LEVEL\t50").rfind("OK", 0) == 0 && e.handle("LEVEL\t3").rfind("ERR", 0) == 0 && e.handle("LEVEL\t101").rfind("ERR", 0) == 0);
+  auto half = renderAll(e, 8192);
+  CHECK(std::fabs(rmsOf(half, 4096) / r100 - 0.5) < 0.05);
+  CHECK(e.handle("STATUS").find("lvl=50\tmute=0") != std::string::npos);
+  e.handle("MUTE\ton");
+  auto mute = renderAll(e, 8192);
+  CHECK(rmsOf(mute, 4096) < 5);
+  CHECK(e.handle("STATUS").find("mute=1") != std::string::npos);
+  e.handle("MUTE\ttoggle");
+  auto back = renderAll(e, 8192);
+  CHECK(std::fabs(rmsOf(back, 4096) / r100 - 0.5) < 0.05);
+  // ramp: the first samples after a change are not a step
+  e.handle("MUTE\ton");
+  std::vector<int16_t> blk(1024 * 2);
+  e.renderForTest(blk.data(), 1024);
+  int maxJump = 0;
+  for (size_t i = 1; i < 1024; i++) maxJump = std::max(maxJump, std::abs(blk[i * 2] - blk[(i - 1) * 2]));
+  CHECK(maxJump < 4000);
+}
+
 static void testEngine() {
   std::string dir = "/tmp/davmp3-test-eng";
   fs::remove_all(dir);
@@ -265,11 +355,178 @@ static void testEngine() {
   fs::remove_all(dir);
 }
 
+// ---- AutoSink: follows the system sound path ----
+struct FakeSink : dav::AudioSink {
+  std::string dev;
+  std::vector<std::string>* log;
+  FakeSink(std::string d, std::vector<std::string>* l) : dev(std::move(d)), log(l) { log->push_back("open " + dev); }
+  bool write(const int16_t*, int) override { log->push_back("write " + dev); return true; }
+  std::string name() const override { return dev; }
+};
+
+static void testAutoSink() {
+  std::vector<std::string> log;
+  bool pulseOk = true;
+  dav::AutoSink a([&](const std::string& dev) -> std::unique_ptr<dav::AudioSink> {
+    if (dev == "pulse" && !pulseOk) return nullptr;
+    return std::make_unique<FakeSink>(dev, &log);
+  });
+  int16_t buf[8] = {0};
+  CHECK(a.write(buf, 4));
+  CHECK(log.size() == 2 && log[0] == "open default" && log[1] == "write default");  // no Bluetooth: system default
+  a.setBluetooth(true);
+  CHECK(a.write(buf, 4));
+  CHECK(log.back() == "write pulse" && log[log.size() - 2] == "open pulse");        // switched to Bluetooth
+  size_t n = log.size();
+  CHECK(a.write(buf, 4) && log.size() == n + 1);                                    // no re-open on the next block
+  a.setBluetooth(false);
+  CHECK(a.write(buf, 4) && log.back() == "write default");                          // headset gone: back to default
+  pulseOk = false;
+  a.setBluetooth(true);
+  CHECK(a.write(buf, 4) && log.back() == "write default");                          // pulse unusable: falls back
+  CHECK(a.name() == "auto:default");
+
+  // watcher against a fake pactl: default sink changes while the subscribe stream keeps sending events
+  char dir[] = "/tmp/davmp3-pactl-XXXXXX";
+  CHECK(mkdtemp(dir) != nullptr);
+  std::string d = dir, sinkFile = d + "/sink";
+  { FILE* f = fopen(sinkFile.c_str(), "w"); fputs("alsa_output.platform.analog\n", f); fclose(f); }
+  { FILE* f = fopen((d + "/pactl").c_str(), "w");
+    fprintf(f, "#!/bin/bash\ncase \"$*\" in *get-default-sink*) cat %s;; *subscribe*) while true; do sleep 0.2; echo \"Event 'change' on server #0\"; done;; esac\n", sinkFile.c_str());
+    fclose(f); }
+  chmod((d + "/pactl").c_str(), 0755);
+  std::string oldPath = getenv("PATH");
+  setenv("PATH", (d + ":" + oldPath).c_str(), 1);
+  std::vector<std::string> log2;
+  {
+    dav::AutoSink w([&](const std::string& dev) -> std::unique_ptr<dav::AudioSink> { return std::make_unique<FakeSink>(dev, &log2); });
+    w.startWatcher();
+    CHECK(w.write(buf, 4) && log2.back() == "write default");
+    { FILE* f = fopen(sinkFile.c_str(), "w"); fputs("bluez_output.EE_BC.1\n", f); fclose(f); }
+    bool moved = false;
+    for (int i = 0; i < 40 && !moved; i++) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      w.write(buf, 4);
+      moved = log2.back() == "write pulse";
+    }
+    CHECK(moved);                                                                   // followed the Bluetooth sink
+  }  // destructor stops the watcher and its pactl child
+  setenv("PATH", oldPath.c_str(), 1);
+  fs::remove_all(d);
+}
+
+static void testDim() {
+  char dir[] = "/tmp/davmp3-bl-XXXXXX";
+  CHECK(mkdtemp(dir) != nullptr);
+  std::string d = dir;
+  { FILE* f = fopen((d + "/brightness").c_str(), "w"); fputs("120", f); fclose(f); }
+  setenv("DAVMP3_BACKLIGHT", d.c_str(), 1);
+  std::string orig, now;
+  CHECK(dav::dimBacklight(orig) && orig == "120");
+  dav::readFile(d + "/brightness", now);
+  CHECK(dav::trim(now) == "60");                       // 50% of the current level
+  CHECK(dav::restoreBacklight(orig));
+  dav::readFile(d + "/brightness", now);
+  CHECK(dav::trim(now) == "120");
+  CHECK(dav::dimBacklight(orig, 70));
+  dav::readFile(d + "/brightness", now);
+  CHECK(dav::trim(now) == "36");                       // dimmed BY 70%: 30% left
+  CHECK(dav::restoreBacklight(orig));
+  { FILE* f = fopen((d + "/brightness").c_str(), "w"); fputs("0", f); fclose(f); }
+  CHECK(!dav::dimBacklight(orig));                     // screen already off: leave it alone
+  unsetenv("DAVMP3_BACKLIGHT");
+  fs::remove_all(d);
+}
+
+static void testAvrcp() {
+  using dav::AvrcpWatcher;
+  CHECK(AvrcpWatcher::commandForKey(KEY_PLAYPAUSE) == "TOGGLE" && AvrcpWatcher::commandForKey(KEY_NEXTSONG) == "NEXT");
+  CHECK(AvrcpWatcher::commandForKey(KEY_PREVIOUSSONG) == "PREV" && AvrcpWatcher::commandForKey(KEY_STOPCD) == "STOP");
+  CHECK(AvrcpWatcher::commandForKey(KEY_A).empty());
+  std::vector<std::string> got;
+  AvrcpWatcher w([&](const std::string& c) { got.push_back(c); }, "/nonexistent");
+  w.onKey(KEY_NEXTSONG, 1, 1000);
+  w.onKey(KEY_NEXTSONG, 1, 1100);   // double press within 150 ms: dropped
+  w.onKey(KEY_NEXTSONG, 0, 1120);   // release: ignored
+  w.onKey(KEY_NEXTSONG, 2, 1130);   // auto-repeat: ignored
+  w.onKey(KEY_NEXTSONG, 1, 1400);
+  w.onKey(KEY_PLAYPAUSE, 1, 1410);
+  CHECK(got.size() == 3 && got[0] == "NEXT" && got[1] == "NEXT" && got[2] == "TOGGLE");
+}
+
+static void testEsInput() {
+  const std::string xml =
+      "<inputList>\n"
+      "<inputConfig type=\"joystick\" deviceName=\"Other Pad\" deviceGUID=\"aaaa\">\n"
+      "  <input name=\"a\" type=\"button\" id=\"7\" value=\"1\" />\n</inputConfig>\n"
+      "<inputConfig type=\"joystick\" deviceName=\"GO-Super Gamepad\" deviceGUID=\"190000004B4800000011000000010000\">\n"
+      "  <input name=\"a\" type=\"button\" id=\"1\" value=\"1\" />\n"
+      "  <input name=\"b\" type=\"button\" id=\"0\" value=\"1\" />\n"
+      "  <input name=\"leftthumb\" type=\"button\" id=\"14\" value=\"1\" />\n"
+      "  <input name=\"rightthumb\" type=\"button\" id=\"15\" value=\"1\" />\n"
+      "  <input name=\"up\" type=\"hat\" id=\"0\" value=\"1\" />\n"
+      "  <input name=\"leftanalogleft\" type=\"axis\" id=\"0\" value=\"-1\" />\n"
+      "  <input name=\"rightanalogup\" type=\"axis\" id=\"3\" value=\"-1\" />\n"
+      "  <input name=\"system_hk\" type=\"button\" id=\"15\" value=\"1\" />\n"
+      "</inputConfig>\n</inputList>\n";
+  dav::EsPad p;
+  CHECK(dav::findEsInput(xml, {{"whatever", "190000004b4800000011000000010000"}}, p));  // matched by GUID (case-insensitive)
+  CHECK(p.buttons["a"] == 1 && p.buttons["b"] == 0 && p.buttons["l3"] == 14 && p.buttons["r3"] == 15);
+  CHECK(p.buttons.count("up") == 0 && p.axLX == 0 && p.axRY == 3);  // hat entries are left to the hat handler
+  CHECK(dav::findEsInput(xml, {{"Other Pad", "zzzz"}}, p) && p.buttons["a"] == 7);  // matched by name
+  CHECK(!dav::findEsInput(xml, {{"Nope", "0000"}}, p));
+  // a shuffled layout (clone console) is taken as given
+  std::string x2 = "<inputConfig type=\"joystick\" deviceName=\"Clone\" deviceGUID=\"11\"><input name=\"a\" type=\"button\" id=\"0\" value=\"1\" /><input name=\"select\" type=\"button\" id=\"8\" value=\"1\" /><input name=\"rightanalogup\" type=\"axis\" id=\"4\" value=\"-1\" /></inputConfig>";
+  CHECK(dav::findEsInput(x2, {{"Clone", "11"}}, p) && p.buttons["a"] == 0 && p.buttons["select"] == 8 && p.axRY == 4);
+}
+
+static void testI18n() {
+  using namespace dav::i18n;
+  CHECK(codeFromEs("ua") == "uk" && codeFromEs("br") == "br" && codeFromEs("xx") == "en");
+  CHECK(codeFromLocale("pt_BR.UTF-8") == "br" && codeFromLocale("pt_PT") == "pt" && codeFromLocale("zh_TW.UTF-8") == "zh-TW");
+  CHECK(codeFromLocale("zh_CN") == "zh-CN" && codeFromLocale("de_DE.UTF-8") == "de" && codeFromLocale("en_US.UTF-8") == "en");
+  const std::string assets = std::string(DAVMP3_SRC) + "/assets";
+  CHECK(setLanguage("en", assets) == "en" && tr("Settings") == "Settings");
+  CHECK(f("Added {1} to {2}", {"3", "Rock"}) == "Added 3 to Rock");
+  // every catalogue has the same keys and placeholders as the German one
+  CHECK(setLanguage("de", assets) == "de" && tr("Settings") == "Einstellungen");
+  std::map<std::string, std::string> ref;
+  { std::ifstream in(assets + "/lang/de.tsv"); std::string l; while (std::getline(in, l)) { auto t = l.find('\t'); if (l[0] != '#' && t != std::string::npos) ref[l.substr(0, t)] = l.substr(t + 1); } }
+  CHECK(ref.size() >= 200);
+  for (auto& lg : languages()) {
+    if (std::string(lg.code) == "en") continue;
+    std::ifstream in(assets + "/lang/" + lg.code + ".tsv");
+    CHECK(in.good());
+    std::map<std::string, std::string> m;
+    std::string l;
+    while (std::getline(in, l)) { auto t = l.find('\t'); if (l[0] != '#' && t != std::string::npos) m[l.substr(0, t)] = l.substr(t + 1); }
+    CHECK(m.size() == ref.size());
+    for (auto& kv : ref) {
+      auto it = m.find(kv.first);
+      bool ok = it != m.end() && !it->second.empty();
+      for (const char* ph : {"{1}", "{2}", "{3}", "{4}"})
+        if (ok && (kv.first.find(ph) != std::string::npos) != (it->second.find(ph) != std::string::npos)) ok = false;
+      if (!ok) printf("bad catalogue entry %s: %s\n", lg.code, kv.first.c_str());
+      CHECK(ok);
+    }
+  }
+  CHECK(setLanguage("ko", assets) == "ko" && f("Volume {1}%", {"7"}) == "볼륨 7%");
+  CHECK(setLanguage("auto", "/nonexistent") == "en");
+  setLanguage("en", assets);
+}
+
 int main() {
   testEq();
+  testLimiter();
   testPlaylist();
   testLibrary();
   testEngine();
+  testLevelMute();
+  testAutoSink();
+  testDim();
+  testI18n();
+  testEsInput();
+  testAvrcp();
   printf("%d checks, %d failed\n", g_checks, g_fail);
   return g_fail ? 1 : 0;
 }

@@ -1,6 +1,7 @@
 // Dialog overlays: on-screen keyboard (text input) and yes/no confirmation.
 #include <algorithm>
 
+#include "common/i18n.h"
 #include "ui/app.h"
 
 namespace dav {
@@ -35,10 +36,10 @@ class TextInput : public Screen {
     float pw = cols * (kw + gap) + 50, ph = 150 + (float)(rows_.size() + 1) * (kh + gap) + 70;
     float px = (g.dw - pw) / 2, py = (1086 - ph) / 2;
     R panel = g.rect(px, py, pw, ph);
-    g.rrectBorder(panel, g.px(14), std::max(2, g.px(4)), Col{205, 208, 218}, theme::bgDeep);
+    g.rrectBorder(panel, g.px(14), std::max(2, g.px(4)), theme::popupBorder, theme::bgDeep);
     g.textCenter(title_, panel.cx(), panel.y + g.px(14), Font::BodyBold, theme::text);
     R field = g.rect(px + 25, py + 78, pw - 50, 60);
-    g.rrectBorder(field, g.px(8), g.px(3), theme::accent, Col{20, 21, 24});
+    g.rrectBorder(field, g.px(8), g.px(3), theme::accent, theme::field);
     std::string shown = text_ + ((nowMs() / 500) % 2 ? "_" : "");
     int maxW = field.w - g.px(30);
     while (g.textW(shown, Font::Body) > maxW && shown.size() > 1) shown.erase(0, 1);
@@ -55,8 +56,8 @@ class TextInput : public Screen {
       R k = g.rect(px + 25 + (float)i * (aw + gap), y0 + (float)rows_.size() * (kh + gap), aw, kh);
       key(g, k, acts[i] == "Shift" && shift_ ? "SHIFT" : acts[i], cr_ == (int)rows_.size() && cc_ == (int)i);
     }
-    g.textCenter(a.controls.label(Act::Confirm) + " type   " + a.controls.label(Act::Fav) + " delete   " + a.controls.label(Act::Random) +
-                     " space   Start OK   " + a.controls.label(Act::Back) + " cancel",
+    g.textCenter(i18n::f("{1} type   {2} delete   {3} space   Start OK   {4} cancel",
+                         {a.controls.label(Act::Confirm), a.controls.label(Act::Fav), a.controls.label(Act::Random), a.controls.label(Act::Back)}),
                  panel.cx(), panel.y + panel.h - g.px(48), Font::Small, theme::textDim);
   }
 
@@ -119,9 +120,9 @@ class Confirm : public Screen {
     Gfx& g = a.gfx;
     g.fill({0, 0, g.W, g.H}, Col{0, 0, 0, 150});
     R p = g.rect((g.dw - 760) / 2.f, 380, 760, 260);
-    g.rrectBorder(p, g.px(14), std::max(2, g.px(4)), Col{205, 208, 218}, theme::bgDeep);
+    g.rrectBorder(p, g.px(14), std::max(2, g.px(4)), theme::popupBorder, theme::bgDeep);
     g.textCenter(g.fit(msg_, Font::Body, p.w - g.px(60)), p.cx(), p.y + g.px(60), Font::Body, theme::text);
-    std::string yes = a.controls.label(Act::Confirm) + " Yes", no = a.controls.label(Act::Back) + " No";
+    std::string yes = i18n::f("{1} Yes", {a.controls.label(Act::Confirm)}), no = i18n::f("{1} No", {a.controls.label(Act::Back)});
     g.textCenter(yes, p.cx() - g.px(150), p.y + g.px(160), Font::BodyBold, theme::accent);
     g.textCenter(no, p.cx() + g.px(150), p.y + g.px(160), Font::BodyBold, theme::text);
   }

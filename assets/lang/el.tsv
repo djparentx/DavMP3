@@ -1,0 +1,212 @@
+# DavMP3 translation: English text <TAB> translation. {1} {2} are filled in by the program.
+{1} min	{1} λεπτά
+{1} s	{1} δ
+{1} Tracks	{1} κομμάτια
+{1} tracks	{1} κομμάτια
+{1} albums, {2} tracks	{1} άλμπουμ, {2} κομμάτια
+{1} bands	{1} ζώνες
+{1} min left	απομένουν {1} λεπτά
+{1} minutes	{1} λεπτά
+Sleep timer: {1}	Χρονομέτρηση ύπνου: {1}
+L1/R1 sort: {1}	Ταξινόμηση L1/R1: {1}
+Sort: {1}	Ταξινόμηση: {1}
+Save to Custom {1}	Αποθήκευση ως Προσαρμοσμένο {1}
+Saved to Custom {1}	Αποθηκεύτηκε ως Προσαρμοσμένο {1}
+Added {1} to {2}	Προστέθηκαν {1} στη λίστα {2}
+Saved playlist {1}	Η λίστα {1} αποθηκεύτηκε
+Removed from {1}	Αφαιρέθηκε από {1}
+Add {1} track to...	Προσθήκη {1} κομματιού σε...
+Add {1} tracks to...	Προσθήκη {1} κομματιών σε...
+Search: {1}	Αναζήτηση: {1}
+No matches for "{1}"	Κανένα αποτέλεσμα για «{1}»
+Cannot open {1}	Αδυναμία ανοίγματος {1}
+Playing {1} tracks	Αναπαραγωγή {1} κομματιών
+Playing: {1}	Αναπαραγωγή: {1}
+Delete playlist "{1}"?	Διαγραφή της λίστας «{1}»;
+Volume {1}%	Ένταση {1}%
+Scanning {1}	Σάρωση {1}
+Repeat: {1}	Επανάληψη: {1}
+EQ: {1}	EQ: {1}
+{1} type   {2} delete   {3} space   Start OK   {4} cancel	{1} πληκτρολόγηση   {2} διαγραφή   {3} κενό   Start OK   {4} ακύρωση
+{1} Yes	{1} Ναι
+{1} No	{1} Όχι
+Auto ({1})	Αυτόματο ({1})
+Playlist	Λίστα
+track	κομμάτι
+active now	ενεργό τώρα
++ New playlist from queue	+ Νέα λίστα από την ουρά
++ New playlist...	+ Νέα λίστα...
+.. (up one level)	.. (ένα επίπεδο πάνω)
+About	Σχετικά
+Add to playlist	Προσθήκη στη λίστα
+Added to Favorites	Προστέθηκε στα Αγαπημένα
+Album	Άλμπουμ
+Albums	Άλμπουμ
+All Tracks	Όλα τα κομμάτια
+All	Όλα
+Already at the top folder	Ήδη στον ανώτατο φάκελο
+Artist	Καλλιτέχνης
+Artists	Καλλιτέχνες
+Audio Output	Έξοδος ήχου
+Audio device (ALSA)	Συσκευή ήχου (ALSA)
+Audio	Ήχος
+Auto (follow system)	Αυτόματο (ακολουθεί το σύστημα)
+Back	Πίσω
+Bars	Μπάρες
+Bass	Μπάσα
+Cancel	Ακύρωση
+Change Preset	Αλλαγή προρρύθμισης
+Charging	Φόρτιση
+Classical	Κλασική
+Clear the whole queue?	Εκκαθάριση όλης της ουράς;
+Close Playlist	Κλείσιμο λίστας
+Controls	Χειριστήρια
+Could not delete	Αδυναμία διαγραφής
+Could not rename	Αδυναμία μετονομασίας
+Could not write Favorites.m3u8	Αδυναμία εγγραφής του Favorites.m3u8
+Could not write the playlist	Αδυναμία εγγραφής της λίστας
+Crossfade	Crossfade
+Custom	Προσαρμοσμένο
+Custom 1	Προσαρμοσμένο 1
+Custom 2	Προσαρμοσμένο 2
+Custom duration...	Προσαρμοσμένη διάρκεια...
+Dark	Σκούρο
+Default	Προεπιλογή
+Del	Διαγρ.
+Deleted	Διαγράφηκε
+Dim	Μείωση φωτεινότητας
+EQ is off. Turn it on in Menu > Equalizer	Ο EQ είναι κλειστός. Ενεργοποίηση: Μενού > Ισοσταθμιστής
+Empty playlist	Κενή λίστα
+End of current track	Τέλος τρέχοντος κομματιού
+End of track	Τέλος κομματιού
+Enter 1 to 1440 minutes	Εισάγετε από 1 έως 1440 λεπτά
+Equalizer bands	Ζώνες ισοσταθμιστή
+Equalizer	Ισοσταθμιστής
+Exit	Έξοδος
+Favorite	Αγαπημένο
+Favorites	Αγαπημένα
+Flat	Επίπεδο
+Folders	Φάκελοι
+Full Rescan	Πλήρης επανασάρωση
+Full rescan	Πλήρης επανασάρωση
+Gapless Playback	Αναπαραγωγή χωρίς διακοπές
+Headphone EQ preset	Προρρύθμιση EQ ακουστικών
+Headphones detected	Εντοπίστηκαν ακουστικά
+Headphones	Ακουστικά
+High Mid	Ψηλά μεσαία
+Invalid name	Μη έγκυρο όνομα
+Jazz	Τζαζ
+L1 move   Select+Y remove   Select+X clear	L1 μετακίνηση   Select+Y αφαίρεση   Select+X εκκαθάριση
+L1/R1 = Previous/Next	L1/R1 = Προηγούμενο/Επόμενο
+Left stick = seek	Αριστερός μοχλός = αναζήτηση
+Left/Right change   B close	Αριστερά/Δεξιά αλλαγή   B κλείσιμο
+Left/Right: style    Select or B: back	Αριστερά/Δεξιά: στυλ    Select ή B: πίσω
+Library	Βιβλιοθήκη
+Light	Ανοιχτό
+Logging off	Καταγραφή ανενεργή
+Logging on	Καταγραφή ενεργή
+Logging	Καταγραφή
+Low Mid	Χαμηλά μεσαία
+Main Menu	Κύριο μενού
+Manual	Χειροκίνητα
+Menu	Μενού
+Mid	Μεσαία
+Minimize	Ελαχιστοποίηση
+Moving: Up/Down, A to drop	Μετακίνηση: Πάνω/Κάτω, A για απόθεση
+Music folder set; scanning	Ορίστηκε ο φάκελος μουσικής· σάρωση
+Music folder	Φάκελος μουσικής
+New playlist name	Όνομα νέας λίστας
+Next	Επόμενο
+No albums yet	Δεν υπάρχουν άλμπουμ ακόμα
+No artists yet. Menu > Library > Rescan Library	Δεν υπάρχουν καλλιτέχνες ακόμα. Μενού > Βιβλιοθήκη > Επανασάρωση βιβλιοθήκης
+No favorites yet. Press Y on a track.	Δεν υπάρχουν αγαπημένα ακόμα. Πατήστε Y σε ένα κομμάτι.
+No folders or audio files here	Δεν υπάρχουν φάκελοι ή αρχεία ήχου εδώ
+No music in this folder	Δεν υπάρχει μουσική σε αυτόν τον φάκελο
+No tracks. Menu > Library > Rescan Library	Δεν υπάρχουν κομμάτια. Μενού > Βιβλιοθήκη > Επανασάρωση βιβλιοθήκης
+Nothing here yet	Τίποτα εδώ ακόμα
+Nothing playing	Δεν παίζει τίποτα
+Nothing to add	Τίποτα για προσθήκη
+Off	Ανενεργό
+On	Ενεργό
+One	Ένα
+Oscilloscope	Παλμογράφος
+Play / Pause	Αναπαραγωγή / Παύση
+Play	Αναπαραγωγή
+Playback and display	Αναπαραγωγή και οθόνη
+Playing on the speakers	Αναπαραγωγή στα ηχεία
+Playlists folder changed	Ο φάκελος λιστών άλλαξε
+Playlists folder	Φάκελος λιστών
+Playlists	Λίστες
+Pop	Ποπ
+Preset:	Προρρύθμιση:
+Previous	Προηγούμενο
+Queue	Ουρά
+Random	Τυχαία
+Re-reading every file	Επανανάγνωση όλων των αρχείων
+Removed from Favorites	Αφαιρέθηκε από τα Αγαπημένα
+Rename playlist	Μετονομασία λίστας
+Renamed	Μετονομάστηκε
+Repeat Mode	Λειτουργία επανάληψης
+Rescan Library	Επανασάρωση βιβλιοθήκης
+Rescan library	Επανασάρωση βιβλιοθήκης
+Reset	Επαναφορά
+Right stick = volume	Δεξιός μοχλός = ένταση
+Rock	Ροκ
+Save Preset	Αποθήκευση προρρύθμισης
+Save as playlist	Αποθήκευση ως λίστα
+Save preset to...	Αποθήκευση προρρύθμισης σε...
+Save queue as playlist	Αποθήκευση ουράς ως λίστα
+Saved. Use Exit, then start DavMP3 again to apply	Αποθηκεύτηκε. Επιλέξτε Έξοδος και ξεκινήστε ξανά το DavMP3
+Scan on start	Σάρωση κατά την εκκίνηση
+Scanning for new and changed files	Αναζήτηση νέων και τροποποιημένων αρχείων
+Scanning new and changed files	Σάρωση νέων και τροποποιημένων αρχείων
+Scroll long titles	Κύλιση μεγάλων τίτλων
+Search artist, album or track	Αναζήτηση καλλιτέχνη, άλμπουμ ή κομματιού
+Search	Αναζήτηση
+Select	Επιλογή
+Select+X rename   Select+Y delete	Select+X μετονομασία   Select+Y διαγραφή
+Select+Y remove	Select+Y αφαίρεση
+Settings	Ρυθμίσεις
+Shift	Shift
+SHIFT	SHIFT
+Shuffle	Τυχαία σειρά
+Sleep Timer	Χρονομέτρηση ύπνου
+Sleep timer in minutes	Χρονομέτρηση ύπνου σε λεπτά
+Sleep timer off	Χρονομέτρηση ύπνου ανενεργή
+Sleep timer turns display off	Η χρονομέτρηση ύπνου σβήνει την οθόνη
+Sleep timer: end of track	Χρονομέτρηση ύπνου: τέλος κομματιού
+Space	Κενό
+Speaker EQ preset	Προρρύθμιση EQ ηχείων
+Speaker	Ηχείο
+Speakers	Ηχεία
+Spectrum	Φάσμα
+Status	Κατάσταση
+System	Σύστημα
+The queue is empty	Η ουρά είναι άδεια
+Theme	Θέμα
+Title	Τίτλος
+Track #	Αρ. κομματιού
+Treble	Πρίμα
+Turn display off when done	Σβήσιμο οθόνης όταν τελειώσει
+Turn timer off	Απενεργοποίηση χρονομέτρησης
+Up one level	Ένα επίπεδο πάνω
+Use a full path starting with /	Χρησιμοποιήστε πλήρη διαδρομή που αρχίζει με /
+VU Meter	Μετρητής VU
+Visualization	Οπτικοποίηση
+Volume	Ένταση
+re-read every file	επανανάγνωση όλων των αρχείων
+this folder and subfolders	αυτός ο φάκελος και οι υποφάκελοι
+<Play Folder>	<Αναπαραγωγή φακέλου>
+Language	Γλώσσα
+Auto	Αυτόματο
+15 min	15 λεπτά
+30 min	30 λεπτά
+45 min	45 λεπτά
+60 min	60 λεπτά
+90 min	90 λεπτά
+120 min	120 λεπτά
+Bluetooth headset buttons	Κουμπιά ακουστικών Bluetooth
+Music level	Επίπεδο μουσικής
+Muted	Σίγαση
+Unmuted	Ήχος ενεργός
+Dim Level	Επίπεδο μείωσης φωτεινότητας

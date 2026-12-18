@@ -1,0 +1,212 @@
+# DavMP3 translation: English text <TAB> translation. {1} {2} are filled in by the program.
+{1} min	{1} Min.
+{1} s	{1} s
+{1} Tracks	{1} Titel
+{1} tracks	{1} Titel
+{1} albums, {2} tracks	{1} Alben, {2} Titel
+{1} bands	{1} Bänder
+{1} min left	noch {1} Min.
+{1} minutes	{1} Minuten
+Sleep timer: {1}	Schlaftimer: {1}
+L1/R1 sort: {1}	L1/R1 Sortierung: {1}
+Sort: {1}	Sortierung: {1}
+Save to Custom {1}	Als Benutzer {1} speichern
+Saved to Custom {1}	Als Benutzer {1} gespeichert
+Added {1} to {2}	{1} zu {2} hinzugefügt
+Saved playlist {1}	Playlist {1} gespeichert
+Removed from {1}	Aus {1} entfernt
+Add {1} track to...	{1} Titel hinzufügen zu...
+Add {1} tracks to...	{1} Titel hinzufügen zu...
+Search: {1}	Suche: {1}
+No matches for "{1}"	Keine Treffer für "{1}"
+Cannot open {1}	{1} lässt sich nicht öffnen
+Playing {1} tracks	{1} Titel werden gespielt
+Playing: {1}	Wiedergabe: {1}
+Delete playlist "{1}"?	Playlist "{1}" löschen?
+Volume {1}%	Lautstärke {1}%
+Scanning {1}	Durchsuche {1}
+Repeat: {1}	Wiederholen: {1}
+EQ: {1}	EQ: {1}
+{1} type   {2} delete   {3} space   Start OK   {4} cancel	{1} Eingabe   {2} Löschen   {3} Leerzeichen   Start OK   {4} Abbrechen
+{1} Yes	{1} Ja
+{1} No	{1} Nein
+Auto ({1})	Auto ({1})
+Playlist	Playlist
+track	Titel
+active now	jetzt aktiv
++ New playlist from queue	+ Neue Playlist aus Warteschlange
++ New playlist...	+ Neue Playlist...
+.. (up one level)	.. (eine Ebene hoch)
+About	Info
+Add to playlist	Zu Playlist hinzufügen
+Added to Favorites	Zu Favoriten hinzugefügt
+Album	Album
+Albums	Alben
+All Tracks	Alle Titel
+All	Alle
+Already at the top folder	Bereits im obersten Ordner
+Artist	Interpret
+Artists	Interpreten
+Audio Output	Audioausgabe
+Audio device (ALSA)	Audiogerät (ALSA)
+Audio	Audio
+Auto (follow system)	Auto (System folgen)
+Back	Zurück
+Bars	Balken
+Bass	Bass
+Cancel	Abbrechen
+Change Preset	Preset wechseln
+Charging	Lädt
+Classical	Klassik
+Clear the whole queue?	Ganze Warteschlange leeren?
+Close Playlist	Playlist schließen
+Controls	Steuerung
+Could not delete	Löschen fehlgeschlagen
+Could not rename	Umbenennen fehlgeschlagen
+Could not write Favorites.m3u8	Favorites.m3u8 konnte nicht geschrieben werden
+Could not write the playlist	Playlist konnte nicht geschrieben werden
+Crossfade	Überblenden
+Custom	Benutzer
+Custom 1	Benutzer 1
+Custom 2	Benutzer 2
+Custom duration...	Eigene Dauer...
+Dark	Dunkel
+Default	Standard
+Del	Lösch.
+Deleted	Gelöscht
+Dim	Dimmen
+EQ is off. Turn it on in Menu > Equalizer	EQ ist aus. Einschalten unter Menü > Equalizer
+Empty playlist	Leere Playlist
+End of current track	Ende des aktuellen Titels
+End of track	Ende des Titels
+Enter 1 to 1440 minutes	Gib 1 bis 1440 Minuten ein
+Equalizer bands	Equalizer-Bänder
+Equalizer	Equalizer
+Exit	Beenden
+Favorite	Favorit
+Favorites	Favoriten
+Flat	Flach
+Folders	Ordner
+Full Rescan	Komplett neu einlesen
+Full rescan	Komplett neu einlesen
+Gapless Playback	Lückenlose Wiedergabe
+Headphone EQ preset	EQ-Preset Kopfhörer
+Headphones detected	Kopfhörer erkannt
+Headphones	Kopfhörer
+High Mid	Hochmitten
+Invalid name	Ungültiger Name
+Jazz	Jazz
+L1 move   Select+Y remove   Select+X clear	L1 verschieben   Select+Y entfernen   Select+X leeren
+L1/R1 = Previous/Next	L1/R1 = Zurück/Weiter
+Left stick = seek	Linker Stick = Spulen
+Left/Right change   B close	Links/Rechts ändern   B schließen
+Left/Right: style    Select or B: back	Links/Rechts: Stil    Select oder B: zurück
+Library	Bibliothek
+Light	Hell
+Logging off	Protokoll aus
+Logging on	Protokoll an
+Logging	Protokoll
+Low Mid	Tiefmitten
+Main Menu	Hauptmenü
+Manual	Manuell
+Menu	Menü
+Mid	Mitten
+Minimize	Minimieren
+Moving: Up/Down, A to drop	Verschieben: Hoch/Runter, A zum Ablegen
+Music folder set; scanning	Musikordner gesetzt; suche Titel
+Music folder	Musikordner
+New playlist name	Name der neuen Playlist
+Next	Weiter
+No albums yet	Noch keine Alben
+No artists yet. Menu > Library > Rescan Library	Noch keine Interpreten. Menü > Bibliothek > Bibliothek neu durchsuchen
+No favorites yet. Press Y on a track.	Noch keine Favoriten. Drücke Y bei einem Titel.
+No folders or audio files here	Keine Ordner oder Audiodateien hier
+No music in this folder	Keine Musik in diesem Ordner
+No tracks. Menu > Library > Rescan Library	Keine Titel. Menü > Bibliothek > Bibliothek neu durchsuchen
+Nothing here yet	Noch nichts hier
+Nothing playing	Keine Wiedergabe
+Nothing to add	Nichts hinzuzufügen
+Off	Aus
+On	An
+One	Titel
+Oscilloscope	Oszilloskop
+Play / Pause	Wiedergabe / Pause
+Play	Wiedergabe
+Playback and display	Wiedergabe und Anzeige
+Playing on the speakers	Wiedergabe über die Lautsprecher
+Playlists folder changed	Playlist-Ordner geändert
+Playlists folder	Playlist-Ordner
+Playlists	Playlists
+Pop	Pop
+Preset:	Preset:
+Previous	Zurück
+Queue	Warteschlange
+Random	Zufall
+Re-reading every file	Alle Dateien werden neu gelesen
+Removed from Favorites	Aus Favoriten entfernt
+Rename playlist	Playlist umbenennen
+Renamed	Umbenannt
+Repeat Mode	Wiederholmodus
+Rescan Library	Bibliothek neu durchsuchen
+Rescan library	Bibliothek neu durchsuchen
+Reset	Zurücksetzen
+Right stick = volume	Rechter Stick = Lautstärke
+Rock	Rock
+Save Preset	Preset speichern
+Save as playlist	Als Playlist speichern
+Save preset to...	Preset speichern unter...
+Save queue as playlist	Warteschlange als Playlist speichern
+Saved. Use Exit, then start DavMP3 again to apply	Gespeichert. Beenden und DavMP3 neu starten zum Übernehmen
+Scan on start	Beim Start durchsuchen
+Scanning for new and changed files	Suche nach neuen und geänderten Dateien
+Scanning new and changed files	Neue und geänderte Dateien werden gesucht
+Scroll long titles	Lange Titel scrollen
+Search artist, album or track	Interpret, Album oder Titel suchen
+Search	Suche
+Select	Auswahl
+Select+X rename   Select+Y delete	Select+X umbenennen   Select+Y löschen
+Select+Y remove	Select+Y entfernen
+Settings	Einstellungen
+Shift	Umschalt
+SHIFT	UMSCHALT
+Shuffle	Zufallswiedergabe
+Sleep Timer	Schlaftimer
+Sleep timer in minutes	Schlaftimer in Minuten
+Sleep timer off	Schlaftimer aus
+Sleep timer turns display off	Schlaftimer schaltet Display aus
+Sleep timer: end of track	Schlaftimer: Ende des Titels
+Space	Leerzeichen
+Speaker EQ preset	EQ-Preset Lautsprecher
+Speaker	Lautsprecher
+Speakers	Lautsprecher
+Spectrum	Spektrum
+Status	Status
+System	System
+The queue is empty	Die Warteschlange ist leer
+Theme	Design
+Title	Titel
+Track #	Titelnr.
+Treble	Höhen
+Turn display off when done	Display danach ausschalten
+Turn timer off	Timer ausschalten
+Up one level	Eine Ebene hoch
+Use a full path starting with /	Gib einen vollständigen Pfad mit / am Anfang an
+VU Meter	VU-Meter
+Visualization	Visualisierung
+Volume	Lautstärke
+re-read every file	alle Dateien neu lesen
+this folder and subfolders	dieser Ordner und Unterordner
+<Play Folder>	<Ordner abspielen>
+Language	Sprache
+Auto	Auto
+15 min	15 Min.
+30 min	30 Min.
+45 min	45 Min.
+60 min	60 Min.
+90 min	90 Min.
+120 min	120 Min.
+Bluetooth headset buttons	Bluetooth-Headset-Tasten
+Music level	Musiklautstärke
+Muted	Stumm
+Unmuted	Ton an
+Dim Level	Dimm-Stärke

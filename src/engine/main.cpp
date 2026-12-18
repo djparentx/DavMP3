@@ -11,6 +11,7 @@
 #include <map>
 
 #include "common/util.h"
+#include "engine/avrcp.h"
 #include "engine/engine.h"
 
 using namespace dav;
@@ -21,6 +22,11 @@ static void onSig(int) { g_stop = 1; }
 int main() {
   mkdirs(dataDir());
   logOpen(logDir() + "/davmp3d.log");
+  {
+    Ini s0;  // logging is off unless settings.ini says logging=true
+    s0.load(dataDir() + "/settings.ini");
+    logEnable(s0.getBool("logging", false));
+  }
   logf("davmp3d starting (pid %d)", (int)getpid());
 
   // Another engine already running? Then leave it alone.
@@ -39,13 +45,16 @@ int main() {
   settings.load(dataDir() + "/settings.ini");
   EngineConfig cfg;
   const char* envSink = getenv("DAVMP3_AUDIO");
-  cfg.sink = envSink && *envSink ? envSink : "alsa:" + settings.get("audio_device", "default");
+  cfg.sink = envSink && *envSink ? envSink : "alsa:" + settings.get("audio_device", "auto");
   cfg.dataDir = dataDir();
   cfg.watchJack = !getenv("DAVMP3_NO_JACK");
   cfg.applyRoute = !getenv("DAVMP3_NO_ROUTE");
 
   Engine engine(cfg);
   if (!engine.start()) return 1;
+
+  AvrcpWatcher avrcp([&engine](const std::string& c) { engine.handle(c); }, dataDir() + "/settings.ini");
+  avrcp.start();
 
   std::string path = sockPath();
   unlink(path.c_str());

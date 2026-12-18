@@ -105,6 +105,9 @@ class Engine {
 
   // gain ramps
   float pauseGain_ = 0.f;    // 0..1
+  std::atomic<int> level_{100};  // "music level" 5..100 %, software gain after the EQ
+  std::atomic<bool> mute_{false};  // not saved: always starts unmuted
+  float userGain_ = 1.f;     // smoothed gain actually applied (audio thread)
   float fadeGain_ = 1.f;     // sleep fade
   bool sleepFading_ = false;
 
@@ -116,7 +119,7 @@ class Engine {
   Equalizer eq_;
   std::string eqPreset_ = "Flat";
   std::string spkPreset_ = "Flat", hpPreset_ = "Flat";
-  std::array<float, kBands> custom_[2]{};
+  Gains custom_[2][2]{};  // [mode 5/10][slot 1/2]
   std::string route_ = "spk";  // "spk" or "hp"
   std::string routeSpk_ = "SPK_HP", routeHp_ = "HP";  // Playback Path items
 

@@ -1,0 +1,212 @@
+# DavMP3 translation: English text <TAB> translation. {1} {2} are filled in by the program.
+{1} min	{1} phút
+{1} s	{1} giây
+{1} Tracks	{1} bài
+{1} tracks	{1} bài
+{1} albums, {2} tracks	{1} album, {2} bài
+{1} bands	{1} dải
+{1} min left	còn {1} phút
+{1} minutes	{1} phút
+Sleep timer: {1}	Hẹn giờ ngủ: {1}
+L1/R1 sort: {1}	Sắp xếp L1/R1: {1}
+Sort: {1}	Sắp xếp: {1}
+Save to Custom {1}	Lưu vào Tùy chỉnh {1}
+Saved to Custom {1}	Đã lưu vào Tùy chỉnh {1}
+Added {1} to {2}	Đã thêm {1} vào {2}
+Saved playlist {1}	Đã lưu danh sách {1}
+Removed from {1}	Đã xóa khỏi {1}
+Add {1} track to...	Thêm {1} bài vào...
+Add {1} tracks to...	Thêm {1} bài vào...
+Search: {1}	Tìm: {1}
+No matches for "{1}"	Không có kết quả cho "{1}"
+Cannot open {1}	Không mở được {1}
+Playing {1} tracks	Đang phát {1} bài
+Playing: {1}	Đang phát: {1}
+Delete playlist "{1}"?	Xóa danh sách "{1}"?
+Volume {1}%	Âm lượng {1}%
+Scanning {1}	Đang quét {1}
+Repeat: {1}	Lặp: {1}
+EQ: {1}	EQ: {1}
+{1} type   {2} delete   {3} space   Start OK   {4} cancel	{1} nhập   {2} xóa   {3} cách   Start OK   {4} hủy
+{1} Yes	{1} Có
+{1} No	{1} Không
+Auto ({1})	Tự động ({1})
+Playlist	Danh sách phát
+track	bài
+active now	đang dùng
++ New playlist from queue	+ Danh sách mới từ hàng chờ
++ New playlist...	+ Danh sách mới...
+.. (up one level)	.. (lên một cấp)
+About	Giới thiệu
+Add to playlist	Thêm vào danh sách phát
+Added to Favorites	Đã thêm vào Yêu thích
+Album	Album
+Albums	Album
+All Tracks	Tất cả bài hát
+All	Tất cả
+Already at the top folder	Đã ở thư mục trên cùng
+Artist	Nghệ sĩ
+Artists	Nghệ sĩ
+Audio Output	Ngõ ra âm thanh
+Audio device (ALSA)	Thiết bị âm thanh (ALSA)
+Audio	Âm thanh
+Auto (follow system)	Tự động (theo hệ thống)
+Back	Quay lại
+Bars	Thanh
+Bass	Bass
+Cancel	Hủy
+Change Preset	Đổi cấu hình
+Charging	Đang sạc
+Classical	Cổ điển
+Clear the whole queue?	Xóa toàn bộ hàng chờ?
+Close Playlist	Đóng danh sách
+Controls	Điều khiển
+Could not delete	Không xóa được
+Could not rename	Không đổi tên được
+Could not write Favorites.m3u8	Không ghi được Favorites.m3u8
+Could not write the playlist	Không ghi được danh sách phát
+Crossfade	Crossfade
+Custom	Tùy chỉnh
+Custom 1	Tùy chỉnh 1
+Custom 2	Tùy chỉnh 2
+Custom duration...	Thời lượng tùy chỉnh...
+Dark	Tối
+Default	Mặc định
+Del	Xóa
+Deleted	Đã xóa
+Dim	Giảm sáng
+EQ is off. Turn it on in Menu > Equalizer	EQ đang tắt. Bật tại Menu > Equalizer
+Empty playlist	Danh sách trống
+End of current track	Hết bài hiện tại
+End of track	Hết bài
+Enter 1 to 1440 minutes	Nhập từ 1 đến 1440 phút
+Equalizer bands	Dải equalizer
+Equalizer	Equalizer
+Exit	Thoát
+Favorite	Yêu thích
+Favorites	Yêu thích
+Flat	Phẳng
+Folders	Thư mục
+Full Rescan	Quét lại toàn bộ
+Full rescan	Quét lại toàn bộ
+Gapless Playback	Phát liền mạch
+Headphone EQ preset	Cấu hình EQ tai nghe
+Headphones detected	Đã phát hiện tai nghe
+Headphones	Tai nghe
+High Mid	Trung cao
+Invalid name	Tên không hợp lệ
+Jazz	Jazz
+L1 move   Select+Y remove   Select+X clear	L1 di chuyển   Select+Y xóa   Select+X xóa hết
+L1/R1 = Previous/Next	L1/R1 = Trước/Sau
+Left stick = seek	Cần trái = tua
+Left/Right change   B close	Trái/Phải đổi   B đóng
+Left/Right: style    Select or B: back	Trái/Phải: kiểu    Select hoặc B: quay lại
+Library	Thư viện
+Light	Sáng
+Logging off	Ghi nhật ký tắt
+Logging on	Ghi nhật ký bật
+Logging	Ghi nhật ký
+Low Mid	Trung trầm
+Main Menu	Menu chính
+Manual	Thủ công
+Menu	Menu
+Mid	Trung
+Minimize	Thu nhỏ
+Moving: Up/Down, A to drop	Đang di chuyển: Lên/Xuống, A để thả
+Music folder set; scanning	Đã đặt thư mục nhạc; đang quét
+Music folder	Thư mục nhạc
+New playlist name	Tên danh sách mới
+Next	Sau
+No albums yet	Chưa có album
+No artists yet. Menu > Library > Rescan Library	Chưa có nghệ sĩ. Menu > Thư viện > Quét lại thư viện
+No favorites yet. Press Y on a track.	Chưa có bài yêu thích. Nhấn Y trên một bài.
+No folders or audio files here	Không có thư mục hay tệp âm thanh ở đây
+No music in this folder	Không có nhạc trong thư mục này
+No tracks. Menu > Library > Rescan Library	Không có bài. Menu > Thư viện > Quét lại thư viện
+Nothing here yet	Chưa có gì ở đây
+Nothing playing	Không có gì đang phát
+Nothing to add	Không có gì để thêm
+Off	Tắt
+On	Bật
+One	Một
+Oscilloscope	Dao động ký
+Play / Pause	Phát / Tạm dừng
+Play	Phát
+Playback and display	Phát nhạc và hiển thị
+Playing on the speakers	Đang phát qua loa
+Playlists folder changed	Đã đổi thư mục danh sách phát
+Playlists folder	Thư mục danh sách phát
+Playlists	Danh sách phát
+Pop	Pop
+Preset:	Cấu hình:
+Previous	Trước
+Queue	Hàng chờ
+Random	Ngẫu nhiên
+Re-reading every file	Đang đọc lại mọi tệp
+Removed from Favorites	Đã xóa khỏi Yêu thích
+Rename playlist	Đổi tên danh sách
+Renamed	Đã đổi tên
+Repeat Mode	Chế độ lặp
+Rescan Library	Quét lại thư viện
+Rescan library	Quét lại thư viện
+Reset	Đặt lại
+Right stick = volume	Cần phải = âm lượng
+Rock	Rock
+Save Preset	Lưu cấu hình
+Save as playlist	Lưu thành danh sách phát
+Save preset to...	Lưu cấu hình vào...
+Save queue as playlist	Lưu hàng chờ thành danh sách phát
+Saved. Use Exit, then start DavMP3 again to apply	Đã lưu. Chọn Thoát rồi mở lại DavMP3 để áp dụng
+Scan on start	Quét khi khởi động
+Scanning for new and changed files	Đang tìm tệp mới và đã đổi
+Scanning new and changed files	Đang quét tệp mới và đã đổi
+Scroll long titles	Cuộn tiêu đề dài
+Search artist, album or track	Tìm nghệ sĩ, album hoặc bài hát
+Search	Tìm kiếm
+Select	Chọn
+Select+X rename   Select+Y delete	Select+X đổi tên   Select+Y xóa
+Select+Y remove	Select+Y xóa
+Settings	Cài đặt
+Shift	Shift
+SHIFT	SHIFT
+Shuffle	Xáo trộn
+Sleep Timer	Hẹn giờ ngủ
+Sleep timer in minutes	Hẹn giờ ngủ theo phút
+Sleep timer off	Hẹn giờ ngủ tắt
+Sleep timer turns display off	Hẹn giờ ngủ tắt màn hình
+Sleep timer: end of track	Hẹn giờ ngủ: hết bài
+Space	Dấu cách
+Speaker EQ preset	Cấu hình EQ loa
+Speaker	Loa
+Speakers	Loa
+Spectrum	Phổ
+Status	Trạng thái
+System	Hệ thống
+The queue is empty	Hàng chờ trống
+Theme	Giao diện
+Title	Tiêu đề
+Track #	Số bài
+Treble	Treble
+Turn display off when done	Tắt màn hình khi xong
+Turn timer off	Tắt hẹn giờ
+Up one level	Lên một cấp
+Use a full path starting with /	Dùng đường dẫn đầy đủ bắt đầu bằng /
+VU Meter	Đồng hồ VU
+Visualization	Hiển thị âm thanh
+Volume	Âm lượng
+re-read every file	đọc lại mọi tệp
+this folder and subfolders	thư mục này và thư mục con
+<Play Folder>	<Phát thư mục>
+Language	Ngôn ngữ
+Auto	Tự động
+15 min	15 phút
+30 min	30 phút
+45 min	45 phút
+60 min	60 phút
+90 min	90 phút
+120 min	120 phút
+Bluetooth headset buttons	Nút tai nghe Bluetooth
+Music level	Mức nhạc
+Muted	Đã tắt tiếng
+Unmuted	Đã bật tiếng
+Dim Level	Mức giảm sáng
