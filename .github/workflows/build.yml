@@ -37,7 +37,7 @@ jobs:
           # Ports layout: the launcher sits beside the davmp3 folder, not inside it
           mv stage/ports/davmp3/DavMP3.sh stage/ports/DavMP3.sh
           mkdir -p stage/ports/themes
-          cp -r themes/DavAMP stage/ports/themes/DavAMP   # themes/ sits next to the davmp3 folder
+          cp -r themes/. stage/ports/themes/   # every theme; themes/ sits next to the davmp3 folder
       - uses: actions/upload-artifact@v4
         with:
           name: davmp3-arm64-ports-build
