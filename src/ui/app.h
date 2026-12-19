@@ -159,7 +159,7 @@ class App {
   std::string reflKey_;
   void drawVis(R box, const std::string& mode);
   void drawTransportButton(R r, Icon ic, const std::string& label, bool focused, bool active = false);
-  void drawScrollbar(R track, int first, int visible, int total);
+  void drawScrollbar(R track, int cursor, int visible, int total);
   void drawProgress(R bar, bool focused);
   int drawBattery(int xr, Col tc);  // returns the width used
   bool locked() const { return controls.locked; }

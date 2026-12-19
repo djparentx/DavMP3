@@ -73,6 +73,13 @@ void themeButtons(Gfx& g, const char* view, R* btn, int n) {
   for (int i = 0; i < n; i++) btn[i] = g.lay(view, "button" + std::to_string(i + 1), btn[i]);
 }
 
+// Selected-row highlight shared by every list. A theme can round it with [nowplaying] sel_radius.
+void fillSel(Gfx& g, R r, Col c) {
+  const int rad = g.px(theme::optionNum("nowplaying", "sel_radius", 0));
+  if (rad) g.rrect(r, std::min(rad, std::min(r.w, r.h) / 2), c);
+  else g.fill(r, c);
+}
+
 // =============================================================== Now Playing
 struct NPL {
   R art, line, bar, tL, tR, spec, queue, btn[5], title, artist, album;
@@ -175,7 +182,6 @@ class NowPlaying : public Screen {
       g.text(g.fit(i18n::f("Playlist ({1} Tracks)", {std::to_string(a.queue.size())}), Font::List, l.queue.w - g.px(110)),
              l.queue.x + g.px(90), l.queue.y + hh / 2 - g.fontH(Font::List) / 2, Font::List, theme::text);
     }
-    const int selRad = g.px(theme::optionNum("nowplaying", "sel_radius", 0));
     int pitch = g.px(theme::optionNum("nowplaying", "queue_row", 50)), rows = std::max(1, (l.queue.h - hh) / pitch);
     int first = focus == F_QUEUE ? std::max(0, std::min(qcur - rows / 2, (int)a.queue.size() - rows)) : std::max(0, a.st.idx);
     if (a.queue.size() <= (size_t)rows) first = 0;
@@ -184,7 +190,7 @@ class NowPlaying : public Screen {
       int qi = first + i;
       R row{l.queue.x, l.queue.y + hh + i * pitch, l.queue.w, pitch};
       bool cur = qi == a.st.idx, cursor = focus == F_QUEUE && qi == qcur;
-      if (cur) { if (selRad) g.rrect(row.inset(g.px(2)), selRad, theme::sel); else g.fill(row.inset(g.px(2)), theme::sel); }
+      if (cur) fillSel(g, row.inset(g.px(2)), theme::sel);
       if (cursor) g.rrectBorder(row.inset(g.px(2)), g.px(4), g.px(4), theme::cursorBorder, cur ? theme::sel : theme::btnFocus);
       std::string t = a.queue[(size_t)qi].title.empty() ? a.queue[(size_t)qi].path : a.queue[(size_t)qi].title;
       if (numbered) {  // "01  Title            03:37", like the Playlist screen
@@ -411,7 +417,7 @@ class MainMenu : public Screen {
       }
       R row{pop.x + g.px(16), (int)y, pop.w - g.px(32), g.px(rowH)};
       bool s = (int)i == sel;
-      if (s) g.fill(row, theme::sel);
+      if (s) fillSel(g, row, theme::sel);
       drawIcon(g, rs[i].ic, {row.x + g.px(20), row.y + g.px(5), g.px(36), g.px(36)}, theme::text);
       std::string v = value(a, rs[i].k);
       int cx = row.x + row.w - g.px(56);
@@ -559,7 +565,7 @@ class Equalizer : public Screen {
       R row{l.plist.x + g.px(8), l.plist.y + g.px(6) + i * ((l.plist.h - g.px(12)) / 9), l.plist.w - g.px(16), (l.plist.h - g.px(12)) / 9};
       (void)pitch;
       if (i == cur) {  // the preset that is playing now
-        g.fill(row, theme::sel);
+        fillSel(g, row, theme::sel);
         g.poly({{(float)row.x + g.px(14), (float)row.cy() - g.px(10)}, {(float)row.x + g.px(14), (float)row.cy() + g.px(10)}, {(float)row.x + g.px(34), (float)row.cy()}}, theme::selText);
       }
       if (focus == PLIST && i == pcur) g.rrectBorder(row, g.px(4), g.px(4), theme::pickBorder, i == cur ? theme::sel : theme::bgPanel);  // cursor
@@ -657,6 +663,10 @@ class QueueScreen : public Screen {
     l.bar = g.lay(v, "progress", l.bar);
     l.spec = g.lay(v, "spectrum", l.spec);
     themeButtons(g, v, l.btn, 4);
+    if (l.list.w > 0 && l.btn[0].w > 0) {  // keep the list and its hint line clear of a button row that a theme moved up
+      const int room = l.btn[0].y - g.fontH(Font::Small) - g.px(6) - l.list.y;
+      if (room > 0 && room < l.list.h) l.list.h = room;
+    }
     return l;
   }
 
@@ -682,6 +692,8 @@ class QueueScreen : public Screen {
     }
     if (g.dw >= 1200 && l.spec.w > 0) a.drawVis(l.spec, a.visMode());
     g.fill({g.px(l.f.L(505)), g.px(115), std::max(2, g.px(3)), g.px(700 + g.xtra)}, theme::line);
+    if (l.list.w > 0)  // themes with a panel picture get the same dark panel as the main queue
+      g.drawNine("panel", {l.list.x - g.px(24), g.px(92), l.list.w + g.px(24) + g.px(30), l.list.y + l.list.h - g.px(92) + g.px(8)});
 
     drawIcon(g, Icon::List, g.rect(l.f.L(548), 108, l.f.w(52), 52), theme::accent);
     {  // Pixelify draws "(" like "{", so the brackets are drawn as arcs
@@ -695,7 +707,7 @@ class QueueScreen : public Screen {
     }
     g.fill(g.rect(l.f.L(530), 165, l.f.R(1380) - l.f.L(530), 5), theme::accent);
 
-    int pitch = g.px(51.5f), rows = std::max(1, l.list.h / pitch);
+    int pitch = g.px(theme::optionNum("nowplaying", "queue_row", 51.5f)), rows = std::max(1, l.list.h / pitch);
     if (cur < first) first = cur;
     if (cur >= first + rows) first = cur - rows + 1;
     first = std::max(0, std::min(first, std::max(0, total - rows)));
@@ -703,7 +715,10 @@ class QueueScreen : public Screen {
       int qi = first + i;
       R row{l.list.x, l.list.y + i * pitch, l.list.w, pitch};
       bool isCur = focus == 0 && qi == cur, playing = qi == a.st.idx;
-      if (isCur) g.rrectBorder(row, g.px(5), picking ? g.px(5) : 0, theme::pickBorder, theme::sel);
+      if (isCur) {
+        const int rr = std::max(g.px(5), g.px(theme::optionNum("nowplaying", "sel_radius", 0)));
+        g.rrectBorder(row, rr, picking ? g.px(5) : 0, theme::pickBorder, theme::sel);
+      }
       else if (playing) g.fill(row, theme::playRow);
       char num[16];
       snprintf(num, sizeof(num), "%02d", qi + 1);
@@ -716,7 +731,7 @@ class QueueScreen : public Screen {
       g.text(g.fit(t, Font::Body, row.w - g.px(330)), row.x + g.px(94), ry, Font::Body, theme::text);
       g.textRight(q.dur ? rowTime(q.dur) : "", dx - g.px(10), ry, Font::Body, theme::text);
     }
-    a.drawScrollbar(l.scroll, first, rows, total);
+    a.drawScrollbar(l.scroll, cur, rows, total);
     if (picking) g.textCenter("Moving: Up/Down, A to drop", l.list.cx(), l.btn[0].y - g.fontH(Font::Small) - g.px(6), Font::Small, theme::pickBorder);
     else if (total) g.textCenter("L1 move   Select+Y remove   Select+X clear", l.list.cx(), l.btn[0].y - g.fontH(Font::Small) - g.px(6), Font::Small, theme::textDim);
 
@@ -884,7 +899,7 @@ class ListScreen : public Screen {
         continue;
       }
       bool s = first_ + i == sel_;
-      if (s) g.fill(row, theme::sel);
+      if (s) fillSel(g, row, theme::sel);
       drawIcon(g, r.icon, {row.x + g.px(24), row.cy() - g.px(18), g.px(36), g.px(36)}, theme::text);
       int ry = row.cy() - g.fontH(Font::Body) / 2;
       int subW = r.sub.empty() ? 0 : g.textW(r.sub, Font::Small) + g.px(30);
@@ -893,7 +908,7 @@ class ListScreen : public Screen {
       g.text(g.fit(r.label, Font::Body, row.w - subW - g.px(190)), row.x + g.px(88), ry, Font::Body, theme::text);
       if (!r.sub.empty()) g.textRight(g.fit(r.sub, Font::Small, row.w / 2), row.x + row.w - g.px(22), row.cy() - g.fontH(Font::Small) / 2, Font::Small, s ? theme::selText : theme::textDim);
     }
-    a.drawScrollbar({panel.x + panel.w + g.px(8), panel.y, g.px(20), panel.h}, first_, rowsVis_, (int)rows_.size());
+    a.drawScrollbar({panel.x + panel.w + g.px(8), panel.y, g.px(20), panel.h}, sel_, rowsVis_, (int)rows_.size());
   }
 
   void input(App& a, const InputEvent& e) override {

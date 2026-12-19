@@ -14,7 +14,7 @@ def vgrad(w, h, top, bot):
         d.line([(0, y), (w, y)], fill=lerp(top, bot, y / max(1, h - 1)))
     return im
 
-def background(w, bar_y=None):
+def background(w, bar_y=None, pairs=((2, 3), (3, 4))):
     im = vgrad(w, H, (108, 115, 146, 255), (66, 71, 96, 255))
     glow = Image.new("RGBA", (w, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(glow)
@@ -23,10 +23,10 @@ def background(w, bar_y=None):
     glow = glow.filter(ImageFilter.GaussianBlur(120))
     im = Image.alpha_composite(im, glow)
     if bar_y is not None:
-        im = add_bar(im, w, bar_y)
+        im = add_bar(im, w, bar_y, pairs)
     return im
 
-def add_bar(im, w, y):
+def add_bar(im, w, y, pairs=((2, 3), (3, 4))):
     bh = 152
     big = Image.new("RGBA", (w * SS, bh * SS), (0, 0, 0, 0))
     m = Image.new("L", (w * SS, bh * SS), 0)
@@ -39,7 +39,7 @@ def add_bar(im, w, y):
     big.paste(body, (0, 0), m)
     d = ImageDraw.Draw(big)
     d.rounded_rectangle([-120 * SS, 0, (w + 120) * SS, bh * SS + 200 * SS], radius=78 * SS, outline=(238, 242, 252, 255), width=3 * SS)
-    for a, b in ((2, 3), (3, 4)):
+    for a, b in pairs:
         x = int((FR[a] + FR[b]) / 2 * w) * SS
         d.line([(x, 34 * SS), (x, (bh - 30) * SS)], fill=(88, 96, 128, 200), width=2 * SS)
     small = big.resize((w, bh), Image.LANCZOS)
@@ -53,6 +53,9 @@ for shape, w in SHAPES.items():
     save(background(w), f"bg-{shape}.png")
     save(background(w, 828), f"bg-np-{shape}.png")
     save(background(w, 922), f"bg-np-nohelp-{shape}.png")
+    # Playlist and Equalizer: four buttons (no Folders), one divider before the last
+    save(background(w, 828, ((2, 4),)), f"bg-np4-{shape}.png")
+    save(background(w, 922, ((2, 4),)), f"bg-np4-nohelp-{shape}.png")
 
 # header: light brushed strip
 hw = 1448

@@ -784,11 +784,15 @@ void App::drawTransportButton(R r, Icon ic, const std::string& label, bool focus
   }
 }
 
-void App::drawScrollbar(R t, int first, int visible, int total) {
+// Scrollbar for a list: nothing is drawn when every row fits. The pill's size shows how much of the list is on screen and
+// its position follows the cursor row, so it moves with every Up/Down press.
+void App::drawScrollbar(R t, int cursor, int visible, int total) {
+  if (total <= visible || total <= 1 || t.h <= 0) return;
   gfx.rrect(t, gfx.px(6), theme::sliderTrack);
-  if (total <= visible || total == 0) return;
   int th = std::max(gfx.px(30), t.h * visible / total);
-  int ty = t.y + (t.h - th) * first / std::max(1, total - visible);
+  th = std::min(th, t.h);
+  int c = std::max(0, std::min(cursor, total - 1));
+  int ty = t.y + (int)((int64_t)(t.h - th) * c / (total - 1));
   gfx.rrect({t.x, ty, t.w, th}, gfx.px(6), theme::accent);
 }
 
