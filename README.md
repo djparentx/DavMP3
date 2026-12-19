@@ -105,6 +105,7 @@ A pop-up list. Up/Down move, A activates, Left/Right change the value of the hig
 | Gapless Playback | On / Off |
 | Crossfade | Off, or 1 to 12 seconds |
 | Visualization | Spectrum, Bars, Oscilloscope, VU Meter |
+| Visualizer Colour | Default (red to magenta) or Pastel (soft blue to pink). A theme can choose which one it starts with. |
 | Volume | Opens a slider (Left/Right, 1% steps) |
 | Dim | Idle time before the screen dims (Off, 30 s steps up to 5 min). How far it dims is `dim_level` in `settings.ini` |
 | Music level | DavMP3's own output level, 5% to 100% in 5% steps |
@@ -178,6 +179,12 @@ Full-screen animation of the music. Left/Right change the style (Spectrum, Bars,
 
 Choose 15, 30, 45, 60, 90 or 120 minutes, End of current track, or Custom duration (1 to 1440 minutes). "Turn timer off" cancels it. "Turn display off when done" decides whether the screen also turns off when the timer ends. The timer is in the engine, so it keeps running when the screen app is minimized. When it ends the music fades out and pauses.
 
+### Themes
+
+Pick a theme in Menu > Settings > Theme. Default, Dark and Light are built in. DavAMP (WinAMP style) and DavTunes (light and glossy) ship in the `themes` folder next to `davmp3/`. Your own themes are folders in `/roms/music/themes/` (or the `themes_dir` set in `settings.ini`), each with a `theme.ini`. Anything a theme leaves out falls back to Default. See [THEMING.md](THEMING.md) for the format: colours, fonts, pictures, layout, the button row and the help bar.
+
+Long lists (Library, Folders, Settings, Playlist and the queue on Now Playing) show a scrollbar on the right. Its pill follows the cursor row. Nothing is drawn when the whole list fits.
+
 ### Settings (Menu > Settings)
 
 Left/Right or A change the highlighted row.
@@ -188,6 +195,7 @@ Left/Right or A change the highlighted row.
 | Scan on start | Scan for new files each time the player starts |
 | L1/R1 = Previous/Next | Use the shoulder buttons for previous / next track |
 | Equalizer bands | 5 or 10 band equalizer (see Equalizer) |
+| Theme | The look of the player (see Themes) |
 | Scroll long titles | On (default): long title, artist and album scroll on Now Playing. Off: they are cut off with "..." |
 | Speaker EQ preset | Preset used on the speakers (default Flat) |
 | Headphone EQ preset | Preset used on headphones (default Flat) |
@@ -246,7 +254,7 @@ EmulationStation keeps its settings in memory, so the launcher has to restart Em
 
 ### settings.ini keys
 
-`music_dir`, `playlists_dir`, `scan_on_start` (true/false), `l1r1_tracks` (true/false, default true), `scroll_titles` (true/false, default true), `logging` (true/false, default false), `audio_device` (`auto` = follow the system output, Bluetooth included; or an ALSA device name), `dim_seconds` (0 = off), `visualization` (Spectrum, Bars, Oscilloscope, VU Meter), `route_speaker`, `route_headphones`. The Settings screen writes these. You can also edit the file with the player closed.
+`music_dir`, `playlists_dir`, `scan_on_start` (true/false), `l1r1_tracks` (true/false, default true), `scroll_titles` (true/false, default true), `theme`, `themes_dir`, `vis_color` (Default or Pastel), `logging` (true/false, default false), `audio_device` (`auto` = follow the system output, Bluetooth included; or an ALSA device name), `dim_seconds` (0 = off), `visualization` (Spectrum, Bars, Oscilloscope, VU Meter), `route_speaker`, `route_headphones`. The Settings screen writes these. You can also edit the file with the player closed.
 
 ### controls.cfg
 
