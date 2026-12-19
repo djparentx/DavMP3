@@ -35,7 +35,7 @@ jobs:
         run: |
           cmake --install build --prefix stage/davmp3
           mkdir -p stage/themes
-          cp -r themes/DavAMP stage/themes/DavAMP   # themes/ sits next to the davmp3 folder
+          cp -r themes/. stage/themes/   # every theme; themes/ sits next to the davmp3 folder
       - uses: actions/upload-artifact@v4
         with:
           name: davmp3-arm64
