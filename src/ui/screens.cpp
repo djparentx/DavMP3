@@ -185,10 +185,12 @@ class NowPlaying : public Screen {
     int pitch = g.px(theme::optionNum("nowplaying", "queue_row", 50)), rows = std::max(1, (l.queue.h - hh) / pitch);
     int first = focus == F_QUEUE ? std::max(0, std::min(qcur - rows / 2, (int)a.queue.size() - rows)) : std::max(0, a.st.idx);
     if (a.queue.size() <= (size_t)rows) first = 0;
+    const bool scrollable = (int)a.queue.size() > rows;
+    const int barW = scrollable ? g.px(24) : 0;  // room for the scrollbar at the panel's right edge
     g.clip(l.queue);
     for (int i = 0; i < rows && first + i < (int)a.queue.size(); i++) {
       int qi = first + i;
-      R row{l.queue.x, l.queue.y + hh + i * pitch, l.queue.w, pitch};
+      R row{l.queue.x, l.queue.y + hh + i * pitch, l.queue.w - barW, pitch};
       bool cur = qi == a.st.idx, cursor = focus == F_QUEUE && qi == qcur;
       if (cur) fillSel(g, row.inset(g.px(2)), theme::sel);
       if (cursor) g.rrectBorder(row.inset(g.px(2)), g.px(4), g.px(4), theme::cursorBorder, cur ? theme::sel : theme::btnFocus);
@@ -208,6 +210,9 @@ class NowPlaying : public Screen {
       g.text(g.fit(t, Font::List, row.w - g.px(100)), row.x + g.px(68), row.cy() - g.fontH(Font::List) / 2, Font::List, theme::text);
     }
     g.unclip();
+    if (scrollable)
+      a.drawScrollbar({l.queue.x + l.queue.w - g.px(20), l.queue.y + hh + g.px(4), g.px(12), rows * pitch - g.px(8)},
+                      focus == F_QUEUE ? qcur : std::max(0, a.st.idx), rows, (int)a.queue.size());
     }
 
     static const Icon ics[5] = {Icon::Prev, Icon::Pause, Icon::Next, Icon::Folder, Icon::List};
