@@ -15,6 +15,7 @@
 #include "core/playlist.h"
 #include "ui/gfx.h"
 #include "ui/power.h"
+#include "ui/visplugin.h"
 
 namespace dav {
 
@@ -137,12 +138,18 @@ class App {
   void toast(const std::string& msg);
   bool cmd(const std::string& line, std::vector<std::string>* out = nullptr);
   void refreshQueue();
-  void playRows(const std::vector<PlaylistEntry>& rows, int start);  // replace queue + play
-  void playTracks(const std::vector<Track>& tracks, int start);
+  // replace queue + play; `source` names where the tracks came from (playlist or folder title, shown by plugins)
+  void playRows(const std::vector<PlaylistEntry>& rows, int start, const std::string& source = "");
+  void playTracks(const std::vector<Track>& tracks, int start, const std::string& source = "");
+  std::string queueSource;
   void toggleFavoriteFor(const std::string& path, const std::string& title, const std::string& artist, int64_t durMs);
   int64_t livePos();   // position interpolated between polls
   void saveSettings() { settings.save(dataDir() + "/settings.ini"); }
   std::string visMode() { return settings.get("visualization", "Spectrum"); }
+  // Visualizer plugins (visualizers/<name>/visualizer.ini): shown in the Visualization list after the built-in modes.
+  const std::vector<std::string>& visModes() const { return visModes_; }
+  VisPlugin* visPlugin(const std::string& name);
+  std::string pluginLabel();  // "Artist - Playlist or Folder"
   std::string visColor();  // "Default" or "Pastel"; a theme can choose the starting value ([info] vis_color)
 
   // drawing helpers
@@ -216,6 +223,9 @@ class App {
   std::string demoUri_;
   std::string pendingKey_;
   PowerWatcher power_;
+  std::vector<std::unique_ptr<VisPlugin>> visPlugins_;
+  std::vector<std::string> visModes_;
+  void scanVisPlugins();
   int64_t lastLockSync_ = 0;
   bool dimmed_ = false;
   std::string dimOrig_;
