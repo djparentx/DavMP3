@@ -167,15 +167,24 @@ class NowPlaying : public Screen {
     if (!g.drawNine("panel", l.queue)) g.fill(l.queue, theme::bgPanel);
     const bool numbered = theme::option("nowplaying", "queue_style") == "numbered";
     if (!numbered) g.fill({l.queue.x - g.px(4), l.queue.y - g.px(4), g.px(4), l.queue.h + g.px(8)}, theme::line);
-    int pitch = g.px(theme::optionNum("nowplaying", "queue_row", 50)), rows = std::max(1, l.queue.h / pitch);
+    // optional heading row inside the panel: "Playlist (12 Tracks)"
+    const bool head = theme::option("nowplaying", "queue_header", "hide") == "show";
+    const int hh = head ? g.px(theme::optionNum("nowplaying", "queue_header_height", 66)) : 0;
+    if (head) {
+      drawIcon(g, Icon::List, {l.queue.x + g.px(24), l.queue.y + hh / 2 - g.px(18), g.px(36), g.px(36)}, theme::text);
+      g.text(g.fit(i18n::f("Playlist ({1} Tracks)", {std::to_string(a.queue.size())}), Font::List, l.queue.w - g.px(110)),
+             l.queue.x + g.px(90), l.queue.y + hh / 2 - g.fontH(Font::List) / 2, Font::List, theme::text);
+    }
+    const int selRad = g.px(theme::optionNum("nowplaying", "sel_radius", 0));
+    int pitch = g.px(theme::optionNum("nowplaying", "queue_row", 50)), rows = std::max(1, (l.queue.h - hh) / pitch);
     int first = focus == F_QUEUE ? std::max(0, std::min(qcur - rows / 2, (int)a.queue.size() - rows)) : std::max(0, a.st.idx);
     if (a.queue.size() <= (size_t)rows) first = 0;
     g.clip(l.queue);
     for (int i = 0; i < rows && first + i < (int)a.queue.size(); i++) {
       int qi = first + i;
-      R row{l.queue.x, l.queue.y + i * pitch, l.queue.w, pitch};
+      R row{l.queue.x, l.queue.y + hh + i * pitch, l.queue.w, pitch};
       bool cur = qi == a.st.idx, cursor = focus == F_QUEUE && qi == qcur;
-      if (cur) g.fill(row.inset(g.px(2)), theme::sel);
+      if (cur) { if (selRad) g.rrect(row.inset(g.px(2)), selRad, theme::sel); else g.fill(row.inset(g.px(2)), theme::sel); }
       if (cursor) g.rrectBorder(row.inset(g.px(2)), g.px(4), g.px(4), theme::cursorBorder, cur ? theme::sel : theme::btnFocus);
       std::string t = a.queue[(size_t)qi].title.empty() ? a.queue[(size_t)qi].path : a.queue[(size_t)qi].title;
       if (numbered) {  // "01  Title            03:37", like the Playlist screen
@@ -270,7 +279,7 @@ const char* kVisModes[] = {"Spectrum", "Bars", "Oscilloscope", "VU Meter"};
 
 class MainMenu : public Screen {
  public:
-  enum K { EQ, SHUF, REP, SLEEP, GAP, XF, VIS, VOL, DIM, LVL, LIB, SET, MIN, EXIT };
+  enum K { EQ, SHUF, REP, SLEEP, GAP, XF, VIS, VISC, VOL, DIM, LVL, LIB, SET, MIN, EXIT };
   int sel = 0;
   bool overlay() const override { return true; }
 
@@ -279,7 +288,7 @@ class MainMenu : public Screen {
     static const std::vector<Row> r = {
         {EQ, Icon::Eq, "Equalizer"}, {SHUF, Icon::Shuffle, "Shuffle"}, {REP, Icon::Repeat, "Repeat Mode"},
         {SLEEP, Icon::Clock, "Sleep Timer"}, {GAP, Icon::Gapless, "Gapless Playback"}, {XF, Icon::Crossfade, "Crossfade"},
-        {VIS, Icon::Bars, "Visualization"}, {VOL, Icon::Speaker, "Volume"},
+        {VIS, Icon::Bars, "Visualization"}, {VISC, Icon::Bars, "Visualizer Colour"}, {VOL, Icon::Speaker, "Volume"},
         {DIM, Icon::Disc, "Dim"}, {LVL, Icon::Speaker, "Music level"},
         {LIB, Icon::Library, "Library"}, {SET, Icon::Gear, "Settings"}, {MIN, Icon::Minimize, "Minimize"}, {EXIT, Icon::Exit, "Exit"}};
     return r;
@@ -298,6 +307,7 @@ class MainMenu : public Screen {
       case GAP: return a.st.gapless ? "On" : "Off";
       case XF: return a.st.xf ? i18n::f("{1} s", {std::to_string(a.st.xf)}) : "Off";
       case VIS: return a.visMode();
+      case VISC: return a.visColor();
       case VOL: return a.st.vol >= 0 ? std::to_string(a.st.vol) + "%" : "";
       case LVL: return std::to_string(a.st.level) + "%";
       case DIM: {
@@ -357,6 +367,10 @@ class MainMenu : public Screen {
         a.saveSettings();
         break;
       }
+      case VISC:
+        a.settings.set("vis_color", a.visColor() == "Pastel" ? "Default" : "Pastel");
+        a.saveSettings();
+        break;
       default: break;
     }
     a.poll_now();

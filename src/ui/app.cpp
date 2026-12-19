@@ -577,6 +577,7 @@ void App::drawArt(R box, const std::string& uri, const std::string& album) {
   if (!t) {
     drawDefaultArt(box);
     frame();
+    drawArtReflection(box, t);
     return;
   }
   int tw, th;
@@ -586,11 +587,43 @@ void App::drawArt(R box, const std::string& uri, const std::string& album) {
   gfx.fill(box, theme::artBg);
   SDL_RenderCopy(ren_, t, nullptr, &d);
   frame();
+  drawArtReflection(box, t);
+}
+
+// Theme option [nowplaying] reflection = on: a faded, mirrored strip under the art. It is read back from the
+// screen once per picture (not every frame) and cached as a texture.
+void App::drawArtReflection(R box, SDL_Texture* t) {
+  if (theme::option("nowplaying", "reflection", "off") != "on") return;
+  const int rh = box.h * 22 / 100;
+  if (rh < 4 || box.y + box.h + rh > gfx.H) return;
+  char key[160];
+  snprintf(key, sizeof(key), "%p/%d/%d/%d/%d/%s", (void*)t, box.x, box.y, box.w, box.h, st.uri.c_str());
+  if (!reflTex_ || reflKey_ != key) {
+    std::vector<uint8_t> px((size_t)box.w * rh * 4);
+    SDL_Rect src{box.x, box.y + box.h - rh, box.w, rh};
+    if (SDL_RenderReadPixels(ren_, &src, SDL_PIXELFORMAT_ABGR8888, px.data(), box.w * 4) != 0) return;
+    std::vector<uint8_t> out(px.size());
+    for (int y = 0; y < rh; y++) {  // flip vertically, fade with distance
+      const uint8_t* s = &px[(size_t)(rh - 1 - y) * box.w * 4];
+      uint8_t* o = &out[(size_t)y * box.w * 4];
+      float f = 1.f - (float)y / rh;
+      uint8_t al = (uint8_t)(110.f * f * f);
+      for (int x = 0; x < box.w; x++) { o[x * 4] = s[x * 4]; o[x * 4 + 1] = s[x * 4 + 1]; o[x * 4 + 2] = s[x * 4 + 2]; o[x * 4 + 3] = al; }
+    }
+    if (reflTex_) SDL_DestroyTexture(reflTex_);
+    reflTex_ = SDL_CreateTexture(ren_, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, box.w, rh);
+    if (!reflTex_) return;
+    SDL_UpdateTexture(reflTex_, nullptr, out.data(), box.w * 4);
+    SDL_SetTextureBlendMode(reflTex_, SDL_BLENDMODE_BLEND);
+    reflKey_ = key;
+  }
+  SDL_Rect d{box.x, box.y + box.h + gfx.px(3), box.w, rh};
+  SDL_RenderCopy(ren_, reflTex_, nullptr, &d);
 }
 
 // ---------------------------------------------------------------- shared drawing
 
-int App::drawBattery(int xr) {
+int App::drawBattery(int xr, Col tc) {
   int64_t now = nowMs();
   if (now - batRead_ > 10000) {
     batRead_ = now;
@@ -612,7 +645,7 @@ int App::drawBattery(int xr) {
   std::string txt = std::to_string(batPct_) + "%";
   Font f = gfx.dw < 1200 ? Font::BattSmall : Font::Batt;
   int tw = gfx.textW(txt, f);
-  gfx.textRight(txt, xr, gfx.px(gfx.dw < 1200 ? 28 : 26), f, theme::text);
+  gfx.textRight(txt, xr, gfx.px(gfx.dw < 1200 ? 28 : 26), f, tc);
   int bx = xr - tw - gfx.px(78), by = gfx.px(26), bw = gfx.px(62), bh = gfx.px(36);
   Col c = batPct_ < 20 ? theme::batLow : batPct_ < 40 ? theme::batMid : theme::batOk;
   gfx.rrectBorder({bx, by, bw, bh}, gfx.px(6), std::max(2, gfx.px(4)), theme::textDim, theme::bg);
@@ -634,21 +667,24 @@ int App::drawBattery(int xr) {
 
 void App::drawHeader() {
   gfx.drawStretched("header", {0, 0, gfx.W, gfx.px(88)});
+  const Col ht = theme::optionColor("header", "text", theme::text);
+  Col hd = theme::textDim;  // dimmed icons: a theme with its own header text colour gets a faded copy of it
+  if (!theme::option("header", "text").empty()) hd = Col{ht.r, ht.g, ht.b, 150};
   const int dw = gfx.dw;
   const bool narrow = dw < 1200;
   const Font hf = narrow ? Font::Small : Font::Body;
   const int ty = gfx.px(narrow ? 26 : 20);
   drawIcon(gfx, Icon::Note, gfx.rect(40, 18, 62, 62), theme::accent);
-  if (!narrow) gfx.text("DavMP3", gfx.px(128), gfx.px(10), Font::Time, theme::text);
+  gfx.text("DavMP3", gfx.px(128), gfx.px(10), Font::Time, ht);
   int x = gfx.px((float)dw - 38);
-  x -= drawBattery(x);
+  x -= drawBattery(x, ht);
   std::string rep = i18n::f("Repeat: {1}", {i18n::tr(st.repeat == "all" ? "All" : st.repeat == "one" ? "One" : "Off")});
-  gfx.textRight(rep, x, ty, hf, theme::text);
+  gfx.textRight(rep, x, ty, hf, ht);
   x -= gfx.textW(rep, hf) + gfx.px(30);
   gfx.fill({x, gfx.px(22), std::max(2, gfx.px(4)), gfx.px(46)}, theme::line);
   x -= gfx.px(30);
   std::string eq = i18n::f("EQ: {1}", {i18n::tr(st.eq ? "On" : "Off")});
-  gfx.textRight(eq, x, ty, hf, st.eq ? theme::accent : theme::text);
+  gfx.textRight(eq, x, ty, hf, st.eq ? theme::accent : ht);
   x -= gfx.textW(eq, hf) + gfx.px(30);
   gfx.fill({x, gfx.px(22), std::max(2, gfx.px(4)), gfx.px(46)}, theme::line);
   x -= gfx.px(26);
@@ -661,9 +697,10 @@ void App::drawHeader() {
   }
   x -= gfx.px(60);
   if (st.mute) drawIcon(gfx, Icon::Mute, {x, gfx.px(22), gfx.px(48), gfx.px(46)}, theme::muteCol);
-  if (!narrow) {
-    if (!st.mute) drawIcon(gfx, st.route == "hp" ? Icon::Headphones : Icon::Speaker, {x, gfx.px(22), gfx.px(48), gfx.px(46)}, theme::textDim);
-    if (st.shuffle) drawIcon(gfx, Icon::Shuffle, {x - gfx.px(58), gfx.px(24), gfx.px(42), gfx.px(42)}, theme::accent);
+  {
+    if (!st.mute) drawIcon(gfx, st.route == "hp" ? Icon::Headphones : Icon::Speaker, {x, gfx.px(22), gfx.px(48), gfx.px(46)}, hd);
+    if (st.shuffle || theme::option("header", "shuffle", "auto") == "always")
+      drawIcon(gfx, Icon::Shuffle, {x - gfx.px(58), gfx.px(24), gfx.px(42), gfx.px(42)}, st.shuffle ? theme::accent : hd);
   }
   std::string sl = scanLabel();
   if (!sl.empty()) gfx.textCenter(sl, gfx.W / 2 - gfx.px(narrow ? 80 : 0), gfx.px(26), Font::Small, theme::textDim);
@@ -680,6 +717,7 @@ void App::drawFooter(const std::vector<Hint>& hints) {
     gfx.fill({0, y0 - gfx.px(3), gfx.W, std::max(2, gfx.px(3))}, theme::line);
   }
   const int cy = y0 + bh / 2;
+  const Col ft = theme::optionColor("footer", "text", theme::text);
   const int rad = gfx.px(theme::optionNum("footer", "glyph_radius", 26));
   const int gap = gfx.px(theme::optionNum("footer", "gap", 34));
   const int margin = gfx.px(theme::optionNum("footer", "x", 50));
@@ -704,12 +742,12 @@ void App::drawFooter(const std::vector<Hint>& hints) {
   for (auto& it : items) {
     int tx = x + gfx.px(48);
     drawButtonGlyph(gfx, it.h->key, x, cy, rad);
-    gfx.text(it.h->label, tx, cy - gfx.fontH(Font::Body) / 2, Font::Body, theme::text);
+    gfx.text(it.h->label, tx, cy - gfx.fontH(Font::Body) / 2, Font::Body, ft);
     x = tx + it.w + gap + rad;
   }
   if (!showMenu) return;
   int xr = gfx.W - gfx.px(32);
-  int w = gfx.textRight("Menu", xr, cy - gfx.fontH(Font::Body) / 2, Font::Body, theme::text);
+  int w = gfx.textRight("Menu", xr, cy - gfx.fontH(Font::Body) / 2, Font::Body, ft);
   // Start button look: a small pill with START on it
   R pill{xr - w - gfx.px(160), cy - gfx.px(22), gfx.px(120), gfx.px(44)};
   if (!gfx.drawContained("start_pill", pill)) {
@@ -755,18 +793,25 @@ void App::drawScrollbar(R t, int first, int visible, int total) {
 }
 
 void App::drawProgress(R bar, bool focused) {
-  gfx.fill(bar, theme::track);
+  const int pr = gfx.px(theme::optionNum("nowplaying", "progress_radius", 0));
+  auto box = [&](R r, Col c) { if (pr && r.w > 0) gfx.rrect(r, std::min(pr, std::min(r.w, r.h) / 2), c); else gfx.fill(r, c); };
+  box(bar, theme::track);
   int64_t pos = livePos();
   int fw = st.dur > 0 ? (int)((double)bar.w * std::min<int64_t>(pos, st.dur) / st.dur) : 0;
-  gfx.fill({bar.x, bar.y, fw, bar.h}, theme::progressFill);
+  box({bar.x, bar.y, fw, bar.h}, theme::progressFill);
   if (focused) {
     gfx.rrectBorder({bar.x - gfx.px(6), bar.y - gfx.px(6), bar.w + gfx.px(12), bar.h + gfx.px(12)}, gfx.px(6), gfx.px(4),
                     theme::btnFocusBorder, Col{0, 0, 0, 0});
     // re-draw the bar over the (opaque) focus fill
-    gfx.fill(bar, theme::track);
-    gfx.fill({bar.x, bar.y, fw, bar.h}, theme::progressFill);
+    box(bar, theme::track);
+    box({bar.x, bar.y, fw, bar.h}, theme::progressFill);
     gfx.rrect({bar.x + fw - gfx.px(8), bar.y - gfx.px(10), gfx.px(16), bar.h + gfx.px(20)}, gfx.px(5), theme::progressHandle);
   }
+}
+
+std::string App::visColor() {
+  std::string v = settings.get("vis_color", theme::option("info", "vis_color", "Default"));
+  return v == "Pastel" ? v : "Default";
 }
 
 void App::drawVis(R b, const std::string& mode) {
@@ -795,16 +840,37 @@ void App::drawVis(R b, const std::string& mode) {
     return;
   }
   const int n = mode == "Bars" ? 16 : 32;  // one colour per bar
+  const bool pastel = visColor() == "Pastel";
+  const bool refl = theme::option("nowplaying", "reflection", "off") == "on";
+  const int rh = refl ? b.h * 18 / 100 : 0;  // the bottom part of the box holds the reflection
+  const int bh0 = b.h - rh;
   const float bw = (float)b.w / n;
   for (int i = 0; i < n; i++) {
     int v = mode == "Bars" ? (vis.bars[i * 2] + vis.bars[i * 2 + 1]) / 2 : vis.bars[i];
-    int bh = std::max(gfx.px(4), (int)((float)b.h * v / 255.f));
+    int bh = std::max(gfx.px(4), (int)((float)bh0 * v / 255.f));
     int gap = std::max(1, (int)(bw * 0.18f));
-    R bar{b.x + (int)(i * bw), b.y + b.h - bh, std::max(2, (int)bw - gap), bh};
-    float hue = 300.f * (float)i / (float)(n - 1);  // red -> magenta across the spectrum
-    gfx.vgrad(bar, hsv(hue, 0.45f, 1.f), hsv(hue, 0.9f, 0.85f));
+    R bar{b.x + (int)(i * bw), b.y + bh0 - bh, std::max(2, (int)bw - gap), bh};
+    float t = (float)i / (float)(n - 1);
+    Col top, bot;
+    if (pastel) {  // soft blue -> violet -> pink
+      float hue = 205.f + 105.f * t;
+      top = hsv(hue, 0.55f, 1.f);
+      bot = hsv(hue, 0.78f, 0.95f);
+    } else {
+      float hue = 300.f * t;  // red -> magenta across the spectrum
+      top = hsv(hue, 0.45f, 1.f);
+      bot = hsv(hue, 0.9f, 0.85f);
+    }
+    gfx.vgrad(bar, top, bot);
     if (mode != "Bars")
       for (int y = bar.y + bar.h - gfx.px(30); y > bar.y; y -= gfx.px(30)) gfx.fill({bar.x, y, bar.w, std::max(1, gfx.px(2))}, Col{30, 30, 40, 120});
+    if (rh > 0) {  // mirrored copy that fades out
+      int mh = std::min(rh, bar.h);
+      Col r0 = bot, r1 = bot;
+      r0.a = 90;
+      r1.a = 0;
+      gfx.vgrad({bar.x, b.y + bh0 + std::max(1, gfx.px(2)), bar.w, mh}, r0, r1);
+    }
   }
 }
 

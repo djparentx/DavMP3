@@ -164,6 +164,7 @@ bool load(const std::string& name, const std::vector<std::string>& roots) {
           if (val[c] == ';' && (val[c - 1] == ' ' || val[c - 1] == '\t')) { val = trim(val.substr(0, c)); break; }
         if (section == "info") {
           if (key == "assets" && !val.empty()) n.assets = resolvePath(dir, val);
+          if (key == "vis_color") n.opts["info"][key] = val;
           continue;
         }
         std::string kind = section, view;
@@ -191,7 +192,7 @@ bool load(const std::string& name, const std::vector<std::string>& roots) {
             continue;
           }
           n.layout[view][key] = r;
-        } else if (kind == "buttons" || kind == "footer" || kind == "nowplaying") {
+        } else if (kind == "buttons" || kind == "footer" || kind == "nowplaying" || kind == "header") {
           n.opts[kind][key] = val;
         } else if (kind == "images") {
           n.images[view][key] = val;
@@ -283,6 +284,10 @@ std::string option(const std::string& section, const std::string& key, const std
 float optionNum(const std::string& section, const std::string& key, float def) {
   std::string v = option(section, key);
   return v.empty() ? def : (float)atof(v.c_str());
+}
+Col optionColor(const std::string& section, const std::string& key, Col def) {
+  Col c;
+  return parseColor(option(section, key), c) ? c : def;
 }
 void setAspect(const std::string& a) { curAspect = a; }
 static const std::string* findImg(const std::string& key) {
