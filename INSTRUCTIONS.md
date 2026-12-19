@@ -10,7 +10,7 @@
 - Minimize to EmulationStation and keep playing. The music engine runs separately from the screen app.
 - Music level (DavMP3-only volume) and mute, both independent of the system volume.
 - Bluetooth: follows the system audio output, and headset buttons (play/pause, next, previous) work.
-- Themes (Default, Dark, Light), 16 languages, battery in the header, dim on idle.
+- Themes: built-in Default, Dark and Light, shipped DavAMP and DavTunes, and your own in `/roms/music/themes/` (see THEMING.md); a Pastel visualizer colour; 16 languages, battery in the header, dim on idle.
 
 ## Buttons
 
@@ -36,7 +36,7 @@
 
 ## Main Menu rows
 
-Equalizer, Shuffle, Repeat Mode, Sleep Timer, Gapless Playback, Crossfade, Visualization, Volume (slider, 1% steps), Dim (idle time), Music level, Library, Settings, Minimize, Exit.
+Equalizer, Shuffle, Repeat Mode, Sleep Timer, Gapless Playback, Crossfade, Visualization, Visualizer Colour, Volume (slider, 1% steps), Dim (idle time), Music level, Library, Settings, Minimize, Exit.
 
 ## Minimize and Exit
 

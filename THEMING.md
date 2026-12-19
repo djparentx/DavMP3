@@ -121,4 +121,18 @@ background = eq-background.png
 
 `queue_style = numbered` shows the queue as `01  Title  03:37` rows like the Playlist screen, and `queue_row` sets the row height (design units, default 50).
 
-A `;` after a space ends a value, so you can comment a line. See `themes-example/` for complete examples: Amber (colours), Terminal (fonts), Neon (pictures), Compact (layout, buttons, footer). DavAMP (in `themes/DavAMP`) is the full example that ships with DavMP3.
+More options (all off unless set):
+- `queue_header = show` adds a heading row inside the queue panel ("Playlist (12 Tracks)"); `queue_header_height` sets its height.
+- `sel_radius = N` rounds the highlighted row; `progress_radius = N` rounds the progress bar.
+- `reflection = on` draws a faded mirror image under the album art and under the spectrum bars.
+
+### [header]
+
+`text = #RRGGBB` sets the text colour of the top bar (for a light header picture); `shuffle = always` shows the shuffle icon even when shuffle is off.
+`[footer]` accepts `text = #RRGGBB` the same way.
+
+### [info]
+
+`vis_color = Default|Pastel` is the visualizer colour the theme starts with. The Visualizer Colour row in the main menu overrides it.
+
+A `;` after a space ends a value, so you can comment a line. See `themes-example/` for complete examples: Amber (colours), Terminal (fonts), Neon (pictures), Compact (layout, buttons, footer). DavAMP (in `themes/DavAMP`) and DavTunes (in `themes/DavTunes`, assets drawn by `make-assets.py`) are the full examples that ship with DavMP3.
