@@ -107,6 +107,8 @@ void setAspect(const std::string& a);
 // Plain options from [buttons], [footer] and [nowplaying].
 std::string option(const std::string& section, const std::string& key, const std::string& def = "");
 float optionNum(const std::string& section, const std::string& key, float def);
+// A colour (#RRGGBB or #RRGGBBAA) from a theme option such as [header] text; def when absent or invalid.
+Col optionColor(const std::string& section, const std::string& key, Col def);
 const std::vector<FontSet>& fontSets();
 const std::string& assetsDir();   // where the current theme's fonts and images live ("" for built-ins)
 const std::string& name();

@@ -143,6 +143,7 @@ class App {
   int64_t livePos();   // position interpolated between polls
   void saveSettings() { settings.save(dataDir() + "/settings.ini"); }
   std::string visMode() { return settings.get("visualization", "Spectrum"); }
+  std::string visColor();  // "Default" or "Pastel"; a theme can choose the starting value ([info] vis_color)
 
   // drawing helpers
   void drawChrome(const std::vector<Hint>& hints, bool showHeaderStatus = true);
@@ -153,11 +154,14 @@ class App {
   std::vector<std::string> themeRoots() const { return {settings.get("themes_dir", settings.get("music_dir", "/roms/music") + "/themes"), exeDir() + "/../themes"}; }
   bool helpVisible() const { return settings.getBool("onscreen_help", true); }
   void drawArt(R box, const std::string& uri, const std::string& album);
+  void drawArtReflection(R box, SDL_Texture* t);
+  SDL_Texture* reflTex_ = nullptr;
+  std::string reflKey_;
   void drawVis(R box, const std::string& mode);
   void drawTransportButton(R r, Icon ic, const std::string& label, bool focused, bool active = false);
-  void drawScrollbar(R track, int first, int visible, int total);
+  void drawScrollbar(R track, int cursor, int visible, int total);
   void drawProgress(R bar, bool focused);
-  int drawBattery(int xr);  // returns the width used
+  int drawBattery(int xr, Col tc);  // returns the width used
   bool locked() const { return controls.locked; }
   std::string trackTitle();
   std::string trackArtist();
