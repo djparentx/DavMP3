@@ -56,11 +56,76 @@ std::vector<std::string> findVisPlugins(const std::vector<std::string>& roots) {
 }
 
 VisPlugin::~VisPlugin() {
-  for (auto* t : frames_) if (t) SDL_DestroyTexture(t);
+  for (auto& kv : anims_) for (auto* t : kv.second.frames) if (t) SDL_DestroyTexture(t);
   for (auto* t : owned_) if (t) SDL_DestroyTexture(t);
-  if (ledGlow_) SDL_DestroyTexture(ledGlow_);
   for (auto& l : lab_) if (l.t) SDL_DestroyTexture(l.t);
+  if (ledGlow_) SDL_DestroyTexture(ledGlow_);
+  if (meterGlow_) SDL_DestroyTexture(meterGlow_);
   for (auto& kv : fonts_) if (kv.second) TTF_CloseFont(kv.second);
+}
+
+namespace {
+std::vector<std::string> csv(const std::string& s) {
+  std::vector<std::string> o;
+  size_t a = 0;
+  while (a <= s.size()) {
+    size_t b = s.find(',', a);
+    if (b == std::string::npos) b = s.size();
+    std::string t = s.substr(a, b - a);
+    while (!t.empty() && t.front() == ' ') t.erase(t.begin());
+    while (!t.empty() && t.back() == ' ') t.pop_back();
+    if (!t.empty()) o.push_back(t);
+    a = b + 1;
+  }
+  return o;
+}
+}  // namespace
+
+// Reads one layout. With prefix "wide." every key is looked up as "wide.<key>" first, then as "<key>".
+void VisPlugin::parse(const Ini& ini, const std::string& prefix, Layout& l) {
+  auto get = [&](const std::string& k, const std::string& def = "") { return ini.get(prefix + k, ini.get(k, def)); };
+  l.dw = std::max(1, atoi(get("design_w", "1024").c_str()));
+  l.dh = std::max(1, atoi(get("design_h", "768").c_str()));
+  l.frame = get("frame");
+  l.anim = get("anim");
+  l.labelFont = get("label_font");
+  parseRect(get("anim_rect"), l.animRect);
+  l.animZoom = std::max(1.f, (float)atof(get("anim_zoom", "1").c_str()));  // 1 = just covers anim_rect
+  l.animDy = atoi(get("anim_dy", "0").c_str());                            // shift down (design pixels)
+  parseRect(get("label_rect"), l.labelRect);
+  parseColor(get("label_color"), l.labelCol);
+  {  // led=x,y,radius: the lens of the LED in the frame, made to glow while playing
+    int x, y, r;
+    if (sscanf(get("led").c_str(), "%d,%d,%d", &x, &y, &r) == 3) { l.ledX = x; l.ledY = y; l.ledR = r; }
+  }
+  l.defFocus = atoi(get("default_button", "1").c_str()) - 1;
+  for (int i = 1; i <= 8; i++) {
+    const std::string k = "button" + std::to_string(i) + "_";
+    Button b;
+    b.action = get(k + "action");
+    if (b.action.empty() || !parseRect(get(k + "rect"), b.rect)) continue;
+    b.image = get(k + "image");
+    l.buttons.push_back(b);
+  }
+  l.defFocus = std::max(0, std::min(l.defFocus, std::max(0, (int)l.buttons.size() - 1)));
+  // meter: meter_x = left edge of each column, meter_w, meter_rows = top:height per segment (top first),
+  // meter_colors = lit colour per segment (top first)
+  for (auto& x : csv(get("meter_x"))) l.meter.x.push_back(atoi(x.c_str()));
+  l.meter.w = atoi(get("meter_w", "0").c_str());
+  for (auto& r : csv(get("meter_rows"))) {
+    int t, h;
+    if (sscanf(r.c_str(), "%d:%d", &t, &h) == 2) l.meter.rows.push_back({t, h});
+  }
+  for (auto& c : csv(get("meter_colors"))) {
+    SDL_Color col{255, 255, 255, 255};
+    parseColor(c, col);
+    l.meter.lit.push_back(col);
+  }
+  l.meter.unlit = (float)atof(get("meter_unlit", "0.09").c_str());
+  l.meter.glow = atoi(get("meter_glow", "1").c_str());
+  parseRect(get("meter_bg"), l.meter.bg);
+  parseColor(get("meter_bg_color", "#070706"), l.meter.bgCol);
+  l.valid = true;
 }
 
 bool VisPlugin::open(const std::string& dir) {
@@ -69,77 +134,57 @@ bool VisPlugin::open(const std::string& dir) {
   dir_ = dir;
   name_ = ini.get("name");
   if (name_.empty()) return false;
-  dw_ = std::max(1, ini.getInt("design_w", 1024));
-  dh_ = std::max(1, ini.getInt("design_h", 768));
-  frame_ = ini.get("frame");
-  anim_ = ini.get("anim");
-  labelFont_ = ini.get("label_font");
-  parseRect(ini.get("anim_rect"), animRect_);
-  animZoom_ = std::max(1.f, (float)atof(ini.get("anim_zoom", "1").c_str()));  // 1 = just covers anim_rect
-  animDy_ = ini.getInt("anim_dy", 0);                                         // shift down (design pixels)
-  parseRect(ini.get("label_rect"), labelRect_);
-  {  // led=x,y,radius: the lens of the LED in the frame, made to glow while playing
-    int x, y, r;
-    if (sscanf(ini.get("led").c_str(), "%d,%d,%d", &x, &y, &r) == 3) { ledX_ = x; ledY_ = y; ledR_ = r; }
-  }
-  parseColor(ini.get("label_color"), labelCol_);
-  defFocus_ = ini.getInt("default_button", 1) - 1;
-  for (int i = 1; i <= 8; i++) {
-    const std::string k = "button" + std::to_string(i) + "_";
-    Button b;
-    b.action = ini.get(k + "action");
-    if (b.action.empty() || !parseRect(ini.get(k + "rect"), b.rect)) continue;
-    b.image = ini.get(k + "image");
-    buttons_.push_back(b);
-  }
-  defFocus_ = std::max(0, std::min(defFocus_, std::max(0, (int)buttons_.size() - 1)));
+  parse(ini, "", std_);
+  bool hasWide = false;
+  for (auto& kv : ini.all()) if (kv.first.compare(0, 5, "wide.") == 0) hasWide = true;
+  if (hasWide) parse(ini, "wide.", wide_);
   return true;
 }
 
-SDL_Texture* VisPlugin::tex(Gfx& g, const std::string& rel, int* w, int* h) {
+SDL_Texture* VisPlugin::tex(Gfx& g, const std::string& rel) {
   if (rel.empty()) return nullptr;
   SDL_Surface* s = IMG_Load((dir_ + "/" + rel).c_str());
   if (!s) { logf("visualizer %s: cannot load %s: %s", name_.c_str(), rel.c_str(), IMG_GetError()); return nullptr; }
   SDL_Texture* t = SDL_CreateTextureFromSurface(g.ren(), s);
-  if (w) *w = s->w;
-  if (h) *h = s->h;
   SDL_FreeSurface(s);
-  if (t) SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
-  if (t) owned_.push_back(t);
+  if (t) { SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND); owned_.push_back(t); }
   return t;
 }
 
-void VisPlugin::loadAssets(Gfx& g) {
-  loaded_ = true;
+void VisPlugin::loadAssets(Gfx& g, Layout& l) {
   SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
-  frameTex_ = tex(g, frame_, &frameW_, &frameH_);
-  for (auto& b : buttons_) b.tex = tex(g, b.image, &b.w, &b.h);
-  if (!anim_.empty()) {  // the animation is decoded once: one texture per frame
-    if (IMG_Animation* an = IMG_LoadAnimation((dir_ + "/" + anim_).c_str())) {
-      animW_ = an->w;
-      animH_ = an->h;
+  l.frameTex = tex(g, l.frame);
+  for (auto& b : l.buttons) b.tex = tex(g, b.image);
+  if (!l.anim.empty() && !anims_.count(l.anim)) {  // the animation is decoded once: one texture per frame
+    Anim& a = anims_[l.anim];
+    if (IMG_Animation* an = IMG_LoadAnimation((dir_ + "/" + l.anim).c_str())) {
+      a.w = an->w;
+      a.h = an->h;
+      a.total = 0;
       for (int i = 0; i < an->count; i++) {
         SDL_Texture* t = SDL_CreateTextureFromSurface(g.ren(), an->frames[i]);
         if (t) SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
-        frames_.push_back(t);
-        delays_.push_back(std::max(20, an->delays[i]));
+        a.frames.push_back(t);
+        a.delays.push_back(std::max(20, an->delays[i]));
+        a.total += a.delays.back();
       }
+      a.total = std::max(1, a.total);
       IMG_FreeAnimation(an);
     } else {
-      logf("visualizer %s: cannot load %s: %s", name_.c_str(), anim_.c_str(), IMG_GetError());
+      logf("visualizer %s: cannot load %s: %s", name_.c_str(), l.anim.c_str(), IMG_GetError());
     }
   }
 }
 
 // One line of the label. slot 0 = first line, 1 = second; each line is shrunk to fit its half of the label.
-void VisPlugin::drawLine(Gfx& g, const SDL_Rect& r, const std::string& text, float scale, int ox, int oy, int slot) {
-  if (text.empty() || r.w <= 0 || labelFont_.empty()) return;
+void VisPlugin::drawLine(Gfx& g, const Layout& l, const SDL_Rect& r, const std::string& text, float scale, int ox, int oy, int slot) {
+  if (text.empty() || r.w <= 0 || l.labelFont.empty()) return;
   const int maxW = (int)(r.w * scale), maxH = (int)(r.h * scale);
   int size = std::max(8, (int)(maxH * (labelLines_ > 1 ? 0.78f : 0.62f)));
   TTF_Font* f = nullptr;
   for (;;) {  // largest size at which the whole text fits the line
     auto it = fonts_.find(size);
-    if (it == fonts_.end()) it = fonts_.emplace(size, TTF_OpenFont((dir_ + "/" + labelFont_).c_str(), size)).first;
+    if (it == fonts_.end()) it = fonts_.emplace(size, TTF_OpenFont((dir_ + "/" + l.labelFont).c_str(), size)).first;
     f = it->second;
     if (!f) return;
     int tw = 0, th = 0;
@@ -153,14 +198,14 @@ void VisPlugin::drawLine(Gfx& g, const SDL_Rect& r, const std::string& text, flo
   const int lx = ox + (int)(r.x * scale), ly = oy + (int)(r.y * scale);
   if (!all) {
     g.textCenter(g.fit(text, Font::List, maxW), lx + maxW / 2, ly + maxH / 2 - g.fontH(Font::List) / 2, Font::List,
-                 Col{labelCol_.r, labelCol_.g, labelCol_.b});
+                 Col{l.labelCol.r, l.labelCol.g, l.labelCol.b});
     return;
   }
   Lab& lab = lab_[slot];
   if (lab.text != text || lab.size != size || !lab.t) {
     if (lab.t) SDL_DestroyTexture(lab.t);
     lab.t = nullptr;
-    if (SDL_Surface* sf = TTF_RenderUTF8_Blended(f, text.c_str(), labelCol_)) {
+    if (SDL_Surface* sf = TTF_RenderUTF8_Blended(f, text.c_str(), l.labelCol)) {
       lab.t = SDL_CreateTextureFromSurface(g.ren(), sf);
       lab.w = sf->w;
       lab.h = sf->h;
@@ -195,30 +240,90 @@ SDL_Texture* radial(SDL_Renderer* ren, Uint8 r, Uint8 gr, Uint8 b, float solid, 
 }  // namespace
 
 // The LED is part of the frame image. Off: nothing is drawn. On: a soft red glow that pulses slightly.
-void VisPlugin::drawLed(Gfx& g, float sc, int ox, int oy, bool on, int64_t now) {
-  if (ledR_ <= 0) return;
-  if (!ledGlow_) {
-    ledGlow_ = radial(g.ren(), 255, 40, 40, 0.f, 2.2f, SDL_BLENDMODE_ADD);
-  }
-  const int cx = ox + (int)(ledX_ * sc), cy = oy + (int)(ledY_ * sc);
-  if (!on) return;  // off: the frame image as it is, no glow
+void VisPlugin::drawLed(Gfx& g, const Layout& l, float sc, int ox, int oy, bool on, int64_t now) {
+  if (l.ledR <= 0 || !on) return;
+  if (!ledGlow_) ledGlow_ = radial(g.ren(), 255, 40, 40, 0.f, 2.2f, SDL_BLENDMODE_ADD);
+  if (!ledGlow_) return;
+  const int cx = ox + (int)(l.ledX * sc), cy = oy + (int)(l.ledY * sc);
   const float pulse = 0.5f + 0.5f * std::sin((float)(now % 1800) / 1800.f * 6.2832f);
-  const int r = (int)(ledR_ * (2.6f + 0.5f * pulse) * sc);
-  if (ledGlow_) {
-    SDL_SetTextureAlphaMod(ledGlow_, (Uint8)(150 + 60 * pulse));
-    SDL_Rect d{cx - r, cy - r, 2 * r, 2 * r};
-    SDL_RenderCopy(g.ren(), ledGlow_, nullptr, &d);
-    const int r2 = (int)(ledR_ * 1.15f * sc);  // brighter core over the lens
-    SDL_SetTextureAlphaMod(ledGlow_, (Uint8)(110 + 60 * pulse));
-    SDL_Rect c{cx - r2, cy - r2, 2 * r2, 2 * r2};
-    SDL_RenderCopy(g.ren(), ledGlow_, nullptr, &c);
+  const int r = (int)(l.ledR * (2.6f + 0.5f * pulse) * sc);
+  SDL_SetTextureAlphaMod(ledGlow_, (Uint8)(150 + 60 * pulse));
+  SDL_Rect d{cx - r, cy - r, 2 * r, 2 * r};
+  SDL_RenderCopy(g.ren(), ledGlow_, nullptr, &d);
+  const int r2 = (int)(l.ledR * 1.15f * sc);  // brighter core over the lens
+  SDL_SetTextureAlphaMod(ledGlow_, (Uint8)(110 + 60 * pulse));
+  SDL_Rect c{cx - r2, cy - r2, 2 * r2, 2 * r2};
+  SDL_RenderCopy(g.ren(), ledGlow_, nullptr, &c);
+}
+
+// Two columns of segments over the frame's meter panel. A column lights from the bottom with its channel's level;
+// the level falls back slowly (about 0.7 s for the full scale) and rises at once.
+void VisPlugin::drawMeter(Gfx& g, const Layout& l, float sc, int ox, int oy, int left, int right, int64_t now) {
+  const Meter& m = l.meter;
+  const int n = (int)std::min(m.rows.size(), m.lit.size());
+  if (n == 0 || m.w <= 0 || m.x.empty()) return;
+  SDL_Renderer* ren = g.ren();
+  if (!meterGlow_) {  // soft square glow: alpha falls off with the distance from the inner box
+    const int N = 64, in = 20;
+    SDL_Surface* sf = SDL_CreateRGBSurfaceWithFormat(0, N, N, 32, SDL_PIXELFORMAT_RGBA32);
+    if (sf) {
+      for (int y = 0; y < N; y++)
+        for (int x = 0; x < N; x++) {
+          float dx = std::max(0, std::max(in - x, x - (N - 1 - in))), dy = std::max(0, std::max(in - y, y - (N - 1 - in)));
+          float d = std::sqrt(dx * dx + dy * dy) / (float)(N / 2 - in);
+          float a = d >= 1.f ? 0.f : (1.f - d) * (1.f - d);
+          Uint8* px = (Uint8*)sf->pixels + y * sf->pitch + x * 4;
+          px[0] = px[1] = px[2] = 255;
+          px[3] = (Uint8)(a * 255);
+        }
+      meterGlow_ = SDL_CreateTextureFromSurface(ren, sf);
+      SDL_FreeSurface(sf);
+      if (meterGlow_) SDL_SetTextureBlendMode(meterGlow_, SDL_BLENDMODE_ADD);
+    }
+  }
+  if (m.bg.w > 0) {  // dark glass behind the segments
+    SDL_Rect r{ox + (int)(m.bg.x * sc), oy + (int)(m.bg.y * sc), (int)(m.bg.w * sc), (int)(m.bg.h * sc)};
+    g.rrect({r.x, r.y, r.w, r.h}, std::max(2, (int)(10 * sc)), Col{m.bgCol.r, m.bgCol.g, m.bgCol.b});
+  }
+  const float dt = lvlAt_ ? std::min<int64_t>(200, now - lvlAt_) / 1000.f : 0.f;
+  lvlAt_ = now;
+  const float target[2] = {left / 255.f, right / 255.f};
+  const int rad = std::max(1, (int)(3 * sc));
+  for (int ch = 0; ch < 2 && ch < (int)m.x.size(); ch++) {
+    lvl_[ch] = target[ch] > lvl_[ch] ? target[ch] : std::max(target[ch], lvl_[ch] - dt * 1.5f);
+    const int lit = (int)(lvl_[ch] * n + 0.5f);
+    for (int i = 0; i < n; i++) {  // i = 0 is the top segment
+      const bool on = n - 1 - i < lit;
+      const SDL_Color c = m.lit[(size_t)i];
+      R r{ox + (int)(m.x[(size_t)ch] * sc), oy + (int)(m.rows[(size_t)i].first * sc), (int)(m.w * sc + 0.5f),
+          (int)(m.rows[(size_t)i].second * sc + 0.5f)};
+      if (on) {
+        if (m.glow && meterGlow_) {  // halo: the glow texture stretched around the segment, added to what is behind
+          const int pad = std::max(2, (int)(20 * sc));
+          SDL_Rect h{r.x - pad, r.y - pad, r.w + 2 * pad, r.h + 2 * pad};
+          SDL_SetTextureColorMod(meterGlow_, c.r, c.g, c.b);
+          SDL_SetTextureAlphaMod(meterGlow_, 150);
+          SDL_RenderCopy(ren, meterGlow_, nullptr, &h);
+        }
+        g.rrect(r, rad, Col{c.r, c.g, c.b});
+        // slightly brighter lower rim, as in the picture
+        g.rrect({r.x + 1, r.y + r.h - std::max(2, r.h / 8), r.w - 2, std::max(2, r.h / 8)}, rad,
+                Col{(uint8_t)std::min(255, c.r + 25), (uint8_t)std::min(255, c.g + 25), (uint8_t)std::min(255, c.b + 25), 150});
+      } else {  // glassy dark segment: faint tint of its colour, lighter top edge
+        g.rrect(r, rad, Col{(uint8_t)(c.r * m.unlit + 20), (uint8_t)(c.g * m.unlit + 13), (uint8_t)(c.b * m.unlit + 12)});
+        g.fill({r.x + rad, r.y, r.w - 2 * rad, std::max(1, (int)sc)}, Col{110, 100, 96, 150});
+      }
+    }
   }
 }
 
-void VisPlugin::draw(Gfx& g, R box, const std::string& label, float spin, bool ledOn, int focus, int64_t now) {
-  if (!loaded_) loadAssets(g);
-  const float sc = std::min((float)box.w / dw_, (float)box.h / dh_);
-  const int ox = box.x + (int)((box.w - dw_ * sc) / 2), oy = box.y + (int)((box.h - dh_ * sc) / 2);
+void VisPlugin::draw(Gfx& g, R box, const std::string& label, float spin, bool ledOn, int left, int right, int focus, int64_t now) {
+  wideSel_ = wide_.valid && box.w >= box.h * 3 / 2;  // about 16:9 or wider
+  Layout& l = wideSel_ ? wide_ : std_;
+  const int li = wideSel_ ? 1 : 0;
+  if (!loaded_[li]) { loaded_[li] = true; loadAssets(g, l); }
+  const float sc = std::min((float)box.w / l.dw, (float)box.h / l.dh);
+  const int ox = box.x + (int)((box.w - l.dw * sc) / 2), oy = box.y + (int)((box.h - l.dh * sc) / 2);
   auto place = [&](const SDL_Rect& r) { return SDL_Rect{ox + (int)(r.x * sc), oy + (int)(r.y * sc), (int)(r.w * sc + 0.5f), (int)(r.h * sc + 0.5f)}; };
 
   // animation clock: forward at `spin` x, still at 0, backward when negative
@@ -226,27 +331,27 @@ void VisPlugin::draw(Gfx& g, R box, const std::string& label, float spin, bool l
   lastNow_ = now;
 
   // 1. animation, scaled to cover its rectangle and clipped to it
-  if (!frames_.empty() && animRect_.w > 0) {
-    int total = 0;
-    for (int d : delays_) total += d;
-    total = std::max(1, total);
-    int t = (int)std::fmod(std::fmod(animF_, total) + total, total), fi = 0;
-    while (fi + 1 < (int)frames_.size() && t >= delays_[(size_t)fi]) t -= delays_[(size_t)fi++];
-    SDL_Rect clip = place(animRect_);
-    const float cs = std::max((float)clip.w / animW_, (float)clip.h / animH_) * animZoom_;
-    SDL_Rect dst{clip.x + (clip.w - (int)(animW_ * cs)) / 2, clip.y + (clip.h - (int)(animH_ * cs)) / 2 + (int)(animDy_ * sc),
-                 (int)(animW_ * cs + 0.5f), (int)(animH_ * cs + 0.5f)};
+  auto an = anims_.find(l.anim);
+  if (an != anims_.end() && !an->second.frames.empty() && l.animRect.w > 0) {
+    const Anim& a = an->second;
+    int t = (int)std::fmod(std::fmod(animF_, a.total) + a.total, a.total), fi = 0;
+    while (fi + 1 < (int)a.frames.size() && t >= a.delays[(size_t)fi]) t -= a.delays[(size_t)fi++];
+    SDL_Rect clip = place(l.animRect);
+    const float cs = std::max((float)clip.w / a.w, (float)clip.h / a.h) * l.animZoom;
+    SDL_Rect dst{clip.x + (clip.w - (int)(a.w * cs)) / 2, clip.y + (clip.h - (int)(a.h * cs)) / 2 + (int)(l.animDy * sc),
+                 (int)(a.w * cs + 0.5f), (int)(a.h * cs + 0.5f)};
     SDL_RenderSetClipRect(g.ren(), &clip);
-    if (frames_[(size_t)fi]) SDL_RenderCopy(g.ren(), frames_[(size_t)fi], nullptr, &dst);
+    if (a.frames[(size_t)fi]) SDL_RenderCopy(g.ren(), a.frames[(size_t)fi], nullptr, &dst);
     SDL_RenderSetClipRect(g.ren(), nullptr);
   }
   // 2. frame (its window is transparent)
-  if (frameTex_) {
-    SDL_Rect dst{ox, oy, (int)(dw_ * sc + 0.5f), (int)(dh_ * sc + 0.5f)};
-    SDL_RenderCopy(g.ren(), frameTex_, nullptr, &dst);
+  if (l.frameTex) {
+    SDL_Rect dst{ox, oy, (int)(l.dw * sc + 0.5f), (int)(l.dh * sc + 0.5f)};
+    SDL_RenderCopy(g.ren(), l.frameTex, nullptr, &dst);
   }
-  // 3. LED
-  drawLed(g, sc, ox, oy, ledOn, now);
+  // 3. level meter and LED
+  drawMeter(g, l, sc, ox, oy, left, right, now);
+  drawLed(g, l, sc, ox, oy, ledOn, now);
   // 4. label: two lines (first line = artist, second = playlist or folder), each shrunk to fit its half
   {
     std::string l1 = label, l2;
@@ -254,19 +359,19 @@ void VisPlugin::draw(Gfx& g, R box, const std::string& label, float spin, bool l
     if (nl != std::string::npos) { l1 = label.substr(0, nl); l2 = label.substr(nl + 1); }
     labelLines_ = l2.empty() ? 1 : 2;
     if (l2.empty()) {
-      drawLine(g, labelRect_, l1, sc, ox, oy, 0);
+      drawLine(g, l, l.labelRect, l1, sc, ox, oy, 0);
     } else {
-      SDL_Rect a = labelRect_, b = labelRect_;
-      a.h = b.h = labelRect_.h / 2;
+      SDL_Rect a = l.labelRect, b = l.labelRect;
+      a.h = b.h = l.labelRect.h / 2;
       b.y += a.h;
-      drawLine(g, a, l1, sc, ox, oy, 0);
-      drawLine(g, b, l2, sc, ox, oy, 1);
+      drawLine(g, l, a, l1, sc, ox, oy, 0);
+      drawLine(g, l, b, l2, sc, ox, oy, 1);
     }
   }
-  // 5. focused button highlight
-  if (focus >= 0 && focus < (int)buttons_.size() && buttons_[(size_t)focus].tex) {
-    const Button& b = buttons_[(size_t)focus];
-    SDL_Rect dst = place({b.rect.x, b.rect.y, b.w, b.h});
+  // 5. focused button highlight (stretched to the button's rectangle)
+  if (focus >= 0 && focus < (int)l.buttons.size() && l.buttons[(size_t)focus].tex) {
+    const Button& b = l.buttons[(size_t)focus];
+    SDL_Rect dst = place(b.rect);
     SDL_RenderCopy(g.ren(), b.tex, nullptr, &dst);
   }
 }
