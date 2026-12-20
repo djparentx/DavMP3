@@ -299,19 +299,29 @@ const char* kSleepCmd[] = {"off", "15", "30", "45", "60", "90", "120", "track"};
 
 class MainMenu : public Screen {
  public:
-  enum K { EQ, SHUF, REP, SLEEP, GAP, XF, VIS, VISC, VOL, DIM, LVL, LIB, SET, MIN, EXIT };
+  enum K { EQ, SHUF, REP, SLEEP, GAP, XF, VIS, WRITE, VISC, VOL, DIM, LVL, LIB, SET, MIN, EXIT };
   int sel = 0;
   bool overlay() const override { return true; }
 
   struct Row { K k; Icon ic; const char* label; };
-  static const std::vector<Row>& rows() {
-    static const std::vector<Row> r = {
+  // "Writing" (label font) appears under Visualization while the chosen visualizer offers a choice of writing.
+  static std::vector<Row> rows(App& a) {
+    std::vector<Row> r = {
         {EQ, Icon::Eq, "Equalizer"}, {SHUF, Icon::Shuffle, "Shuffle"}, {REP, Icon::Repeat, "Repeat Mode"},
         {SLEEP, Icon::Clock, "Sleep Timer"}, {GAP, Icon::Gapless, "Gapless Playback"}, {XF, Icon::Crossfade, "Crossfade"},
         {VIS, Icon::Bars, "Visualization"}, {VISC, Icon::Bars, "Visualizer Colour"}, {VOL, Icon::Speaker, "Volume"},
         {DIM, Icon::Disc, "Dim"}, {LVL, Icon::Speaker, "Music level"},
         {LIB, Icon::Library, "Library"}, {SET, Icon::Gear, "Settings"}, {MIN, Icon::Minimize, "Minimize"}, {EXIT, Icon::Exit, "Exit"}};
+    VisPlugin* p = a.visPlugin(a.visMode());
+    if (p && p->writingCount() > 1)
+      for (size_t i = 0; i < r.size(); i++) if (r[i].k == VIS) { r.insert(r.begin() + (long)i + 1, Row{WRITE, Icon::Note, "Writing"}); break; }
     return r;
+  }
+
+  static std::string writingNow(App& a, VisPlugin* p) {
+    const std::string cur = a.settings.get("visualizer_writing", "");
+    for (int i = 0; i < p->writingCount(); i++) if (p->writingName(i) == cur) return cur;
+    return p->writingName(0);  // default: the first choice (cursive)
   }
 
   static std::string value(App& a, K k) {
@@ -328,6 +338,12 @@ class MainMenu : public Screen {
       case XF: return a.st.xf ? i18n::f("{1} s", {std::to_string(a.st.xf)}) : "Off";
       case VIS: return a.visMode();
       case VISC: return a.visColor();
+      case WRITE: {
+        VisPlugin* p = a.visPlugin(a.visMode());
+        std::string w = p ? writingNow(a, p) : "";
+        if (!w.empty()) w[0] = (char)toupper((unsigned char)w[0]);
+        return w;
+      }
       case VOL: return a.st.vol >= 0 ? std::to_string(a.st.vol) + "%" : "";
       case LVL: return std::to_string(a.st.level) + "%";
       case DIM: {
@@ -384,6 +400,15 @@ class MainMenu : public Screen {
         stepVisMode(a, dir);
         break;
       }
+      case WRITE: {
+        VisPlugin* p = a.visPlugin(a.visMode());
+        if (!p || p->writingCount() < 2) break;
+        int cur = 0;
+        for (int i = 0; i < p->writingCount(); i++) if (p->writingName(i) == writingNow(a, p)) cur = i;
+        a.settings.set("visualizer_writing", p->writingName((cur + dir + p->writingCount()) % p->writingCount()));
+        a.saveSettings();
+        break;
+      }
       case VISC:
         a.settings.set("vis_color", a.visColor() == "Pastel" ? "Default" : "Pastel");
         a.saveSettings();
@@ -410,7 +435,7 @@ class MainMenu : public Screen {
   void draw(App& a) override {
     Gfx& g = a.gfx;
     g.fill({0, 0, g.W, g.H}, Col{0, 0, 0, 70});
-    const auto& rs = rows();
+    const auto rs = rows(a);
     const float pw = 750, rowH = 46, top = 250;
     Fx f(g);
     float px = g.dw >= 1448 ? (g.dw - pw) / 2 : (g.dw - pw * std::min(1.f, g.dw / 900.f)) / 2;
@@ -442,13 +467,15 @@ class MainMenu : public Screen {
   }
 
   void input(App& a, const InputEvent& e) override {
-    int n = (int)rows().size();
+    const auto rs = rows(a);
+    const int n = (int)rs.size();
+    sel = std::min(sel, n - 1);
     switch (e.a) {
       case Act::Up: sel = (sel + n - 1) % n; break;
       case Act::Down: sel = (sel + 1) % n; break;
-      case Act::Left: change(a, rows()[(size_t)sel].k, -1); break;
-      case Act::Right: change(a, rows()[(size_t)sel].k, 1); break;
-      case Act::Confirm: activate(a, rows()[(size_t)sel].k); break;
+      case Act::Left: change(a, rs[(size_t)sel].k, -1); break;
+      case Act::Right: change(a, rs[(size_t)sel].k, 1); break;
+      case Act::Confirm: activate(a, rs[(size_t)sel].k); break;
       case Act::Back: case Act::Menu: a.pop(); break;
       default: break;
     }
@@ -819,6 +846,8 @@ class Visualizer : public Screen {
     if (VisPlugin* p = a.visPlugin(a.visMode())) {  // plugin: it draws the whole screen
       if (focus < 0 || focus >= p->buttonCount()) focus = p->defaultFocus();
       g.fill({0, 0, g.W, g.H}, Col{0, 0, 0});
+      p->setWriting(a.settings.get("visualizer_writing", ""));
+      p->setPastel(a.visColor() == "Pastel");
       p->draw(g, {0, 0, g.W, g.H}, a.pluginLabel(), a.spinRate(), a.st.state == "playing", a.vis.left, a.vis.right, focus, nowMs());
       return;
     }

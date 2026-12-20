@@ -167,6 +167,13 @@ bool VisPlugin::open(const std::string& dir) {
   dir_ = dir;
   name_ = ini.get("name");
   if (name_.empty()) return false;
+  for (auto& n : csv(ini.get("writing"))) {  // writing=cursive,print
+    Writing w;
+    w.name = n;
+    w.font = ini.get("writing_" + n + "_font");
+    w.scale = std::max(0.3f, (float)atof(ini.get("writing_" + n + "_scale", "1").c_str()));
+    if (!w.font.empty()) writing_.push_back(w);
+  }
   parse(ini, "", std_);
   bool hasWide = false, hasSq = false;
   for (auto& kv : ini.all()) {
@@ -218,14 +225,32 @@ void VisPlugin::loadAssets(Gfx& g, Layout& l) {
 }
 
 // One line of the label. slot 0 = first line, 1 = second; each line is shrunk to fit its half of the label.
+// Colour of meter segment k of n (k = 0 lights first). Pastel: soft blue -> violet -> pink, as the spectrum's Pastel colours.
+SDL_Color VisPlugin::segColor(const SDL_Color& c, int k, int n) const {
+  if (!pastel_) return c;
+  const float hue = 205.f + 105.f * (n > 1 ? (float)k / (float)(n - 1) : 0.f), sat = 0.62f, v = 1.f;
+  const float cc = v * sat, hh = hue / 60.f, x = cc * (1.f - std::fabs(std::fmod(hh, 2.f) - 1.f)), m = v - cc;
+  float r = 0, g = 0, b = 0;
+  if (hh < 1) { r = cc; g = x; } else if (hh < 2) { r = x; g = cc; } else if (hh < 3) { g = cc; b = x; }
+  else if (hh < 4) { g = x; b = cc; } else if (hh < 5) { r = x; b = cc; } else { r = cc; b = x; }
+  return SDL_Color{(Uint8)((r + m) * 255), (Uint8)((g + m) * 255), (Uint8)((b + m) * 255), 255};
+}
+
+void VisPlugin::setWriting(const std::string& name) {
+  writingSel_ = 0;
+  for (size_t i = 0; i < writing_.size(); i++) if (writing_[i].name == name) writingSel_ = (int)i;
+}
+
 void VisPlugin::drawLine(Gfx& g, const Layout& l, const SDL_Rect& r, const std::string& text, float scale, int ox, int oy, int slot) {
-  if (text.empty() || r.w <= 0 || l.labelFont.empty()) return;
+  const std::string& fontFile = writing_.empty() ? l.labelFont : writing_[(size_t)writingSel_].font;
+  const float fscale = writing_.empty() ? 1.f : writing_[(size_t)writingSel_].scale;  // fonts differ in how big they look
+  if (text.empty() || r.w <= 0 || fontFile.empty()) return;
   const int maxW = (int)(r.w * scale), maxH = (int)(r.h * scale);
-  int size = std::max(8, (int)(maxH * (labelLines_ > 1 ? 0.78f : 0.62f)));
+  int size = std::max(8, (int)(maxH * (labelLines_ > 1 ? 0.78f : 0.62f) * fscale));
   TTF_Font* f = nullptr;
   for (;;) {  // largest size at which the whole text fits the line
-    auto it = fonts_.find(size);
-    if (it == fonts_.end()) it = fonts_.emplace(size, TTF_OpenFont((dir_ + "/" + l.labelFont).c_str(), size)).first;
+    auto it = fonts_.find({fontFile, size});
+    if (it == fonts_.end()) it = fonts_.emplace(std::make_pair(fontFile, size), TTF_OpenFont((dir_ + "/" + fontFile).c_str(), size)).first;
     f = it->second;
     if (!f) return;
     int tw = 0, th = 0;
@@ -243,7 +268,7 @@ void VisPlugin::drawLine(Gfx& g, const Layout& l, const SDL_Rect& r, const std::
     return;
   }
   Lab& lab = lab_[slot];
-  if (lab.text != text || lab.size != size || !lab.t) {
+  if (lab.text != text || lab.size != size || lab.font != fontFile || !lab.t) {
     if (lab.t) SDL_DestroyTexture(lab.t);
     lab.t = nullptr;
     if (SDL_Surface* sf = TTF_RenderUTF8_Blended(f, text.c_str(), l.labelCol)) {
@@ -254,6 +279,7 @@ void VisPlugin::drawLine(Gfx& g, const Layout& l, const SDL_Rect& r, const std::
     }
     lab.text = text;
     lab.size = size;
+    lab.font = fontFile;
   }
   if (!lab.t) return;
   SDL_Rect dst{lx + (maxW - lab.w) / 2, ly + (maxH - lab.h) / 2, lab.w, lab.h};
@@ -368,7 +394,7 @@ void VisPlugin::drawMeter(Gfx& g, const Layout& l, float sc, int ox, int oy, int
     for (int k = 0; k < n && k < (int)m.cells[(size_t)ch].size(); k++) {  // k = 0 lights first
       const SDL_Rect& cell = m.cells[(size_t)ch][(size_t)k];
       drawCell(g, {ox + (int)(cell.x * sc), oy + (int)(cell.y * sc), (int)(cell.w * sc + 0.5f), (int)(cell.h * sc + 0.5f)},
-               m.lit[(size_t)k], k < lit, m, sc);
+               segColor(m.lit[(size_t)k], k, n), k < lit, m, sc);
     }
   }
 }
@@ -391,7 +417,7 @@ bool VisPlugin::drawBar(Gfx& g, R box, int left, int right, int64_t now) {
     const int lit = (int)(lvl_[ch] * n + 0.5f);
     for (int k = 0; k < n; k++)
       drawCell(g, {box.x + pad + (int)(k * pitch), box.y + pad + ch * (rowH + gap), std::max(2, (int)(pitch * 0.82f)), rowH},
-               m.lit[(size_t)k], k < lit, m, sc, 64);  // unlit segments are 75% transparent here
+               segColor(m.lit[(size_t)k], k, n), k < lit, m, sc, 64);  // unlit segments are 75% transparent here
   }
   g.unclip();
   return true;
