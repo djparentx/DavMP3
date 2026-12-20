@@ -377,7 +377,7 @@ bool VisPlugin::drawBar(Gfx& g, R box, int left, int right, int64_t now) {
     const int lit = (int)(lvl_[ch] * n + 0.5f);
     for (int k = 0; k < n; k++)
       drawCell(g, {box.x + pad + (int)(k * pitch), box.y + pad + ch * (rowH + gap), std::max(2, (int)(pitch * 0.82f)), rowH},
-               m.lit[(size_t)k], k < lit, m, sc, 128);  // unlit segments are 50% transparent here
+               m.lit[(size_t)k], k < lit, m, sc, 64);  // unlit segments are 75% transparent here
   }
   g.unclip();
   return true;
