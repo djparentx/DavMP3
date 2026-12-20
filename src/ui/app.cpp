@@ -354,7 +354,8 @@ void App::handleInput(const InputEvent& e) {
     return;
   }
   if (e.a == Act::StickSeek) {  // left stick left/right
-    int64_t step = e.repeats == 0 ? 5000 : std::min<int64_t>(60000, 3000 + (int64_t)e.repeats * 1500);  // same as the D-pad
+    const int first = top() ? top()->seekStepMs(*this) : 5000;  // 5 s on the D-pad; 1 s on a visualizer plugin's screen
+    int64_t step = e.repeats == 0 ? first : std::min<int64_t>(60000, (first > 3000 ? first - 2000 : first) + (int64_t)e.repeats * 1500);  // held: speeds up
     cmd("SEEKREL\t" + std::to_string(e.dir * step));
     poll(true);
     return;
