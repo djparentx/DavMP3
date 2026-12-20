@@ -60,6 +60,7 @@ add_executable(davmp3
   src/ui/screens.cpp
   src/ui/png.cpp
   src/ui/power.cpp
+  src/ui/visplugin.cpp
   src/ui/dialogs.cpp)
 target_link_libraries(davmp3 PRIVATE davcore PkgConfig::SDL2 PkgConfig::SDL2TTF PkgConfig::SDL2IMG ZLIB::ZLIB)
 
