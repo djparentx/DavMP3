@@ -59,7 +59,6 @@ VisPlugin::~VisPlugin() {
   for (auto* t : frames_) if (t) SDL_DestroyTexture(t);
   for (auto* t : owned_) if (t) SDL_DestroyTexture(t);
   if (ledGlow_) SDL_DestroyTexture(ledGlow_);
-  if (ledOff_) SDL_DestroyTexture(ledOff_);
   for (auto& l : lab_) if (l.t) SDL_DestroyTexture(l.t);
   for (auto& kv : fonts_) if (kv.second) TTF_CloseFont(kv.second);
 }
@@ -195,20 +194,14 @@ SDL_Texture* radial(SDL_Renderer* ren, Uint8 r, Uint8 gr, Uint8 b, float solid, 
 }
 }  // namespace
 
-// The LED is part of the frame image (lit). Off: a dark lens is drawn over it. On: a soft red glow that pulses slightly.
+// The LED is part of the frame image. Off: nothing is drawn. On: a soft red glow that pulses slightly.
 void VisPlugin::drawLed(Gfx& g, float sc, int ox, int oy, bool on, int64_t now) {
   if (ledR_ <= 0) return;
   if (!ledGlow_) {
     ledGlow_ = radial(g.ren(), 255, 40, 40, 0.f, 2.2f, SDL_BLENDMODE_ADD);
-    ledOff_ = radial(g.ren(), 26, 8, 10, 0.8f, 1.5f, SDL_BLENDMODE_BLEND);
   }
   const int cx = ox + (int)(ledX_ * sc), cy = oy + (int)(ledY_ * sc);
-  if (!on) {
-    const int r = (int)((ledR_ + 1) * 1.1f * sc);
-    SDL_Rect d{cx - r, cy - r, 2 * r, 2 * r};
-    if (ledOff_) SDL_RenderCopy(g.ren(), ledOff_, nullptr, &d);
-    return;
-  }
+  if (!on) return;  // off: the frame image as it is, no glow
   const float pulse = 0.5f + 0.5f * std::sin((float)(now % 1800) / 1800.f * 6.2832f);
   const int r = (int)(ledR_ * (2.6f + 0.5f * pulse) * sc);
   if (ledGlow_) {

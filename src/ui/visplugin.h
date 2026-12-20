@@ -58,7 +58,7 @@ class VisPlugin {
 
   int labelLines_ = 1;
   int ledX_ = 0, ledY_ = 0, ledR_ = 0;  // LED in the frame (design units); 0 radius = none
-  SDL_Texture *ledGlow_ = nullptr, *ledOff_ = nullptr;
+  SDL_Texture* ledGlow_ = nullptr;
   double animF_ = 0;  // animation clock (ms): runs forward, stands still or runs backward
   std::map<int, TTF_Font*> fonts_;
   struct Lab { std::string text; int size = 0; SDL_Texture* t = nullptr; int w = 0, h = 0; } lab_[2];
