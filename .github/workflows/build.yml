@@ -34,6 +34,8 @@ jobs:
       - name: Package
         run: |
           cmake --install build --prefix stage/davmp3
+          # the launcher sits in the root of the output, beside the davmp3, themes and visualizers folders
+          mv stage/davmp3/DavMP3.sh stage/DavMP3.sh
           mkdir -p stage/themes
           cp -r themes/. stage/themes/   # every theme; themes/ sits next to the davmp3 folder
           mkdir -p stage/visualizers
