@@ -840,6 +840,7 @@ class Visualizer : public Screen {
  public:
   const char* themeKey() const override { return "visualizer"; }
   bool wantsVis() const override { return true; }
+  int seekStepMs(App& a) const override { return a.visPlugin(a.visMode()) ? 1000 : 5000; }  // finer seek on a plugin's screen
   int focus = -1;  // plugin button with the highlight
   void draw(App& a) override {
     Gfx& g = a.gfx;
