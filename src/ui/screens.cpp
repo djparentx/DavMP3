@@ -442,7 +442,8 @@ class MainMenu : public Screen {
     Gfx& g = a.gfx;
     g.fill({0, 0, g.W, g.H}, Col{0, 0, 0, 70});
     const auto rs = rows(a);
-    const float pw = 750, rowH = 46, top = 250;
+    const float pw = 750, rowH = 46;
+    const float top = 250 - std::max(0, (int)rs.size() - 15) * rowH;  // the menu grows upwards: its bottom edge stays put
     Fx f(g);
     float px = g.dw >= 1448 ? (g.dw - pw) / 2 : (g.dw - pw * std::min(1.f, g.dw / 900.f)) / 2;
     float ph = 24 + 66 + (float)rs.size() * rowH + 2 * 18 + 22;
