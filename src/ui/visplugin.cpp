@@ -291,65 +291,97 @@ void VisPlugin::drawLed(Gfx& g, const Layout& l, float sc, int ox, int oy, bool 
   SDL_RenderCopy(g.ren(), ledGlow_, nullptr, &c);
 }
 
-// Two columns of segments over the frame's meter panel. A column lights from the bottom with its channel's level;
-// the level falls back slowly (about 0.7 s for the full scale) and rises at once.
+void VisPlugin::ensureGlow(SDL_Renderer* ren) {
+  if (meterGlow_) return;
+  const int N = 64, in = 20;  // soft square glow: alpha falls off with the distance from the inner box
+  SDL_Surface* sf = SDL_CreateRGBSurfaceWithFormat(0, N, N, 32, SDL_PIXELFORMAT_RGBA32);
+  if (!sf) return;
+  for (int y = 0; y < N; y++)
+    for (int x = 0; x < N; x++) {
+      float dx = std::max(0, std::max(in - x, x - (N - 1 - in))), dy = std::max(0, std::max(in - y, y - (N - 1 - in)));
+      float d = std::sqrt(dx * dx + dy * dy) / (float)(N / 2 - in);
+      float a = d >= 1.f ? 0.f : (1.f - d) * (1.f - d);
+      Uint8* px = (Uint8*)sf->pixels + y * sf->pitch + x * 4;
+      px[0] = px[1] = px[2] = 255;
+      px[3] = (Uint8)(a * 255);
+    }
+  meterGlow_ = SDL_CreateTextureFromSurface(ren, sf);
+  SDL_FreeSurface(sf);
+  if (meterGlow_) SDL_SetTextureBlendMode(meterGlow_, SDL_BLENDMODE_ADD);
+}
+
+// Smoothed level of a channel: rises at once and falls back slowly (about 0.7 s for the full scale).
+void VisPlugin::stepLevels(int left, int right, int64_t now) {
+  const float dt = lvlAt_ ? std::min<int64_t>(200, now - lvlAt_) / 1000.f : 0.f;
+  lvlAt_ = now;
+  const float target[2] = {left / 255.f, right / 255.f};
+  for (int ch = 0; ch < 2; ch++) lvl_[ch] = target[ch] > lvl_[ch] ? target[ch] : std::max(target[ch], lvl_[ch] - dt * 1.5f);
+}
+
+// One lit or unlit meter segment, scale sc relative to the design size.
+void VisPlugin::drawCell(Gfx& g, R r, SDL_Color c, bool on, const Meter& m, float sc) {
+  const int rad = std::max(1, (int)(3 * sc));
+  if (on) {
+    if (m.glow && meterGlow_) {  // halo: the glow texture stretched around the segment, added to what is behind
+      const int pad = std::max(2, (int)(20 * sc));
+      SDL_Rect h{r.x - pad, r.y - pad, r.w + 2 * pad, r.h + 2 * pad};
+      SDL_SetTextureColorMod(meterGlow_, c.r, c.g, c.b);
+      SDL_SetTextureAlphaMod(meterGlow_, 150);
+      SDL_RenderCopy(g.ren(), meterGlow_, nullptr, &h);
+    }
+    g.rrect(r, rad, Col{c.r, c.g, c.b});
+    // slightly brighter lower rim, as in the picture
+    g.rrect({r.x + 1, r.y + r.h - std::max(2, r.h / 8), r.w - 2, std::max(2, r.h / 8)}, rad,
+            Col{(uint8_t)std::min(255, c.r + 25), (uint8_t)std::min(255, c.g + 25), (uint8_t)std::min(255, c.b + 25), 150});
+  } else {  // glassy dark segment: faint tint of its colour, lighter top edge
+    g.rrect(r, rad, Col{(uint8_t)(c.r * m.unlit + 20), (uint8_t)(c.g * m.unlit + 13), (uint8_t)(c.b * m.unlit + 12)});
+    g.fill({r.x + rad, r.y, r.w - 2 * rad, std::max(1, (int)sc)}, Col{110, 100, 96, 150});
+  }
+}
+
+// Segments over the frame's meter panel. A channel lights from its anchor (bottom or left) with its level.
 void VisPlugin::drawMeter(Gfx& g, const Layout& l, float sc, int ox, int oy, int left, int right, int64_t now) {
   const Meter& m = l.meter;
   const int n = (int)m.lit.size();
   if (n == 0 || m.cells.empty()) return;
-  SDL_Renderer* ren = g.ren();
-  if (!meterGlow_) {  // soft square glow: alpha falls off with the distance from the inner box
-    const int N = 64, in = 20;
-    SDL_Surface* sf = SDL_CreateRGBSurfaceWithFormat(0, N, N, 32, SDL_PIXELFORMAT_RGBA32);
-    if (sf) {
-      for (int y = 0; y < N; y++)
-        for (int x = 0; x < N; x++) {
-          float dx = std::max(0, std::max(in - x, x - (N - 1 - in))), dy = std::max(0, std::max(in - y, y - (N - 1 - in)));
-          float d = std::sqrt(dx * dx + dy * dy) / (float)(N / 2 - in);
-          float a = d >= 1.f ? 0.f : (1.f - d) * (1.f - d);
-          Uint8* px = (Uint8*)sf->pixels + y * sf->pitch + x * 4;
-          px[0] = px[1] = px[2] = 255;
-          px[3] = (Uint8)(a * 255);
-        }
-      meterGlow_ = SDL_CreateTextureFromSurface(ren, sf);
-      SDL_FreeSurface(sf);
-      if (meterGlow_) SDL_SetTextureBlendMode(meterGlow_, SDL_BLENDMODE_ADD);
-    }
-  }
-  if (m.bg.w > 0) {  // dark glass behind the segments
-    SDL_Rect r{ox + (int)(m.bg.x * sc), oy + (int)(m.bg.y * sc), (int)(m.bg.w * sc), (int)(m.bg.h * sc)};
-    g.rrect({r.x, r.y, r.w, r.h}, std::max(2, (int)(10 * sc)), Col{m.bgCol.r, m.bgCol.g, m.bgCol.b});
-  }
-  const float dt = lvlAt_ ? std::min<int64_t>(200, now - lvlAt_) / 1000.f : 0.f;
-  lvlAt_ = now;
-  const float target[2] = {left / 255.f, right / 255.f};
-  const int rad = std::max(1, (int)(3 * sc));
+  ensureGlow(g.ren());
+  if (m.bg.w > 0)  // dark glass behind the segments
+    g.rrect({ox + (int)(m.bg.x * sc), oy + (int)(m.bg.y * sc), (int)(m.bg.w * sc), (int)(m.bg.h * sc)}, std::max(2, (int)(10 * sc)),
+            Col{m.bgCol.r, m.bgCol.g, m.bgCol.b});
+  stepLevels(left, right, now);
   for (int ch = 0; ch < 2 && ch < (int)m.cells.size(); ch++) {
-    lvl_[ch] = target[ch] > lvl_[ch] ? target[ch] : std::max(target[ch], lvl_[ch] - dt * 1.5f);
     const int lit = (int)(lvl_[ch] * n + 0.5f);
     for (int k = 0; k < n && k < (int)m.cells[(size_t)ch].size(); k++) {  // k = 0 lights first
-      const bool on = k < lit;
-      const SDL_Color c = m.lit[(size_t)k];
       const SDL_Rect& cell = m.cells[(size_t)ch][(size_t)k];
-      R r{ox + (int)(cell.x * sc), oy + (int)(cell.y * sc), (int)(cell.w * sc + 0.5f), (int)(cell.h * sc + 0.5f)};
-      if (on) {
-        if (m.glow && meterGlow_) {  // halo: the glow texture stretched around the segment, added to what is behind
-          const int pad = std::max(2, (int)(20 * sc));
-          SDL_Rect h{r.x - pad, r.y - pad, r.w + 2 * pad, r.h + 2 * pad};
-          SDL_SetTextureColorMod(meterGlow_, c.r, c.g, c.b);
-          SDL_SetTextureAlphaMod(meterGlow_, 150);
-          SDL_RenderCopy(ren, meterGlow_, nullptr, &h);
-        }
-        g.rrect(r, rad, Col{c.r, c.g, c.b});
-        // slightly brighter lower rim, as in the picture
-        g.rrect({r.x + 1, r.y + r.h - std::max(2, r.h / 8), r.w - 2, std::max(2, r.h / 8)}, rad,
-                Col{(uint8_t)std::min(255, c.r + 25), (uint8_t)std::min(255, c.g + 25), (uint8_t)std::min(255, c.b + 25), 150});
-      } else {  // glassy dark segment: faint tint of its colour, lighter top edge
-        g.rrect(r, rad, Col{(uint8_t)(c.r * m.unlit + 20), (uint8_t)(c.g * m.unlit + 13), (uint8_t)(c.b * m.unlit + 12)});
-        g.fill({r.x + rad, r.y, r.w - 2 * rad, std::max(1, (int)sc)}, Col{110, 100, 96, 150});
-      }
+      drawCell(g, {ox + (int)(cell.x * sc), oy + (int)(cell.y * sc), (int)(cell.w * sc + 0.5f), (int)(cell.h * sc + 0.5f)},
+               m.lit[(size_t)k], k < lit, m, sc);
     }
   }
+}
+
+// The horizontal meter on its own, stretched to fill `box` (used for the small visualizer on the main view).
+// false = this plugin has no meter.
+bool VisPlugin::drawBar(Gfx& g, R box, int left, int right, int64_t now) {
+  const Layout* l = sq_.valid && !sq_.meter.lit.empty() ? &sq_ : wide_.valid && !wide_.meter.lit.empty() ? &wide_ : !std_.meter.lit.empty() ? &std_ : nullptr;
+  if (!l || box.w <= 0 || box.h <= 0) return false;
+  const Meter& m = l->meter;
+  const int n = (int)m.lit.size();
+  ensureGlow(g.ren());
+  const float sc = std::max(0.3f, box.h / 115.f);  // the full meter's glass is 115 design pixels high
+  g.clip(box);
+  g.rrect(box, std::max(2, (int)(10 * sc)), Col{m.bgCol.r, m.bgCol.g, m.bgCol.b});
+  stepLevels(left, right, now);
+  const int pad = std::max(2, box.h / 10), gap = std::max(2, box.h / 12);
+  const int rowH = (box.h - 2 * pad - gap) / 2;
+  const float pitch = (float)(box.w - 2 * pad) / n;
+  for (int ch = 0; ch < 2; ch++) {
+    const int lit = (int)(lvl_[ch] * n + 0.5f);
+    for (int k = 0; k < n; k++)
+      drawCell(g, {box.x + pad + (int)(k * pitch), box.y + pad + ch * (rowH + gap), std::max(2, (int)(pitch * 0.82f)), rowH},
+               m.lit[(size_t)k], k < lit, m, sc);
+  }
+  g.unclip();
+  return true;
 }
 
 void VisPlugin::draw(Gfx& g, R box, const std::string& label, float spin, bool ledOn, int left, int right, int focus, int64_t now) {

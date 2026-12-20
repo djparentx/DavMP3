@@ -27,6 +27,8 @@ class VisPlugin {
   // Draws into `box` (design area scaled to fit, centred). Textures are created on first use.
   // label: "line1\nline2"; spin: animation speed (1 normal, 0 still, negative = reverse); ledOn: the LED glows;
   // left/right: output levels 0..255 for the meter; focus: button with the highlight (-1 = none).
+  // The meter alone, filling `box` (small visualizer on the main view); false = the plugin has no meter.
+  bool drawBar(Gfx& g, R box, int left, int right, int64_t nowMs);
   void draw(Gfx& g, R box, const std::string& label, float spin, bool ledOn, int left, int right, int focus, int64_t nowMs);
 
  private:
@@ -69,6 +71,9 @@ class VisPlugin {
   void drawLine(Gfx& g, const Layout& l, const SDL_Rect& r, const std::string& text, float scale, int ox, int oy, int slot);
   void drawLed(Gfx& g, const Layout& l, float sc, int ox, int oy, bool on, int64_t now);
   void drawMeter(Gfx& g, const Layout& l, float sc, int ox, int oy, int left, int right, int64_t now);
+  void drawCell(Gfx& g, R r, SDL_Color c, bool lit, const Meter& m, float sc);
+  void ensureGlow(SDL_Renderer* ren);
+  void stepLevels(int left, int right, int64_t now);
 
   std::string dir_, name_;
   Layout std_, wide_, sq_;
