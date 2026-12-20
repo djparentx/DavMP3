@@ -96,6 +96,7 @@ class Screen {
   virtual bool overlay() const { return false; }
   virtual bool wantsVis() const { return false; }
   virtual const char* themeKey() const { return ""; }  // theme.ini view name ("" = main interface)
+  virtual int seekStepMs(App& a) const { return 5000; }  // first step of a stick seek (left stick left/right)
 };
 
 struct Options {
