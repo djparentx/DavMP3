@@ -71,7 +71,7 @@ class VisPlugin {
   void drawLine(Gfx& g, const Layout& l, const SDL_Rect& r, const std::string& text, float scale, int ox, int oy, int slot);
   void drawLed(Gfx& g, const Layout& l, float sc, int ox, int oy, bool on, int64_t now);
   void drawMeter(Gfx& g, const Layout& l, float sc, int ox, int oy, int left, int right, int64_t now);
-  void drawCell(Gfx& g, R r, SDL_Color c, bool lit, const Meter& m, float sc);
+  void drawCell(Gfx& g, R r, SDL_Color c, bool lit, const Meter& m, float sc, int unlitAlpha = 255);
   void ensureGlow(SDL_Renderer* ren);
   void stepLevels(int left, int right, int64_t now);
 

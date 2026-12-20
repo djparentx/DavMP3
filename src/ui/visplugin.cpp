@@ -319,7 +319,7 @@ void VisPlugin::stepLevels(int left, int right, int64_t now) {
 }
 
 // One lit or unlit meter segment, scale sc relative to the design size.
-void VisPlugin::drawCell(Gfx& g, R r, SDL_Color c, bool on, const Meter& m, float sc) {
+void VisPlugin::drawCell(Gfx& g, R r, SDL_Color c, bool on, const Meter& m, float sc, int unlitAlpha) {
   const int rad = std::max(1, (int)(3 * sc));
   if (on) {
     if (m.glow && meterGlow_) {  // halo: the glow texture stretched around the segment, added to what is behind
@@ -334,8 +334,8 @@ void VisPlugin::drawCell(Gfx& g, R r, SDL_Color c, bool on, const Meter& m, floa
     g.rrect({r.x + 1, r.y + r.h - std::max(2, r.h / 8), r.w - 2, std::max(2, r.h / 8)}, rad,
             Col{(uint8_t)std::min(255, c.r + 25), (uint8_t)std::min(255, c.g + 25), (uint8_t)std::min(255, c.b + 25), 150});
   } else {  // glassy dark segment: faint tint of its colour, lighter top edge
-    g.rrect(r, rad, Col{(uint8_t)(c.r * m.unlit + 20), (uint8_t)(c.g * m.unlit + 13), (uint8_t)(c.b * m.unlit + 12)});
-    g.fill({r.x + rad, r.y, r.w - 2 * rad, std::max(1, (int)sc)}, Col{110, 100, 96, 150});
+    g.rrect(r, rad, Col{(uint8_t)(c.r * m.unlit + 20), (uint8_t)(c.g * m.unlit + 13), (uint8_t)(c.b * m.unlit + 12), (uint8_t)unlitAlpha});
+    g.fill({r.x + rad, r.y, r.w - 2 * rad, std::max(1, (int)sc)}, Col{110, 100, 96, (uint8_t)(150 * unlitAlpha / 255)});
   }
 }
 
@@ -377,7 +377,7 @@ bool VisPlugin::drawBar(Gfx& g, R box, int left, int right, int64_t now) {
     const int lit = (int)(lvl_[ch] * n + 0.5f);
     for (int k = 0; k < n; k++)
       drawCell(g, {box.x + pad + (int)(k * pitch), box.y + pad + ch * (rowH + gap), std::max(2, (int)(pitch * 0.82f)), rowH},
-               m.lit[(size_t)k], k < lit, m, sc);
+               m.lit[(size_t)k], k < lit, m, sc, 128);  // unlit segments are 50% transparent here
   }
   g.unclip();
   return true;
