@@ -1421,7 +1421,7 @@ std::vector<ListRow> settingsRows(App& a) {
     logEnable(on);
     ap.toast(on ? "Logging on" : "Logging off");
   });
-  add("About", "DavMP3 1.0.0", Icon::Note, [](App& ap) { ap.toast("DavMP3 1.0.0, engine davmp3d + UI davmp3"); });
+  add("About", "DavMP3 " DAVMP3_VERSION, Icon::Note, [](App& ap) { ap.toast("DavMP3 " DAVMP3_VERSION ", engine davmp3d + UI davmp3"); });
   return rows;
 }
 

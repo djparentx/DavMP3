@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(DavMP3 VERSION 1.0.0 LANGUAGES CXX)
+project(DavMP3 VERSION 1.1.0 LANGUAGES CXX)  # the only place the version is set (shown in Settings > About)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -63,6 +63,7 @@ add_executable(davmp3
   src/ui/visplugin.cpp
   src/ui/dialogs.cpp)
 target_link_libraries(davmp3 PRIVATE davcore PkgConfig::SDL2 PkgConfig::SDL2TTF PkgConfig::SDL2IMG ZLIB::ZLIB)
+target_compile_definitions(davmp3 PRIVATE DAVMP3_VERSION="${PROJECT_VERSION}")
 
 # ---- tools ---------------------------------------------------------------
 add_executable(davmp3ctl src/tools/davmp3ctl.cpp)
