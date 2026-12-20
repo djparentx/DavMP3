@@ -19,6 +19,12 @@ class VisPlugin {
   // Reads <dir>/visualizer.ini; false = missing or unusable.
   bool open(const std::string& dir);
   const std::string& name() const { return name_; }
+  // "Writing" choices for the label font (ini: writing=cursive,print and writing_<name>_font / _scale). Empty = no choice.
+  int writingCount() const { return (int)writing_.size(); }
+  const std::string& writingName(int i) const { return writing_[(size_t)i].name; }
+  void setWriting(const std::string& name);  // unknown name = the first choice
+  void setPastel(bool on) { pastel_ = on; }  // the "Visualizer Colour" setting: the meter uses soft pastel colours
+  bool pastel() const { return pastel_; }
   // Buttons of the layout used on the last draw (the standard layout before the first draw).
   int buttonCount() const { return (int)cur().buttons.size(); }
   int defaultFocus() const { return cur().defFocus; }
@@ -78,6 +84,11 @@ class VisPlugin {
   void ensureGlow(SDL_Renderer* ren);
   void stepLevels(int left, int right, int64_t now);
 
+  struct Writing { std::string name, font; float scale = 1.f; };
+  std::vector<Writing> writing_;
+  int writingSel_ = 0;
+  bool pastel_ = false;
+  SDL_Color segColor(const SDL_Color& c, int k, int n) const;
   std::string dir_, name_;
   Layout std_, wide_, sq_;
   int sel_ = 0;  // layout used on the last draw: 0 standard, 1 wide, 2 square
@@ -88,9 +99,9 @@ class VisPlugin {
   float lvl_[2] = {0, 0};
   int64_t lvlAt_ = 0;
   SDL_Texture *ledGlow_ = nullptr, *meterGlow_ = nullptr;
-  std::map<int, TTF_Font*> fonts_;
+  std::map<std::pair<std::string, int>, TTF_Font*> fonts_;  // (font file, size)
   int labelLines_ = 1;
-  struct Lab { std::string text; int size = 0; SDL_Texture* t = nullptr; int w = 0, h = 0; } lab_[2];
+  struct Lab { std::string text, font; int size = 0; SDL_Texture* t = nullptr; int w = 0, h = 0; } lab_[2];
   std::vector<SDL_Texture*> owned_;
 };
 

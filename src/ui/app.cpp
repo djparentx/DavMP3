@@ -863,7 +863,7 @@ std::string App::visColor() {
 
 void App::drawVis(R b, const std::string& mode) {
   if (VisPlugin* p = visPlugin(mode))  // a plugin's small version (Cassette: the horizontal meter); else the spectrum below
-    if (p->drawBar(gfx, b, vis.left, vis.right, nowMs())) return;
+    if (p->setPastel(visColor() == "Pastel"), p->drawBar(gfx, b, vis.left, vis.right, nowMs())) return;
   if (mode == "Oscilloscope") {
     gfx.fill(b, theme::visPanel);
     gfx.fill({b.x, b.cy(), b.w, std::max(1, gfx.px(2))}, theme::visGrid);
@@ -988,6 +988,22 @@ bool App::shootAll() {
          if (visModes_.size() > 4) { settings.set("visualization", visModes_[4]); push(makeVisualizer()); }
        }},
       {"now-playing-plugin", [&] { reset(); vis.left = 221; vis.right = 170; }},
+      {"main-menu-plugin", [&] {  // Writing row under Visualization
+         reset();
+         if (visModes_.size() > 4) settings.set("visualization", visModes_[4]);
+         push(makeMainMenu());
+       }},
+      {"visualizer-plugin-print", [&] {
+         reset();
+         vis.left = 221; vis.right = 170;
+         if (visModes_.size() > 4) { settings.set("visualization", visModes_[4]); settings.set("visualizer_writing", "print"); push(makeVisualizer()); }
+       }},
+      {"now-playing-plugin-pastel", [&] {
+         reset();
+         vis.left = 221; vis.right = 170;
+         settings.set("vis_color", "Pastel");
+         if (visModes_.size() > 4) settings.set("visualization", visModes_[4]);
+       }},
       {"settings", [&] { reset(); push(makeSettings()); }},
       {"sleep-timer", [&] { reset(); push(makeSleepTimer()); }},
       {"volume", [&] { reset(); push(makeVolume()); }},
