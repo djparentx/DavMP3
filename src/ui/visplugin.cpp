@@ -369,8 +369,7 @@ bool VisPlugin::drawBar(Gfx& g, R box, int left, int right, int64_t now) {
   ensureGlow(g.ren());
   const float sc = std::max(0.3f, box.h / 115.f);  // the full meter's glass is 115 design pixels high
   g.clip(box);
-  g.rrect(box, std::max(2, (int)(10 * sc)), Col{m.bgCol.r, m.bgCol.g, m.bgCol.b});
-  stepLevels(left, right, now);
+  stepLevels(left, right, now);  // no backing: the segments sit straight on the screen
   const int pad = std::max(2, box.h / 10), gap = std::max(2, box.h / 12);
   const int rowH = (box.h - 2 * pad - gap) / 2;
   const float pitch = (float)(box.w - 2 * pad) / n;
