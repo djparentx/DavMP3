@@ -1,5 +1,6 @@
 // Visualizer plugins: a folder under visualizers/ holding a visualizer.ini and its images / fonts.
-// A plugin is data only (no code): layers drawn in a fixed order, plus optional pressable buttons.
+// A plugin is data only (no code): layers drawn in a fixed order, plus optional pressable buttons and a level meter.
+// Keys starting with "wide." in visualizer.ini replace the plain keys on wide (about 16:9) screens.
 #pragma once
 #include <SDL.h>
 #include <SDL_ttf.h>
@@ -14,53 +15,75 @@ namespace dav {
 
 class VisPlugin {
  public:
-  struct Button {
-    SDL_Rect rect{};            // design units
-    std::string action;         // prev | play | pause | next
-    std::string image;          // highlight image, relative to the plugin folder
-    SDL_Texture* tex = nullptr;
-    int w = 0, h = 0;
-  };
-
   ~VisPlugin();
   // Reads <dir>/visualizer.ini; false = missing or unusable.
   bool open(const std::string& dir);
   const std::string& name() const { return name_; }
-  int buttonCount() const { return (int)buttons_.size(); }
-  int defaultFocus() const { return defFocus_; }
-  const std::string& action(int i) const { return buttons_[(size_t)i].action; }
+  // Buttons of the layout used on the last draw (the standard layout before the first draw).
+  int buttonCount() const { return (int)cur().buttons.size(); }
+  int defaultFocus() const { return cur().defFocus; }
+  const std::string& action(int i) const { return cur().buttons[(size_t)i].action; }
 
   // Draws into `box` (design area scaled to fit, centred). Textures are created on first use.
-  // focus: button with the highlight (-1 = none).
-  // label: "line1\nline2"; spin: animation speed (1 normal, 0 still, negative = reverse); ledOn: the LED glows.
-  void draw(Gfx& g, R box, const std::string& label, float spin, bool ledOn, int focus, int64_t nowMs);
+  // label: "line1\nline2"; spin: animation speed (1 normal, 0 still, negative = reverse); ledOn: the LED glows;
+  // left/right: output levels 0..255 for the meter; focus: button with the highlight (-1 = none).
+  void draw(Gfx& g, R box, const std::string& label, float spin, bool ledOn, int left, int right, int focus, int64_t nowMs);
 
  private:
-  void loadAssets(Gfx& g);
-  SDL_Texture* tex(Gfx& g, const std::string& rel, int* w, int* h);
-  void drawLine(Gfx& g, const SDL_Rect& r, const std::string& text, float scale, int ox, int oy, int slot);
-  void drawLed(Gfx& g, float sc, int ox, int oy, bool on, int64_t now);
+  struct Button {
+    SDL_Rect rect{};        // design units; the highlight image is stretched to it
+    std::string action;     // prev | play | pause | next
+    std::string image;
+    SDL_Texture* tex = nullptr;
+  };
+  struct Meter {            // two columns of segments, lit from the bottom
+    std::vector<int> x;     // left edge of each column
+    int w = 0;              // segment width
+    std::vector<std::pair<int, int>> rows;  // (top, height) of each segment, top first
+    std::vector<SDL_Color> lit;             // lit colour of each segment, top first
+    float unlit = 0.09f;    // unlit segment = lit colour * this + a dark base
+    int glow = 1;
+    SDL_Rect bg{};          // dark glass drawn behind the segments (optional)
+    SDL_Color bgCol{7, 7, 6, 255};
+  };
+  struct Layout {
+    bool valid = false;
+    int dw = 1024, dh = 768, defFocus = 0, animDy = 0;
+    float animZoom = 1.f;
+    std::string frame, anim, labelFont;
+    SDL_Rect animRect{}, labelRect{};
+    SDL_Color labelCol{30, 40, 110, 255};
+    int ledX = 0, ledY = 0, ledR = 0;
+    std::vector<Button> buttons;
+    Meter meter;
+    SDL_Texture* frameTex = nullptr;
+  };
+  struct Anim {
+    std::vector<SDL_Texture*> frames;
+    std::vector<int> delays;
+    int w = 0, h = 0, total = 1;
+  };
 
-  std::string dir_, name_, frame_, anim_, labelFont_;
-  int dw_ = 1024, dh_ = 768, defFocus_ = 0, animDy_ = 0;
-  float animZoom_ = 1.f;
-  SDL_Rect animRect_{}, labelRect_{};
-  SDL_Color labelCol_{30, 40, 110, 255};
-  std::vector<Button> buttons_;
+  const Layout& cur() const { return wideSel_ && wide_.valid ? wide_ : std_; }
+  static void parse(const class Ini& ini, const std::string& prefix, Layout& l);
+  void loadAssets(Gfx& g, Layout& l);
+  SDL_Texture* tex(Gfx& g, const std::string& rel);
+  void drawLine(Gfx& g, const Layout& l, const SDL_Rect& r, const std::string& text, float scale, int ox, int oy, int slot);
+  void drawLed(Gfx& g, const Layout& l, float sc, int ox, int oy, bool on, int64_t now);
+  void drawMeter(Gfx& g, const Layout& l, float sc, int ox, int oy, int left, int right, int64_t now);
 
-  bool loaded_ = false;
-  SDL_Texture* frameTex_ = nullptr;
-  int frameW_ = 0, frameH_ = 0;
-  std::vector<SDL_Texture*> frames_;
-  std::vector<int> delays_;
-  int animW_ = 0, animH_ = 0;
+  std::string dir_, name_;
+  Layout std_, wide_;
+  bool wideSel_ = false;
+  bool loaded_[2] = {false, false};
+  std::map<std::string, Anim> anims_;
   int64_t lastNow_ = 0;
-
-  int labelLines_ = 1;
-  int ledX_ = 0, ledY_ = 0, ledR_ = 0;  // LED in the frame (design units); 0 radius = none
-  SDL_Texture* ledGlow_ = nullptr;
   double animF_ = 0;  // animation clock (ms): runs forward, stands still or runs backward
+  float lvl_[2] = {0, 0};
+  int64_t lvlAt_ = 0;
+  SDL_Texture *ledGlow_ = nullptr, *meterGlow_ = nullptr;
   std::map<int, TTF_Font*> fonts_;
+  int labelLines_ = 1;
   struct Lab { std::string text; int size = 0; SDL_Texture* t = nullptr; int w = 0, h = 0; } lab_[2];
   std::vector<SDL_Texture*> owned_;
 };

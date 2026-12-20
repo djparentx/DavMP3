@@ -819,7 +819,7 @@ class Visualizer : public Screen {
     if (VisPlugin* p = a.visPlugin(a.visMode())) {  // plugin: it draws the whole screen
       if (focus < 0 || focus >= p->buttonCount()) focus = p->defaultFocus();
       g.fill({0, 0, g.W, g.H}, Col{0, 0, 0});
-      p->draw(g, {0, 0, g.W, g.H}, a.pluginLabel(), a.spinRate(), a.st.state == "playing", focus, nowMs());
+      p->draw(g, {0, 0, g.W, g.H}, a.pluginLabel(), a.spinRate(), a.st.state == "playing", a.vis.left, a.vis.right, focus, nowMs());
       return;
     }
     g.fill({0, 0, g.W, g.H}, theme::visBg);

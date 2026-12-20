@@ -976,6 +976,8 @@ bool App::shootAll() {
       {"visualizer", [&] { reset(); push(makeVisualizer()); }},
       {"visualizer-plugin", [&] {  // the first visualizer plugin found, full screen and in the Now Playing box
          reset();
+         vis.left = 221;
+         vis.right = 170;
          if (visModes_.size() > 4) { settings.set("visualization", visModes_[4]); push(makeVisualizer()); }
        }},
       {"visualizer-plugin-paused", [&] {  // LED off
