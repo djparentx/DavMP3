@@ -39,6 +39,8 @@ class Controls {
   void chordUsed() { r3Used_ = true; }  // Power was pressed while R3 was held: that was the chord, not a mute
   bool fnHeld() const { return fn_; }  // Fn or R3: the hotkey chord used with Power
   bool locked = false;                 // screen off: ignore every button
+  int seekDir() const { return sseek_.dir; }          // left stick held: -1 left, +1 right, 0 centred
+  int64_t seekSince() const { return sseek_.since; }  // when it was pushed
 
  private:
   void press(Act a, int64_t now, std::vector<InputEvent>& out);
@@ -149,7 +151,8 @@ class App {
   // Visualizer plugins (visualizers/<name>/visualizer.ini): shown in the Visualization list after the built-in modes.
   const std::vector<std::string>& visModes() const { return visModes_; }
   VisPlugin* visPlugin(const std::string& name);
-  std::string pluginLabel();  // "Artist - Playlist or Folder"
+  std::string pluginLabel();  // "Artist\nPlaylist or Folder"
+  float spinRate();           // plugin animation speed: 1 playing, 0 not, 2..5 (negative = reverse) while the stick seeks
   std::string visColor();  // "Default" or "Pastel"; a theme can choose the starting value ([info] vis_color)
 
   // drawing helpers

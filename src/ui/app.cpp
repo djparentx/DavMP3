@@ -834,7 +834,13 @@ VisPlugin* App::visPlugin(const std::string& name) {
   return nullptr;
 }
 
-// Label for plugins: "Artist - Playlist or Folder". The source is the playlist / folder the queue was started from;
+float App::spinRate() {
+  const int d = controls.seekDir();
+  if (d) return d * (2.f + std::min(3.f, (float)(nowMs() - controls.seekSince()) / 1000.f));
+  return st.state == "playing" ? 1.f : 0.f;
+}
+
+// Label for plugins: two lines, "Artist" and "Playlist or Folder". The source is the playlist / folder the queue was started from;
 // when the app was restarted (or the queue came from the library) it falls back to the track's folder name.
 std::string App::pluginLabel() {
   std::string artist = trackArtist(), src = queueSource;
@@ -847,7 +853,7 @@ std::string App::pluginLabel() {
     }
   }
   if (artist.empty()) return src.empty() ? trackTitle() : src;
-  return src.empty() ? artist : artist + " - " + src;
+  return src.empty() ? artist : artist + "\n" + src;
 }
 
 std::string App::visColor() {
@@ -970,6 +976,11 @@ bool App::shootAll() {
       {"visualizer", [&] { reset(); push(makeVisualizer()); }},
       {"visualizer-plugin", [&] {  // the first visualizer plugin found, full screen and in the Now Playing box
          reset();
+         if (visModes_.size() > 4) { settings.set("visualization", visModes_[4]); push(makeVisualizer()); }
+       }},
+      {"visualizer-plugin-paused", [&] {  // LED off
+         reset();
+         st.state = "paused";
          if (visModes_.size() > 4) { settings.set("visualization", visModes_[4]); push(makeVisualizer()); }
        }},
       {"now-playing-plugin", [&] { reset(); }},
