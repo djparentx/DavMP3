@@ -48,12 +48,15 @@ class VisPlugin {
   };
   struct Layout {
     bool valid = false;
-    int dw = 1024, dh = 768, defFocus = 0, animDy = 0;
+    int dw = 1024, dh = 768, defFocus = 0, animDx = 0, animDy = 0;
     float animZoom = 1.f;
     std::string frame, anim, labelFont;
     SDL_Rect animRect{}, labelRect{};
     SDL_Color labelCol{30, 40, 110, 255};
     int ledX = 0, ledY = 0, ledR = 0;
+    std::string ledOff;                 // image drawn over the LED while it is off (sized for a 13 px lens radius)
+    SDL_Texture* ledOffTex = nullptr;
+    int ledOffW = 0, ledOffH = 0;
     std::vector<Button> buttons;
     Meter meter;
     SDL_Texture* frameTex = nullptr;

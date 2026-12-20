@@ -91,7 +91,9 @@ void VisPlugin::parse(const Ini& ini, const std::string& prefix, Layout& l) {
   l.labelFont = get("label_font");
   parseRect(get("anim_rect"), l.animRect);
   l.animZoom = std::max(1.f, (float)atof(get("anim_zoom", "1").c_str()));  // 1 = just covers anim_rect
+  l.animDx = atoi(get("anim_dx", "0").c_str());                            // shift right (design pixels)
   l.animDy = atoi(get("anim_dy", "0").c_str());                            // shift down (design pixels)
+  l.ledOff = get("led_off");
   parseRect(get("label_rect"), l.labelRect);
   parseColor(get("label_color"), l.labelCol);
   {  // led=x,y,radius: the lens of the LED in the frame, made to glow while playing
@@ -189,6 +191,10 @@ SDL_Texture* VisPlugin::tex(Gfx& g, const std::string& rel) {
 void VisPlugin::loadAssets(Gfx& g, Layout& l) {
   SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
   l.frameTex = tex(g, l.frame);
+  if (!l.ledOff.empty()) {
+    l.ledOffTex = tex(g, l.ledOff);
+    if (l.ledOffTex) SDL_QueryTexture(l.ledOffTex, nullptr, nullptr, &l.ledOffW, &l.ledOffH);
+  }
   for (auto& b : l.buttons) b.tex = tex(g, b.image);
   if (!l.anim.empty() && !anims_.count(l.anim)) {  // the animation is decoded once: one texture per frame
     Anim& a = anims_[l.anim];
@@ -276,7 +282,15 @@ SDL_Texture* radial(SDL_Renderer* ren, Uint8 r, Uint8 gr, Uint8 b, float solid, 
 
 // The LED is part of the frame image. Off: nothing is drawn. On: a soft red glow that pulses slightly.
 void VisPlugin::drawLed(Gfx& g, const Layout& l, float sc, int ox, int oy, bool on, int64_t now) {
-  if (l.ledR <= 0 || !on) return;
+  if (l.ledR <= 0) return;
+  if (!on) {  // off: the dull-lens image over the lit LED of the frame
+    if (!l.ledOffTex) return;
+    const float k = sc * l.ledR / 13.f;
+    const int w = (int)(l.ledOffW * k + 0.5f), h = (int)(l.ledOffH * k + 0.5f);
+    SDL_Rect d{ox + (int)(l.ledX * sc) - w / 2, oy + (int)(l.ledY * sc) - h / 2, w, h};
+    SDL_RenderCopy(g.ren(), l.ledOffTex, nullptr, &d);
+    return;
+  }
   if (!ledGlow_) ledGlow_ = radial(g.ren(), 255, 40, 40, 0.f, 2.2f, SDL_BLENDMODE_ADD);
   if (!ledGlow_) return;
   const int cx = ox + (int)(l.ledX * sc), cy = oy + (int)(l.ledY * sc);
@@ -406,7 +420,7 @@ void VisPlugin::draw(Gfx& g, R box, const std::string& label, float spin, bool l
     while (fi + 1 < (int)a.frames.size() && t >= a.delays[(size_t)fi]) t -= a.delays[(size_t)fi++];
     SDL_Rect clip = place(l.animRect);
     const float cs = std::max((float)clip.w / a.w, (float)clip.h / a.h) * l.animZoom;
-    SDL_Rect dst{clip.x + (clip.w - (int)(a.w * cs)) / 2, clip.y + (clip.h - (int)(a.h * cs)) / 2 + (int)(l.animDy * sc),
+    SDL_Rect dst{clip.x + (clip.w - (int)(a.w * cs)) / 2 + (int)(l.animDx * sc), clip.y + (clip.h - (int)(a.h * cs)) / 2 + (int)(l.animDy * sc),
                  (int)(a.w * cs + 0.5f), (int)(a.h * cs + 0.5f)};
     SDL_RenderSetClipRect(g.ren(), &clip);
     if (a.frames[(size_t)fi]) SDL_RenderCopy(g.ren(), a.frames[(size_t)fi], nullptr, &dst);
