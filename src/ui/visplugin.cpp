@@ -172,6 +172,7 @@ bool VisPlugin::open(const std::string& dir) {
     w.name = n;
     w.font = ini.get("writing_" + n + "_font");
     w.scale = std::max(0.3f, (float)atof(ini.get("writing_" + n + "_scale", "1").c_str()));
+    w.opacity = std::max(0.f, std::min(1.f, (float)atof(ini.get("writing_" + n + "_opacity", "100").c_str()) / 100.f));  // percent
     if (!w.font.empty()) writing_.push_back(w);
   }
   parse(ini, "", std_);
@@ -243,7 +244,8 @@ void VisPlugin::setWriting(const std::string& name) {
 
 void VisPlugin::drawLine(Gfx& g, const Layout& l, const SDL_Rect& r, const std::string& text, float scale, int ox, int oy, int slot) {
   const std::string& fontFile = writing_.empty() ? l.labelFont : writing_[(size_t)writingSel_].font;
-  const float fscale = writing_.empty() ? 1.f : writing_[(size_t)writingSel_].scale;  // fonts differ in how big they look
+  const float fscale = writing_.empty() ? 1.f : writing_[(size_t)writingSel_].scale;
+  const float opacity = writing_.empty() ? 1.f : writing_[(size_t)writingSel_].opacity;  // fonts differ in how big they look
   if (text.empty() || r.w <= 0 || fontFile.empty()) return;
   const int maxW = (int)(r.w * scale), maxH = (int)(r.h * scale);
   int size = std::max(8, (int)(maxH * (labelLines_ > 1 ? 0.78f : 0.62f) * fscale));
@@ -263,8 +265,9 @@ void VisPlugin::drawLine(Gfx& g, const Layout& l, const SDL_Rect& r, const std::
   for (size_t i = 0; i < text.size();) if (!TTF_GlyphIsProvided32(f, nextCp(text, i))) { all = false; break; }
   const int lx = ox + (int)(r.x * scale), ly = oy + (int)(r.y * scale);
   if (!all) {
+    auto mix = [&](Uint8 c, Uint8 paper) { return (uint8_t)(c * opacity + paper * (1.f - opacity)); };  // fade towards the paper
     g.textCenter(g.fit(text, Font::List, maxW), lx + maxW / 2, ly + maxH / 2 - g.fontH(Font::List) / 2, Font::List,
-                 Col{l.labelCol.r, l.labelCol.g, l.labelCol.b});
+                 Col{mix(l.labelCol.r, 248), mix(l.labelCol.g, 246), mix(l.labelCol.b, 240)});
     return;
   }
   Lab& lab = lab_[slot];
@@ -282,6 +285,7 @@ void VisPlugin::drawLine(Gfx& g, const Layout& l, const SDL_Rect& r, const std::
     lab.font = fontFile;
   }
   if (!lab.t) return;
+  SDL_SetTextureAlphaMod(lab.t, (Uint8)(255 * opacity + 0.5f));
   SDL_Rect dst{lx + (maxW - lab.w) / 2, ly + (maxH - lab.h) / 2, lab.w, lab.h};
   SDL_RenderCopy(g.ren(), lab.t, nullptr, &dst);
 }
