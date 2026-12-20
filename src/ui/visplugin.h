@@ -84,7 +84,7 @@ class VisPlugin {
   void ensureGlow(SDL_Renderer* ren);
   void stepLevels(int left, int right, int64_t now);
 
-  struct Writing { std::string name, font; float scale = 1.f; };
+  struct Writing { std::string name, font; float scale = 1.f, opacity = 1.f; };
   std::vector<Writing> writing_;
   int writingSel_ = 0;
   bool pastel_ = false;
