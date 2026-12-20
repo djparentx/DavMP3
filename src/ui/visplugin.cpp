@@ -108,18 +108,49 @@ void VisPlugin::parse(const Ini& ini, const std::string& prefix, Layout& l) {
     l.buttons.push_back(b);
   }
   l.defFocus = std::max(0, std::min(l.defFocus, std::max(0, (int)l.buttons.size() - 1)));
-  // meter: meter_x = left edge of each column, meter_w, meter_rows = top:height per segment (top first),
-  // meter_colors = lit colour per segment (top first)
-  for (auto& x : csv(get("meter_x"))) l.meter.x.push_back(atoi(x.c_str()));
-  l.meter.w = atoi(get("meter_w", "0").c_str());
-  for (auto& r : csv(get("meter_rows"))) {
-    int t, h;
-    if (sscanf(r.c_str(), "%d:%d", &t, &h) == 2) l.meter.rows.push_back({t, h});
-  }
-  for (auto& c : csv(get("meter_colors"))) {
-    SDL_Color col{255, 255, 255, 255};
-    parseColor(c, col);
-    l.meter.lit.push_back(col);
+  // Level meter. Vertical (default): meter_x = left edge of each column, meter_w = segment width, meter_rows = top:height of
+  // each segment (top first), meter_colors = lit colour of each segment (top first); lit from the bottom.
+  // meter_orient=horizontal: meter_segs = x:width of each segment (left first), meter_lines = y:height of each channel's
+  // row, meter_colors = lit colour of each segment (left first); lit from the left.
+  {
+    std::vector<SDL_Color> cols;
+    for (auto& c : csv(get("meter_colors"))) {
+      SDL_Color col{255, 255, 255, 255};
+      parseColor(c, col);
+      cols.push_back(col);
+    }
+    auto pairs = [&](const std::string& key) {
+      std::vector<std::pair<int, int>> o;
+      for (auto& r : csv(get(key))) {
+        int a, b;
+        if (sscanf(r.c_str(), "%d:%d", &a, &b) == 2) o.push_back({a, b});
+      }
+      return o;
+    };
+    Meter& m = l.meter;
+    if (get("meter_orient") == "horizontal") {
+      auto segs = pairs("meter_segs"), lines = pairs("meter_lines");
+      const size_t n = std::min(segs.size(), cols.size());
+      for (auto& ln : lines) {
+        m.cells.emplace_back();
+        for (size_t k = 0; k < n; k++) m.cells.back().push_back({segs[k].first, ln.first, segs[k].second, ln.second});
+      }
+      m.lit.assign(cols.begin(), cols.begin() + (long)n);
+    } else {
+      std::vector<int> xs;
+      for (auto& x : csv(get("meter_x"))) xs.push_back(atoi(x.c_str()));
+      const int w = atoi(get("meter_w", "0").c_str());
+      auto rows = pairs("meter_rows");
+      const size_t n = std::min(rows.size(), cols.size());
+      for (int x : xs) {
+        m.cells.emplace_back();
+        for (size_t k = 0; k < n; k++) {  // k = 0 is the bottom segment = the last row listed
+          const auto& r = rows[n - 1 - k];
+          m.cells.back().push_back({x, r.first, w, r.second});
+        }
+      }
+      for (size_t k = 0; k < n; k++) m.lit.push_back(cols[n - 1 - k]);
+    }
   }
   l.meter.unlit = (float)atof(get("meter_unlit", "0.09").c_str());
   l.meter.glow = atoi(get("meter_glow", "1").c_str());
@@ -135,9 +166,13 @@ bool VisPlugin::open(const std::string& dir) {
   name_ = ini.get("name");
   if (name_.empty()) return false;
   parse(ini, "", std_);
-  bool hasWide = false;
-  for (auto& kv : ini.all()) if (kv.first.compare(0, 5, "wide.") == 0) hasWide = true;
+  bool hasWide = false, hasSq = false;
+  for (auto& kv : ini.all()) {
+    if (kv.first.compare(0, 5, "wide.") == 0) hasWide = true;
+    if (kv.first.compare(0, 7, "square.") == 0) hasSq = true;
+  }
   if (hasWide) parse(ini, "wide.", wide_);
+  if (hasSq) parse(ini, "square.", sq_);
   return true;
 }
 
@@ -260,8 +295,8 @@ void VisPlugin::drawLed(Gfx& g, const Layout& l, float sc, int ox, int oy, bool 
 // the level falls back slowly (about 0.7 s for the full scale) and rises at once.
 void VisPlugin::drawMeter(Gfx& g, const Layout& l, float sc, int ox, int oy, int left, int right, int64_t now) {
   const Meter& m = l.meter;
-  const int n = (int)std::min(m.rows.size(), m.lit.size());
-  if (n == 0 || m.w <= 0 || m.x.empty()) return;
+  const int n = (int)m.lit.size();
+  if (n == 0 || m.cells.empty()) return;
   SDL_Renderer* ren = g.ren();
   if (!meterGlow_) {  // soft square glow: alpha falls off with the distance from the inner box
     const int N = 64, in = 20;
@@ -289,14 +324,14 @@ void VisPlugin::drawMeter(Gfx& g, const Layout& l, float sc, int ox, int oy, int
   lvlAt_ = now;
   const float target[2] = {left / 255.f, right / 255.f};
   const int rad = std::max(1, (int)(3 * sc));
-  for (int ch = 0; ch < 2 && ch < (int)m.x.size(); ch++) {
+  for (int ch = 0; ch < 2 && ch < (int)m.cells.size(); ch++) {
     lvl_[ch] = target[ch] > lvl_[ch] ? target[ch] : std::max(target[ch], lvl_[ch] - dt * 1.5f);
     const int lit = (int)(lvl_[ch] * n + 0.5f);
-    for (int i = 0; i < n; i++) {  // i = 0 is the top segment
-      const bool on = n - 1 - i < lit;
-      const SDL_Color c = m.lit[(size_t)i];
-      R r{ox + (int)(m.x[(size_t)ch] * sc), oy + (int)(m.rows[(size_t)i].first * sc), (int)(m.w * sc + 0.5f),
-          (int)(m.rows[(size_t)i].second * sc + 0.5f)};
+    for (int k = 0; k < n && k < (int)m.cells[(size_t)ch].size(); k++) {  // k = 0 lights first
+      const bool on = k < lit;
+      const SDL_Color c = m.lit[(size_t)k];
+      const SDL_Rect& cell = m.cells[(size_t)ch][(size_t)k];
+      R r{ox + (int)(cell.x * sc), oy + (int)(cell.y * sc), (int)(cell.w * sc + 0.5f), (int)(cell.h * sc + 0.5f)};
       if (on) {
         if (m.glow && meterGlow_) {  // halo: the glow texture stretched around the segment, added to what is behind
           const int pad = std::max(2, (int)(20 * sc));
@@ -318,9 +353,11 @@ void VisPlugin::drawMeter(Gfx& g, const Layout& l, float sc, int ox, int oy, int
 }
 
 void VisPlugin::draw(Gfx& g, R box, const std::string& label, float spin, bool ledOn, int left, int right, int focus, int64_t now) {
-  wideSel_ = wide_.valid && box.w >= box.h * 3 / 2;  // about 16:9 or wider
-  Layout& l = wideSel_ ? wide_ : std_;
-  const int li = wideSel_ ? 1 : 0;
+  const bool isWide = wide_.valid && box.w >= box.h * 3 / 2;                          // about 16:9 or wider
+  const bool isSq = sq_.valid && box.w * 10 <= box.h * 11 && box.h * 10 <= box.w * 11;  // about 1:1
+  const int li = isWide ? 1 : isSq ? 2 : 0;
+  sel_ = li;
+  Layout& l = li == 1 ? wide_ : li == 2 ? sq_ : std_;
   if (!loaded_[li]) { loaded_[li] = true; loadAssets(g, l); }
   const float sc = std::min((float)box.w / l.dw, (float)box.h / l.dh);
   const int ox = box.x + (int)((box.w - l.dw * sc) / 2), oy = box.y + (int)((box.h - l.dh * sc) / 2);

@@ -1,6 +1,6 @@
 // Visualizer plugins: a folder under visualizers/ holding a visualizer.ini and its images / fonts.
 // A plugin is data only (no code): layers drawn in a fixed order, plus optional pressable buttons and a level meter.
-// Keys starting with "wide." in visualizer.ini replace the plain keys on wide (about 16:9) screens.
+// Keys starting with "wide." in visualizer.ini replace the plain keys on wide (about 16:9) screens, "square." on square ones.
 #pragma once
 #include <SDL.h>
 #include <SDL_ttf.h>
@@ -36,11 +36,9 @@ class VisPlugin {
     std::string image;
     SDL_Texture* tex = nullptr;
   };
-  struct Meter {            // two columns of segments, lit from the bottom
-    std::vector<int> x;     // left edge of each column
-    int w = 0;              // segment width
-    std::vector<std::pair<int, int>> rows;  // (top, height) of each segment, top first
-    std::vector<SDL_Color> lit;             // lit colour of each segment, top first
+  struct Meter {            // segments per channel, lit one after another from the anchor (bottom, or left)
+    std::vector<std::vector<SDL_Rect>> cells;  // [channel][k]: k = 0 lights first
+    std::vector<SDL_Color> lit;                // lit colour of segment k
     float unlit = 0.09f;    // unlit segment = lit colour * this + a dark base
     int glow = 1;
     SDL_Rect bg{};          // dark glass drawn behind the segments (optional)
@@ -64,7 +62,7 @@ class VisPlugin {
     int w = 0, h = 0, total = 1;
   };
 
-  const Layout& cur() const { return wideSel_ && wide_.valid ? wide_ : std_; }
+  const Layout& cur() const { return sel_ == 1 ? wide_ : sel_ == 2 ? sq_ : std_; }
   static void parse(const class Ini& ini, const std::string& prefix, Layout& l);
   void loadAssets(Gfx& g, Layout& l);
   SDL_Texture* tex(Gfx& g, const std::string& rel);
@@ -73,9 +71,9 @@ class VisPlugin {
   void drawMeter(Gfx& g, const Layout& l, float sc, int ox, int oy, int left, int right, int64_t now);
 
   std::string dir_, name_;
-  Layout std_, wide_;
-  bool wideSel_ = false;
-  bool loaded_[2] = {false, false};
+  Layout std_, wide_, sq_;
+  int sel_ = 0;  // layout used on the last draw: 0 standard, 1 wide, 2 square
+  bool loaded_[3] = {false, false, false};
   std::map<std::string, Anim> anims_;
   int64_t lastNow_ = 0;
   double animF_ = 0;  // animation clock (ms): runs forward, stands still or runs backward
