@@ -289,10 +289,19 @@ class NowPlaying : public Screen {
   }
 };
 
+// Select the previous / next visualizer: the built-in modes first, then the plugins.
+void stepVisMode(App& a, int dir) {
+  const auto& m = a.visModes();
+  int cur = 0;
+  for (size_t i = 0; i < m.size(); i++) if (a.visMode() == m[i]) cur = (int)i;
+  const int n = (int)m.size();
+  a.settings.set("visualization", m[(size_t)((cur + dir + n) % n)]);
+  a.saveSettings();
+}
+
 // =============================================================== Main Menu
 const char* kSleepLabels[] = {"Off", "15 min", "30 min", "45 min", "60 min", "90 min", "120 min", "End of track"};
 const char* kSleepCmd[] = {"off", "15", "30", "45", "60", "90", "120", "track"};
-const char* kVisModes[] = {"Spectrum", "Bars", "Oscilloscope", "VU Meter"};
 
 class MainMenu : public Screen {
  public:
@@ -378,10 +387,7 @@ class MainMenu : public Screen {
       case GAP: a.cmd(std::string("GAPLESS\t") + (a.st.gapless ? "off" : "on")); break;
       case XF: a.cmd("CROSSFADE\t" + std::to_string((a.st.xf + dir + 13) % 13)); break;
       case VIS: {
-        int cur = 0;
-        for (int i = 0; i < 4; i++) if (a.visMode() == kVisModes[i]) cur = i;
-        a.settings.set("visualization", kVisModes[(cur + dir + 4) % 4]);
-        a.saveSettings();
+        stepVisMode(a, dir);
         break;
       }
       case VISC:
@@ -813,8 +819,15 @@ class Visualizer : public Screen {
  public:
   const char* themeKey() const override { return "visualizer"; }
   bool wantsVis() const override { return true; }
+  int focus = -1;  // plugin button with the highlight
   void draw(App& a) override {
     Gfx& g = a.gfx;
+    if (VisPlugin* p = a.visPlugin(a.visMode())) {  // plugin: it draws the whole screen
+      if (focus < 0 || focus >= p->buttonCount()) focus = p->defaultFocus();
+      g.fill({0, 0, g.W, g.H}, Col{0, 0, 0});
+      p->draw(g, {0, 0, g.W, g.H}, a.pluginLabel(), a.spinRate(), a.st.state == "playing", a.vis.left, a.vis.right, focus, nowMs());
+      return;
+    }
     g.fill({0, 0, g.W, g.H}, theme::visBg);
     a.drawVis({g.px(40), g.px(130), g.W - g.px(80), g.H - g.px(130) - g.px(64)}, a.visMode());
     g.text(g.fit(a.trackTitle(), Font::Pixel, g.W - g.px(80)), g.px(40), g.px(28), Font::Pixel, theme::text);
@@ -823,12 +836,28 @@ class Visualizer : public Screen {
     g.textRight(a.visMode(), g.W - g.px(40), g.H - g.px(52), Font::Small, theme::textDim);
   }
   void input(App& a, const InputEvent& e) override {
-    if (e.a == Act::Back || e.a == Act::Vis || e.a == Act::Confirm) { a.pop(); return; }
-    if (e.a == Act::Left || e.a == Act::Right) {
-      int cur = 0;
-      for (int i = 0; i < 4; i++) if (a.visMode() == kVisModes[i]) cur = i;
-      a.settings.set("visualization", kVisModes[(cur + (e.a == Act::Left ? 3 : 1)) % 4]);
-      a.saveSettings();
+    VisPlugin* p = a.visPlugin(a.visMode());
+    if (e.a == Act::Back || e.a == Act::Vis) { a.pop(); return; }
+    if (e.a == Act::Confirm && !p) { a.pop(); return; }
+    if (p) {
+      // Left/Right choose a button, A presses it, Up/Down change the visualizer.
+      const int n = p->buttonCount();
+      if (focus < 0 || focus >= n) focus = p->defaultFocus();
+      if (e.a == Act::Left && n) focus = std::max(0, focus - 1);
+      if (e.a == Act::Right && n) focus = std::min(n - 1, focus + 1);
+      if (e.a == Act::Up) { stepVisMode(a, -1); focus = -1; }
+      if (e.a == Act::Down) { stepVisMode(a, 1); focus = -1; }
+      if (e.a == Act::Confirm && n) {
+        const std::string& act = p->action(focus);
+        if (act == "prev") a.cmd("PREV");
+        else if (act == "next") a.cmd("NEXT");
+        else if (act == "play") a.cmd("PLAY");
+        else if (act == "pause") a.cmd("PAUSE");
+        a.poll_now();
+      }
+    } else if (e.a == Act::Left || e.a == Act::Right || e.a == Act::Up || e.a == Act::Down) {
+      stepVisMode(a, e.a == Act::Left || e.a == Act::Up ? -1 : 1);
+      focus = -1;
     }
     if (e.a == Act::L1 && a.controls.l1r1Tracks) { a.cmd("PREV"); a.poll_now(); return; }
     if (e.a == Act::R1 && a.controls.l1r1Tracks) { a.cmd("NEXT"); a.poll_now(); return; }
@@ -1134,7 +1163,7 @@ std::unique_ptr<Screen> playlistEntries(const std::string& name) {
       r.icon = Icon::Note;
       r.isTrack = true;
       r.entry = items[i];
-      r.onConfirm = [shared, i](App& ap) { ap.playRows(*shared, (int)i); ap.popToRoot(); };
+      r.onConfirm = [shared, i, name](App& ap) { ap.playRows(*shared, (int)i, name); ap.popToRoot(); };
       r.onSelY = [name, i](App& ap) {  // Select+Y removes the entry from this playlist
         std::vector<PlaylistEntry> cur;
         ap.playlists->load(name, cur);
@@ -1659,7 +1688,7 @@ class FolderBrowser : public Screen {
     pf.onConfirm = [here](App& ap) {
       auto ts = collectAudio(ap, here);
       if (ts.empty()) { ap.toast("No music in this folder"); return; }
-      ap.playTracks(ts, 0);
+      ap.playTracks(ts, 0, baseOf(here));
       ap.toast(i18n::f("Playing {1} tracks", {std::to_string(ts.size())}));
     };
     pf.onY = [here](App& ap) { addToPlaylistFlow(ap, toEntries(collectAudio(ap, here))); };
@@ -1684,8 +1713,9 @@ class FolderBrowser : public Screen {
         r.icon = Icon::Note;
         r.isTrack = true;
         r.entry = {t.path, t.title, t.artist, t.durMs / 1000};
-        r.onConfirm = [files, idx](App& ap) {
-          ap.playTracks(*files, (int)idx);
+        const std::string src = baseOf(dir_);
+        r.onConfirm = [files, idx, src](App& ap) {
+          ap.playTracks(*files, (int)idx, src);
           ap.toast(i18n::f("Playing: {1}", {(*files)[idx].title.empty() ? i18n::tr("track") : (*files)[idx].title}));
         };
         r.onY = [t](App& ap) { addToPlaylistFlow(ap, toEntries({t})); };

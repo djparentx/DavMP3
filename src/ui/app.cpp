@@ -99,6 +99,7 @@ bool App::init(const Options& o) {
   controls.l1r1Tracks = settings.getBool("l1r1_tracks", true);
   controls.stickVolume = settings.getBool("stick_volume", true);
   loadTheme();
+  scanVisPlugins();
   i18n::setLanguage(settings.get("language", "auto"), assetDir());
   dimSecs = settings.getInt("dim_seconds", 0);
   dimPercent = std::max(10, std::min(95, settings.getInt("dim_level", 95)));
@@ -218,8 +219,9 @@ int64_t App::livePos() {
   return st.dur > 0 ? std::min(p, st.dur) : p;
 }
 
-void App::playRows(const std::vector<PlaylistEntry>& rows, int start) {
+void App::playRows(const std::vector<PlaylistEntry>& rows, int start, const std::string& source) {
   if (rows.empty()) return;
+  queueSource = source;
   cmd("QCLEAR");
   for (auto& r : rows) {
     cmd("QADD\t" + sanitize(r.path) + "\t" + sanitize(r.title) + "\t" + sanitize(r.artist) + "\t\t" +
@@ -230,8 +232,9 @@ void App::playRows(const std::vector<PlaylistEntry>& rows, int start) {
   refreshQueue();
 }
 
-void App::playTracks(const std::vector<Track>& tracks, int start) {
+void App::playTracks(const std::vector<Track>& tracks, int start, const std::string& source) {
   if (tracks.empty()) return;
+  queueSource = source;
   cmd("QCLEAR");
   for (auto& t : tracks)
     cmd("QADD\t" + sanitize(t.path) + "\t" + sanitize(t.title) + "\t" + sanitize(t.artist) + "\t" + sanitize(t.album) + "\t" +
@@ -813,12 +816,54 @@ void App::drawProgress(R bar, bool focused) {
   }
 }
 
+void App::scanVisPlugins() {
+  visModes_ = {"Spectrum", "Bars", "Oscilloscope", "VU Meter"};
+  visPlugins_.clear();
+  const std::vector<std::string> roots = {settings.get("visualizers_dir", settings.get("music_dir", "/roms/music") + "/visualizers"),
+                                          exeDir() + "/../visualizers"};
+  for (auto& dir : findVisPlugins(roots)) {
+    auto p = std::make_unique<VisPlugin>();
+    if (!p->open(dir) || visPlugin(p->name())) continue;  // unusable, or an earlier root already has that name
+    visModes_.push_back(p->name());
+    visPlugins_.push_back(std::move(p));
+  }
+}
+
+VisPlugin* App::visPlugin(const std::string& name) {
+  for (auto& p : visPlugins_) if (p->name() == name) return p.get();
+  return nullptr;
+}
+
+float App::spinRate() {
+  const int d = controls.seekDir();
+  if (d) return d * (2.f + std::min(3.f, (float)(nowMs() - controls.seekSince()) / 1000.f));
+  return st.state == "playing" ? 1.f : 0.f;
+}
+
+// Label for plugins: two lines, "Artist" and "Playlist or Folder". The source is the playlist / folder the queue was started from;
+// when the app was restarted (or the queue came from the library) it falls back to the track's folder name.
+std::string App::pluginLabel() {
+  std::string artist = trackArtist(), src = queueSource;
+  if (src.empty() && st.idx >= 0 && st.idx < (int)queue.size()) {
+    std::string p = queue[(size_t)st.idx].path;
+    size_t e = p.rfind('/');
+    if (e != std::string::npos && e > 0) {
+      size_t s = p.rfind('/', e - 1);
+      src = p.substr(s == std::string::npos ? 0 : s + 1, e - (s == std::string::npos ? 0 : s + 1));
+    }
+  }
+  if (artist.empty()) return src.empty() ? trackTitle() : src;
+  return src.empty() ? artist : artist + "\n" + src;
+}
+
 std::string App::visColor() {
   std::string v = settings.get("vis_color", theme::option("info", "vis_color", "Default"));
   return v == "Pastel" ? v : "Default";
 }
 
 void App::drawVis(R b, const std::string& mode) {
+  if (VisPlugin* p = visPlugin(mode))  // a plugin's small version (Cassette: the horizontal meter); else the spectrum below
+    if (p->drawBar(gfx, b, vis.left, vis.right, nowMs())) return;
   if (mode == "Oscilloscope") {
     gfx.fill(b, theme::visPanel);
     gfx.fill({b.x, b.cy(), b.w, std::max(1, gfx.px(2))}, theme::visGrid);
@@ -931,6 +976,18 @@ bool App::shootAll() {
       {"eq-save-popup", [&] { eqDemo(5); push(makeSavePresetPopup(*this)); }},
       {"playlist", [&] { reset(); push(makeQueueScreen()); }},
       {"visualizer", [&] { reset(); push(makeVisualizer()); }},
+      {"visualizer-plugin", [&] {  // the first visualizer plugin found, full screen and in the Now Playing box
+         reset();
+         vis.left = 221;
+         vis.right = 170;
+         if (visModes_.size() > 4) { settings.set("visualization", visModes_[4]); push(makeVisualizer()); }
+       }},
+      {"visualizer-plugin-paused", [&] {  // LED off
+         reset();
+         st.state = "paused";
+         if (visModes_.size() > 4) { settings.set("visualization", visModes_[4]); push(makeVisualizer()); }
+       }},
+      {"now-playing-plugin", [&] { reset(); vis.left = 221; vis.right = 170; }},
       {"settings", [&] { reset(); push(makeSettings()); }},
       {"sleep-timer", [&] { reset(); push(makeSleepTimer()); }},
       {"volume", [&] { reset(); push(makeVolume()); }},
