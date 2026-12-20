@@ -135,4 +135,4 @@ More options (all off unless set):
 
 `vis_color = Default|Pastel` is the visualizer colour the theme starts with. The Visualizer Colour row in the main menu overrides it.
 
-A `;` after a space ends a value, so you can comment a line. See `themes-example/` for complete examples: Amber (colours), Terminal (fonts), Neon (pictures), Compact (layout, buttons, footer). DavAMP (in `themes/DavAMP`) and DavTunes (in `themes/DavTunes`, assets drawn by `make-assets.py`) are the full examples that ship with DavMP3.
+A `;` after a space ends a value, so you can comment a line. All six themes ship with DavMP3 in `themes/`. Amber (colours), Terminal (fonts), Neon (pictures) and Compact (layout, buttons, footer) are small examples, each showing one thing. DavAMP and DavTunes (assets drawn by `make-assets.py`) are the full themes.

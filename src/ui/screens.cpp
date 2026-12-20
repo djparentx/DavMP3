@@ -94,17 +94,22 @@ NPL npLayout(Gfx& g) {
   const bool wide = dw > 1700;
   const float A = l.square ? 380 : wide ? 470 : 440, m = l.square ? 40 : 38;
   l.art = g.rect(m, 124, A, A);
-  float iX = m + A + (l.square ? 34 : 47), iR = dw - (l.square ? 40 : 28);
+  float qw = l.square ? 406 : wide ? 470 : 375;
+  float qx = dw - (l.square ? 40 : 28) - qw;
+  float iX = m + A + (l.square ? 34 : 47), iR = wide ? qx - 35 : dw - (l.square ? 40 : 28);  // wide: info stops before the playlist
   l.infoX = g.px(iX);
   l.infoR = g.px(iR);
   l.titleY = g.px(l.square ? 140 : 165);
   l.artistY = l.titleY + g.px(100);
   l.albumY = l.artistY + g.px(74);
   l.line = g.rect(iX, 468, iR - iX, 4);
-  float qw = l.square ? 406 : wide ? 470 : 375;
-  float qx = dw - (l.square ? 40 : 28) - qw;
-  l.queue = g.rect(qx, 582, qw, 248 + g.xtra);
-  if (l.square) {
+  l.queue = wide ? g.rect(qx, 124, qw, 701 + g.xtra)  // wide: the playlist runs the full height of the right side
+                 : g.rect(qx, 582, qw, 248 + g.xtra);
+  if (wide) {  // progress bar under the art and info, above the visualizer
+    l.tL = g.rect(m, 620, 180, 56);
+    l.tR = g.rect(iR - 180, 620, 180, 56);
+    l.bar = g.rect(m + 195, 633, iR - m - 390, 30);
+  } else if (l.square) {
     l.tL = g.rect(m, 520, 150, 56);
     l.tR = g.rect(dw - m - 150, 520, 150, 56);
     l.bar = g.rect(m + 170, 534, dw - 2 * m - 340, 30);
@@ -113,7 +118,8 @@ NPL npLayout(Gfx& g) {
     l.tR = g.rect(iR - 180, 494, 180, 56);
     l.bar = g.rect(iX + 195, 510, iR - iX - 390, 30);
   }
-  l.spec = g.rect(m, (124 + A + 845 + g.xtra) / 2 - 82.5f, qx - 35 - m, 165);  // centred between art and buttons
+  l.spec = wide ? g.rect(m, 715, qx - 35 - m, 110 + g.xtra)
+                : g.rect(m, (124 + A + 845 + g.xtra) / 2 - 82.5f, qx - 35 - m, 165);  // centred between art and buttons
   float gap = 14, bw = (dw - 48 - 4 * gap) / 5;
   for (int i = 0; i < 5; i++) l.btn[i] = g.rect(24 + i * (bw + gap), 845 + g.xtra, bw, 115);
   l.title = {l.infoX, l.titleY, l.infoR - l.infoX, g.px(90)};
