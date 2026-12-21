@@ -1012,6 +1012,11 @@ bool App::shootAll() {
          vis.left = 221; vis.right = 170;
          if (visModes_.size() > 4) { settings.set("visualization", visModes_[4]); settings.set("visualizer_type", "B"); push(makeVisualizer()); }
        }},
+      {"visualizer-plugin-c", [&] {  // cassette type C
+         reset();
+         vis.left = 221; vis.right = 170;
+         if (visModes_.size() > 4) { settings.set("visualization", visModes_[4]); settings.set("visualizer_type", "C"); push(makeVisualizer()); }
+       }},
       {"visualizer-plugin-print", [&] {
          reset();
          vis.left = 221; vis.right = 170;
