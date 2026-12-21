@@ -153,6 +153,9 @@ class App {
   const std::vector<std::string>& visModes() const { return visModes_; }
   VisPlugin* visPlugin(const std::string& name);
   std::string pluginLabel();  // "Artist\nPlaylist or Folder"
+  // A plugin choice stored in settings.ini under `key`: names come from name(i), i < n; the first is the default.
+  std::string visChoice(const std::string& key, int n, const std::function<std::string(int)>& name);
+  void stepVisChoice(const std::string& key, int n, const std::function<std::string(int)>& name, int dir);
   float spinRate();           // plugin animation speed: 1 playing, 0 not, 2..5 (negative = reverse) while the stick seeks
   std::string visColor();  // "Default" or "Pastel"; a theme can choose the starting value ([info] vis_color)
 
