@@ -305,7 +305,7 @@ const char* kSleepCmd[] = {"off", "15", "30", "45", "60", "90", "120", "track"};
 
 class MainMenu : public Screen {
  public:
-  enum K { EQ, SHUF, REP, SLEEP, GAP, XF, VIS, WRITE, VISC, VOL, DIM, LVL, LIB, SET, MIN, EXIT };
+  enum K { EQ, SHUF, REP, SLEEP, GAP, XF, VIS, TYPE, LABEL, WRITE, VISC, VOL, DIM, LVL, LIB, SET, MIN, EXIT };
   int sel = 0;
   bool overlay() const override { return true; }
 
@@ -319,8 +319,12 @@ class MainMenu : public Screen {
         {DIM, Icon::Disc, "Dim"}, {LVL, Icon::Speaker, "Music level"},
         {LIB, Icon::Library, "Library"}, {SET, Icon::Gear, "Settings"}, {MIN, Icon::Minimize, "Minimize"}, {EXIT, Icon::Exit, "Exit"}};
     VisPlugin* p = a.visPlugin(a.visMode());
-    if (p && p->writingCount() > 1)
-      for (size_t i = 0; i < r.size(); i++) if (r[i].k == VIS) { r.insert(r.begin() + (long)i + 1, Row{WRITE, Icon::Note, "Writing"}); break; }
+    std::vector<Row> extra;  // choices offered by the chosen visualizer plugin, under Visualization
+    if (p && p->typeCount() > 1) extra.push_back({TYPE, Icon::Disc, "Cassette Type"});
+    if (p && p->labelModeCount() > 1) extra.push_back({LABEL, Icon::List, "Label"});
+    if (p && p->writingCount() > 1) extra.push_back({WRITE, Icon::Note, "Writing"});
+    for (size_t i = 0; i < r.size() && !extra.empty(); i++)
+      if (r[i].k == VIS) { r.insert(r.begin() + (long)i + 1, extra.begin(), extra.end()); break; }
     return r;
   }
 
@@ -344,6 +348,14 @@ class MainMenu : public Screen {
       case XF: return a.st.xf ? i18n::f("{1} s", {std::to_string(a.st.xf)}) : "Off";
       case VIS: return a.visMode();
       case VISC: return a.visColor();
+      case TYPE: {
+        VisPlugin* p = a.visPlugin(a.visMode());
+        return p ? a.visChoice("visualizer_type", p->typeCount(), [p](int i) { return p->typeName(i); }) : "";
+      }
+      case LABEL: {
+        VisPlugin* p = a.visPlugin(a.visMode());
+        return p ? a.visChoice("visualizer_label", p->labelModeCount(), [p](int i) { return p->labelModeName(i); }) : "";
+      }
       case WRITE: {
         VisPlugin* p = a.visPlugin(a.visMode());
         std::string w = p ? writingNow(a, p) : "";
@@ -404,6 +416,16 @@ class MainMenu : public Screen {
       case XF: a.cmd("CROSSFADE\t" + std::to_string((a.st.xf + dir + 13) % 13)); break;
       case VIS: {
         stepVisMode(a, dir);
+        break;
+      }
+      case TYPE: {
+        VisPlugin* p = a.visPlugin(a.visMode());
+        if (p) a.stepVisChoice("visualizer_type", p->typeCount(), [p](int i) { return p->typeName(i); }, dir);
+        break;
+      }
+      case LABEL: {
+        VisPlugin* p = a.visPlugin(a.visMode());
+        if (p) a.stepVisChoice("visualizer_label", p->labelModeCount(), [p](int i) { return p->labelModeName(i); }, dir);
         break;
       }
       case WRITE: {
@@ -855,6 +877,7 @@ class Visualizer : public Screen {
       if (focus < 0 || focus >= p->buttonCount()) focus = p->defaultFocus();
       g.fill({0, 0, g.W, g.H}, Col{0, 0, 0});
       p->setWriting(a.settings.get("visualizer_writing", ""));
+      p->setType(a.settings.get("visualizer_type", ""));
       p->setPastel(a.visColor() == "Pastel");
       p->draw(g, {0, 0, g.W, g.H}, a.pluginLabel(), a.spinRate(), a.st.state == "playing", a.vis.left, a.vis.right, focus, nowMs());
       return;

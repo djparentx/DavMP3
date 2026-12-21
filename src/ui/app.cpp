@@ -843,9 +843,27 @@ float App::spinRate() {
 
 // Label for plugins: two lines. Line 1 = artist. Line 2 = the playlist or folder the queue was started from
 // (a playlist, or Play Folder); when a single track was picked there is no such source, so line 2 is the track title.
+std::string App::visChoice(const std::string& key, int n, const std::function<std::string(int)>& name) {
+  const std::string cur = settings.get(key, "");
+  for (int i = 0; i < n; i++) if (name(i) == cur) return cur;
+  return n > 0 ? name(0) : "";
+}
+
+void App::stepVisChoice(const std::string& key, int n, const std::function<std::string(int)>& name, int dir) {
+  if (n < 2) return;
+  const std::string cur = visChoice(key, n, name);
+  int i = 0;
+  for (int k = 0; k < n; k++) if (name(k) == cur) i = k;
+  settings.set(key, name((i + dir + n) % n));
+  saveSettings();
+}
+
 std::string App::pluginLabel() {
   const std::string artist = trackArtist(), title = trackTitle();
-  const std::string& line2 = queueSource.empty() ? title : queueSource;
+  VisPlugin* p = visPlugin(visMode());
+  const bool trackMode = p && p->labelModeCount() > 1 &&
+                         visChoice("visualizer_label", p->labelModeCount(), [p](int i) { return p->labelModeName(i); }) == "Track";
+  const std::string& line2 = queueSource.empty() || trackMode ? title : queueSource;  // Label: Track = always the track title
   if (artist.empty()) return line2;
   return line2.empty() ? artist : artist + "\n" + line2;
 }
@@ -952,6 +970,8 @@ bool App::shootAll() {
   auto reset = [&] {
     while (stack_.size() > 1) stack_.pop_back();
     loadDemoData();
+    settings.set("visualizer_type", "A");
+    settings.set("visualizer_label", "Playlist");
   };
   auto eqDemo = [&](int bands) {
     reset();
@@ -986,6 +1006,11 @@ bool App::shootAll() {
          reset();
          if (visModes_.size() > 4) settings.set("visualization", visModes_[4]);
          push(makeMainMenu());
+       }},
+      {"visualizer-plugin-b", [&] {  // cassette type B
+         reset();
+         vis.left = 221; vis.right = 170;
+         if (visModes_.size() > 4) { settings.set("visualization", visModes_[4]); settings.set("visualizer_type", "B"); push(makeVisualizer()); }
        }},
       {"visualizer-plugin-print", [&] {
          reset();

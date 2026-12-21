@@ -167,6 +167,14 @@ bool VisPlugin::open(const std::string& dir) {
   dir_ = dir;
   name_ = ini.get("name");
   if (name_.empty()) return false;
+  for (auto& n : csv(ini.get("types"))) {  // types=A,B
+    Type t;
+    t.name = n;
+    t.overlay = ini.get("type_" + n + "_overlay");
+    t.hasLabel = parseRect(ini.get("type_" + n + "_label_gif"), t.labelGif);
+    types_.push_back(t);
+  }
+  labelModes_ = csv(ini.get("label_modes"));
   for (auto& n : csv(ini.get("writing"))) {  // writing=cursive,print
     Writing w;
     w.name = n;
@@ -235,6 +243,11 @@ SDL_Color VisPlugin::segColor(const SDL_Color& c, int k, int n) const {
   if (hh < 1) { r = cc; g = x; } else if (hh < 2) { r = x; g = cc; } else if (hh < 3) { g = cc; b = x; }
   else if (hh < 4) { g = x; b = cc; } else if (hh < 5) { r = x; b = cc; } else { r = cc; b = x; }
   return SDL_Color{(Uint8)((r + m) * 255), (Uint8)((g + m) * 255), (Uint8)((b + m) * 255), 255};
+}
+
+void VisPlugin::setType(const std::string& name) {
+  typeSel_ = 0;
+  for (size_t i = 0; i < types_.size(); i++) if (types_[i].name == name) typeSel_ = (int)i;
 }
 
 void VisPlugin::setWriting(const std::string& name) {
@@ -442,6 +455,8 @@ void VisPlugin::draw(Gfx& g, R box, const std::string& label, float spin, bool l
   if (lastNow_ > 0) animF_ += (double)std::min<int64_t>(200, now - lastNow_) * spin;
   lastNow_ = now;
 
+  SDL_Rect labelOverride{};
+  bool haveLabelOverride = false;
   // 1. animation, scaled to cover its rectangle and clipped to it
   auto an = anims_.find(l.anim);
   if (an != anims_.end() && !an->second.frames.empty() && l.animRect.w > 0) {
@@ -454,7 +469,19 @@ void VisPlugin::draw(Gfx& g, R box, const std::string& label, float spin, bool l
                  (int)(a.w * cs + 0.5f), (int)(a.h * cs + 0.5f)};
     SDL_RenderSetClipRect(g.ren(), &clip);
     if (a.frames[(size_t)fi]) SDL_RenderCopy(g.ren(), a.frames[(size_t)fi], nullptr, &dst);
+    if (!types_.empty() && !types_[(size_t)typeSel_].overlay.empty()) {  // the chosen cassette type's picture over the animation
+      const std::string& ov = types_[(size_t)typeSel_].overlay;
+      auto it = overlays_.find(ov);
+      if (it == overlays_.end()) it = overlays_.emplace(ov, tex(g, ov)).first;
+      if (it->second) SDL_RenderCopy(g.ren(), it->second, nullptr, &dst);
+    }
     SDL_RenderSetClipRect(g.ren(), nullptr);
+    if (!types_.empty() && types_[(size_t)typeSel_].hasLabel) {  // label rectangle given in the animation's own pixels
+      const SDL_Rect& lg = types_[(size_t)typeSel_].labelGif;
+      labelOverride = SDL_Rect{(int)((dst.x + lg.x * cs - ox) / sc + 0.5f), (int)((dst.y + lg.y * cs - oy) / sc + 0.5f),
+                               (int)(lg.w * cs / sc + 0.5f), (int)(lg.h * cs / sc + 0.5f)};
+      haveLabelOverride = true;
+    }
   }
   // 2. frame (its window is transparent)
   if (l.frameTex) {
@@ -470,11 +497,12 @@ void VisPlugin::draw(Gfx& g, R box, const std::string& label, float spin, bool l
     size_t nl = label.find('\n');
     if (nl != std::string::npos) { l1 = label.substr(0, nl); l2 = label.substr(nl + 1); }
     labelLines_ = l2.empty() ? 1 : 2;
+    const SDL_Rect lr = haveLabelOverride ? labelOverride : l.labelRect;
     if (l2.empty()) {
-      drawLine(g, l, l.labelRect, l1, sc, ox, oy, 0);
+      drawLine(g, l, lr, l1, sc, ox, oy, 0);
     } else {
-      SDL_Rect a = l.labelRect, b = l.labelRect;
-      a.h = b.h = l.labelRect.h / 2;
+      SDL_Rect a = lr, b = lr;
+      a.h = b.h = lr.h / 2;
       b.y += a.h;
       drawLine(g, l, a, l1, sc, ox, oy, 0);
       drawLine(g, l, b, l2, sc, ox, oy, 1);
