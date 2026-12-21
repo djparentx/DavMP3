@@ -26,7 +26,7 @@ jobs:
           docker run --rm -v "$PWD":/src -w /src "$(cat /tmp/baseimg)" bash dist/compat/build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: davmp3-arm64-compatibility-build
+          name: davmp3-arm64-ports-build
           path: stage/ports
       - uses: actions/upload-artifact@v4
         with:
