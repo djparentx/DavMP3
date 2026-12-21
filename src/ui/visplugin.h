@@ -23,6 +23,14 @@ class VisPlugin {
   int writingCount() const { return (int)writing_.size(); }
   const std::string& writingName(int i) const { return writing_[(size_t)i].name; }
   void setWriting(const std::string& name);  // unknown name = the first choice
+  // "Cassette Type" choices (ini: types=A,B and type_<name>_overlay / type_<name>_label_gif): an image drawn over the
+  // animation, and where the label goes (in the animation's own pixels). Empty = no choice.
+  int typeCount() const { return (int)types_.size(); }
+  const std::string& typeName(int i) const { return types_[(size_t)i].name; }
+  void setType(const std::string& name);  // unknown name = the first type
+  // "Label" choices (ini: label_modes=Playlist,Track): which text goes on line 2; the app decides what each means.
+  int labelModeCount() const { return (int)labelModes_.size(); }
+  const std::string& labelModeName(int i) const { return labelModes_[(size_t)i]; }
   void setPastel(bool on) { pastel_ = on; }  // the "Visualizer Colour" setting: the meter uses soft pastel colours
   bool pastel() const { return pastel_; }
   // Buttons of the layout used on the last draw (the standard layout before the first draw).
@@ -84,6 +92,11 @@ class VisPlugin {
   void ensureGlow(SDL_Renderer* ren);
   void stepLevels(int left, int right, int64_t now);
 
+  struct Type { std::string name, overlay; SDL_Rect labelGif{}; bool hasLabel = false; };
+  std::vector<Type> types_;
+  int typeSel_ = 0;
+  std::vector<std::string> labelModes_;
+  std::map<std::string, SDL_Texture*> overlays_;
   struct Writing { std::string name, font; float scale = 1.f, opacity = 1.f; };
   std::vector<Writing> writing_;
   int writingSel_ = 0;
