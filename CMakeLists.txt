@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(DavMP3 VERSION 1.1.0 LANGUAGES CXX)  # the only place the version is set (shown in Settings > About)
+project(DavMP3 VERSION 1.1.1 LANGUAGES CXX)  # the only place the version is set (shown in Settings > About)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

@@ -841,20 +841,13 @@ float App::spinRate() {
   return st.state == "playing" ? 1.f : 0.f;
 }
 
-// Label for plugins: two lines, "Artist" and "Playlist or Folder". The source is the playlist / folder the queue was started from;
-// when the app was restarted (or the queue came from the library) it falls back to the track's folder name.
+// Label for plugins: two lines. Line 1 = artist. Line 2 = the playlist or folder the queue was started from
+// (a playlist, or Play Folder); when a single track was picked there is no such source, so line 2 is the track title.
 std::string App::pluginLabel() {
-  std::string artist = trackArtist(), src = queueSource;
-  if (src.empty() && st.idx >= 0 && st.idx < (int)queue.size()) {
-    std::string p = queue[(size_t)st.idx].path;
-    size_t e = p.rfind('/');
-    if (e != std::string::npos && e > 0) {
-      size_t s = p.rfind('/', e - 1);
-      src = p.substr(s == std::string::npos ? 0 : s + 1, e - (s == std::string::npos ? 0 : s + 1));
-    }
-  }
-  if (artist.empty()) return src.empty() ? trackTitle() : src;
-  return src.empty() ? artist : artist + "\n" + src;
+  const std::string artist = trackArtist(), title = trackTitle();
+  const std::string& line2 = queueSource.empty() ? title : queueSource;
+  if (artist.empty()) return line2;
+  return line2.empty() ? artist : artist + "\n" + line2;
 }
 
 std::string App::visColor() {
