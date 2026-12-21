@@ -1738,9 +1738,8 @@ class FolderBrowser : public Screen {
         r.icon = Icon::Note;
         r.isTrack = true;
         r.entry = {t.path, t.title, t.artist, t.durMs / 1000};
-        const std::string src = baseOf(dir_);
-        r.onConfirm = [files, idx, src](App& ap) {
-          ap.playTracks(*files, (int)idx, src);
+        r.onConfirm = [files, idx](App& ap) {
+          ap.playTracks(*files, (int)idx);  // one track picked: no playlist or folder source
           ap.toast(i18n::f("Playing: {1}", {(*files)[idx].title.empty() ? i18n::tr("track") : (*files)[idx].title}));
         };
         r.onY = [t](App& ap) { addToPlaylistFlow(ap, toEntries({t})); };
