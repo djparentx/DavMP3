@@ -968,7 +968,7 @@ void App::loadDemoData() {
 
 bool App::shootAll() {
   mkdirs(shotDir_);
-  struct Shot { const char* name; std::function<void()> setup; };
+  struct Shot { std::string name; std::function<void()> setup; };
   auto reset = [&] {
     while (stack_.size() > 1) stack_.pop_back();
     loadDemoData();
@@ -1009,16 +1009,6 @@ bool App::shootAll() {
          if (visModes_.size() > 4) settings.set("visualization", visModes_[4]);
          push(makeMainMenu());
        }},
-      {"visualizer-plugin-options", [&] {  // every option of the first plugin set to its last value
-         reset();
-         vis.left = 221; vis.right = 170;
-         if (visModes_.size() > 4) {
-           settings.set("visualization", visModes_[4]);
-           if (VisPlugin* p = visPlugin(visModes_[4]))
-             for (int i = 0; i < p->optionCount(); i++) settings.set("visualizer_" + p->option(i).key, p->option(i).values.back());
-           push(makeVisualizer());
-         }
-       }},
       {"now-playing-plugin-pastel", [&] {
          reset();
          vis.left = 221; vis.right = 170;
@@ -1033,6 +1023,17 @@ bool App::shootAll() {
       {"folders", [&] { reset(); push(makeFolders("/roms/music")); }},
       {"library", [&] { reset(); push(makeLibraryRoot()); }},
   };
+  // one full-screen shot per value of the first option of the first plugin (e.g. every cassette type), others at their default
+  if (visModes_.size() > 4)
+    if (VisPlugin* p = visPlugin(visModes_[4]); p && p->optionCount() > 0)
+      for (const std::string& v : p->option(0).values)
+        shots.push_back({"visualizer-plugin-" + p->option(0).key + "-" + v, [&, p, v] {
+          reset();
+          vis.left = 221; vis.right = 170;
+          settings.set("visualization", p->name());
+          settings.set("visualizer_" + p->option(0).key, v);
+          push(makeVisualizer());
+        }});
   std::vector<uint8_t> px((size_t)gfx.W * gfx.H * 4);
   int n = 0;
   for (auto& s : shots) {
@@ -1042,7 +1043,7 @@ bool App::shootAll() {
     }
     SDL_RenderReadPixels(ren_, nullptr, SDL_PIXELFORMAT_ABGR8888, px.data(), gfx.W * 4);
     char name[600];
-    snprintf(name, sizeof(name), "%s/%02d-%s-%dx%d.png", shotDir_.c_str(), ++n, s.name, gfx.W, gfx.H);
+    snprintf(name, sizeof(name), "%s/%02d-%s-%dx%d.png", shotDir_.c_str(), ++n, s.name.c_str(), gfx.W, gfx.H);
     if (!savePng(name, px.data(), gfx.W, gfx.H)) {
       logf("cannot write %s", name);
       return false;

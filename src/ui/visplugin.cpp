@@ -44,7 +44,7 @@ std::vector<std::string> findVisPlugins(const std::vector<std::string>& roots) {
       std::string n = e->d_name;
       if (n == "." || n == "..") continue;
       struct stat st;
-      if (stat((root + "/" + n + "/visualizer.ini").c_str(), &st) == 0) names.push_back(n);
+      if (stat((root + "/" + n + "/plugin.lua").c_str(), &st) == 0) names.push_back(n);
     }
     closedir(d);
     std::sort(names.begin(), names.end());
@@ -64,16 +64,6 @@ struct LuaApi {
   static SDL_Rect rect(lua_State* L, int i) {
     return SDL_Rect{(int)luaL_checkinteger(L, i), (int)luaL_checkinteger(L, i + 1), (int)luaL_checkinteger(L, i + 2),
                     (int)luaL_checkinteger(L, i + 3)};
-  }
-
-  // dav.ini(key [, default]) -> string or default (nil when neither exists)
-  static int ini(lua_State* L) {
-    VisPlugin* p = self(L);
-    const std::string k = luaL_checkstring(L, 1);
-    if (p->ini_.has(k)) lua_pushstring(L, p->ini_.get(k).c_str());
-    else if (lua_gettop(L) >= 2) lua_pushvalue(L, 2);
-    else lua_pushnil(L);
-    return 1;
   }
 
   static int log(lua_State* L) {
@@ -380,11 +370,9 @@ void VisPlugin::fail(const char* what) {
 }
 
 bool VisPlugin::open(const std::string& dir) {
-  if (!ini_.load(dir + "/visualizer.ini")) return false;
   dir_ = dir;
-  name_ = ini_.get("name");
-  const std::string script = ini_.get("script", "plugin.lua");
-  if (name_.empty() || !safePath(script)) return false;
+  name_ = dir.substr(dir.find_last_of('/') + 1);  // until the script says its name: the folder name, for the log
+  const std::string script = "plugin.lua";
   FILE* f = fopen((dir + "/" + script).c_str(), "rb");
   if (!f) { logf("visualizer %s: no script %s", name_.c_str(), script.c_str()); return false; }
   std::string code;
@@ -413,7 +401,7 @@ bool VisPlugin::open(const std::string& dir) {
   lua_setfield(L_, -3, "unpack");
   lua_pop(L_, 1);
   lua_newtable(L_);  // dav
-  static const luaL_Reg api[] = {{"ini", LuaApi::ini}, {"log", LuaApi::log}, {"image", LuaApi::image}, {"draw", LuaApi::draw},
+  static const luaL_Reg api[] = {{"log", LuaApi::log}, {"image", LuaApi::image}, {"draw", LuaApi::draw},
                                  {"animation", LuaApi::animation}, {"animation_draw", LuaApi::animationDraw}, {"fill", LuaApi::fill},
                                  {"rrect", LuaApi::rrect}, {"clip", LuaApi::clip}, {"unclip", LuaApi::unclip}, {"glow", LuaApi::glow},
                                  {"font", LuaApi::font}, {"text_size", LuaApi::textSize}, {"has_glyphs", LuaApi::hasGlyphs},
@@ -433,6 +421,10 @@ bool VisPlugin::open(const std::string& dir) {
   lua_settop(L_, 0);
 
   lua_getfield(L_, LUA_REGISTRYINDEX, "dav.plugin");
+  lua_getfield(L_, -1, "name");
+  if (lua_isstring(L_, -1) && *lua_tostring(L_, -1)) name_ = lua_tostring(L_, -1);
+  else { lua_pushstring(L_, "the script's table has no name"); fail("bad script"); return false; }
+  lua_pop(L_, 1);
   lua_getfield(L_, -1, "draw");
   const bool hasDraw = lua_isfunction(L_, -1);
   lua_pop(L_, 1);

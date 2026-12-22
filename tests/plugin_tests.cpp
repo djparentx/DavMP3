@@ -26,7 +26,6 @@ static int g_fail = 0, g_checks = 0;
 static std::string mk(const fs::path& root, const std::string& name, const std::string& lua) {
   fs::path d = root / name;
   fs::create_directories(d);
-  std::ofstream(d / "visualizer.ini") << "name=" << name << "\nscript=plugin.lua\nflag=yes\n";
   std::ofstream(d / "plugin.lua") << lua;
   return d.string();
 }
@@ -42,7 +41,7 @@ int main() {
   fs::remove_all(root);
 
   const std::string good = R"(
-    local P = { options = { { key = "mode", title = "Mode", icon = "list", values = { "A", "B" } }, { key = "solo", title = "Solo", values = { "x" } } },
+    local P = { name = 'good', options = { { key = "mode", title = "Mode", icon = "list", values = { "A", "B" } }, { key = "solo", title = "Solo", values = { "x" } } },
                 buttons = { "prev", "play" }, default_focus = 2 }
     local seen
     function P.draw(ctx)
@@ -50,7 +49,7 @@ int main() {
       dav.fill(ctx.x, ctx.y, ctx.w, ctx.h, 10, 20, 30)
       dav.rrect(1, 1, 20, 20, 4, 255, 0, 0, 128)
       dav.glow(1, 0, 0, 30, 30, 255, 255, 255, 100)
-      assert(dav.ini("flag") == "yes" and dav.ini("none", "dflt") == "dflt" and dav.ini("none") == nil)
+      assert(dav.ini == nil and io == nil)           -- no file access, no ini API
       assert(dav.image("missing.png") == nil)        -- a missing file is nil, not an error
       assert(dav.image("../escape.png") == nil)      -- no way out of the plugin folder
       assert(ctx.options.mode == "B" and ctx.options.solo == nil)
@@ -58,18 +57,18 @@ int main() {
     end
     function P.draw_bar(ctx) return ctx.left == 7 end
     return P)";
-  const std::string loops = "local P = {} function P.draw() while true do end end return P";
-  const std::string topLoop = "while true do end return {}";
+  const std::string loops = "local P = {name='x'} function P.draw() while true do end end return P";
+  const std::string topLoop = "while true do end return {name='x'}";
   const std::string bad[] = {
-      "local P = {} function P.draw() io.open('/etc/passwd') end return P",             // no io
-      "local P = {} function P.draw() os.execute('true') end return P",                // no os
-      "local P = {} function P.draw() load('return 1')() end return P",                // no load
-      "local P = {} function P.draw() dofile('x') end return P",                       // no dofile
-      "local P = {} function P.draw() require('os') end return P",                     // no require
-      "local P = {} function P.draw() debug.getinfo(1) end return P",                  // no debug
-      "local P = {} function P.draw() local s = string.rep('x', 1e9) end return P",    // memory limit
-      "local P = {} function P.draw() error('boom') end return P",                     // script error
-      "local P = {} function P.draw() dav.fill('a') end return P",                     // bad argument
+      "local P = {name='x'} function P.draw() io.open('/etc/passwd') end return P",             // no io
+      "local P = {name='x'} function P.draw() os.execute('true') end return P",                // no os
+      "local P = {name='x'} function P.draw() load('return 1')() end return P",                // no load
+      "local P = {name='x'} function P.draw() dofile('x') end return P",                       // no dofile
+      "local P = {name='x'} function P.draw() require('os') end return P",                     // no require
+      "local P = {name='x'} function P.draw() debug.getinfo(1) end return P",                  // no debug
+      "local P = {name='x'} function P.draw() local s = string.rep('x', 1e9) end return P",    // memory limit
+      "local P = {name='x'} function P.draw() error('boom') end return P",                     // script error
+      "local P = {name='x'} function P.draw() dav.fill('a') end return P",                     // bad argument
       loops,                                                                           // instruction limit
   };
 
@@ -101,7 +100,9 @@ int main() {
     VisPlugin c;
     CHECK(!c.open(mk(root, "syntax", "this is not lua")));
     VisPlugin d;
-    CHECK(!d.open(mk(root, "nodraw", "return {}")));
+    CHECK(!d.open(mk(root, "nodraw", "return {name='x'}")));
+    VisPlugin n;
+    CHECK(!n.open(mk(root, "noname", "return {draw=function() end}")));
     VisPlugin e;
     CHECK(!e.open((root / "nothing").string()));
   }

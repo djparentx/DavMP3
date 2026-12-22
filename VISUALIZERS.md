@@ -5,19 +5,17 @@ DavMP3 only hosts it: the plugin's Lua script does all the drawing. The Main Men
 
 ```
 visualizers/MyPlugin/
-  visualizer.ini    name=My Plugin      (required)
-                    script=plugin.lua   (default plugin.lua; source or compiled Lua 5.4)
-                    ...any other keys your script reads with dav.ini()
-  plugin.lua
-  images, fonts...
+  plugin.lua        required: the whole plugin (Lua 5.4 source)
+  images, fonts...  whatever plugin.lua loads, relative to this folder
 ```
 
 ## The script
 
-It runs once when DavMP3 starts (top level: read the ini, build tables; no drawing yet) and must return a table:
+It runs once when DavMP3 starts (top level: build tables; no drawing yet) and must return a table:
 
 | Field | |
 |---|---|
+| `name` | required. The name shown in the Visualization list. |
 | `draw(ctx)` | required. Draws the full screen. |
 | `draw_bar(ctx)` | optional. Draws the small version in the Now Playing box; return `true` when it drew. |
 | `options` | optional. Menu rows under Visualization: `{ {key="type", title="Cassette Type", icon="disc", values={"A","B"}}, ... }`. `icon` is `disc`, `list`, `note` or `bars`. The choice is saved as `visualizer_<key>` in settings.ini. |
@@ -33,7 +31,6 @@ Coordinates are screen pixels; colours are 0-255.
 
 | | |
 |---|---|
-| `dav.ini(key [, default])` | value from visualizer.ini, or the default / nil |
 | `dav.log(text)` | writes to the log |
 | `dav.image(file)` -> `id, w, h` | loads once (nil if missing). Paths are relative to the plugin folder; no `..` |
 | `dav.draw(id, x, y, w, h [, alpha, r, g, b, add])` | draws an image (colour tint; `add` = additive light) |
