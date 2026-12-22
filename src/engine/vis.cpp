@@ -1,6 +1,7 @@
 #include "engine/vis.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <complex>
 
@@ -44,7 +45,15 @@ static void fft(std::vector<std::complex<float>>& a) {
 }
 
 VisTap::Frame VisTap::snapshot() {
+  return snapshot(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+}
+
+VisTap::Frame VisTap::snapshot(int64_t nowMs) {
   Frame f;
+  // Bars fall by the clock, not by the number of polls: a bar keeps 70% of its height per 33 ms, however often it is asked.
+  const float dtMs = lastMs_ ? (float)std::max<int64_t>(1, std::min<int64_t>(500, nowMs - lastMs_)) : 33.f;
+  lastMs_ = nowMs;
+  const float keep = std::pow(0.70f, dtMs / 33.f);
   uint32_t end = pos_.load(std::memory_order_acquire);
   std::vector<std::complex<float>> a(kVisFft);
   float pl = 0, pr = 0;
@@ -80,8 +89,8 @@ VisTap::Frame VisTap::snapshot() {
     for (int i = i0; i < i1 && i < n / 2; i++) m = std::max(m, std::abs(sp[(size_t)i]));
     float db = 20.f * std::log10(m / (n / 4.f) + 1e-6f);  // 0 dB = full scale sine
     float v = std::max(0.f, std::min(1.f, (db + 70.f) / 70.f));
-    // fast attack, quick release
-    smooth_[(size_t)b] = v > smooth_[(size_t)b] ? v : smooth_[(size_t)b] * 0.70f + v * 0.30f;
+    // fast attack, release timed by the clock
+    smooth_[(size_t)b] = v > smooth_[(size_t)b] ? v : smooth_[(size_t)b] * keep + v * (1.f - keep);
     f.bars[(size_t)b] = (uint8_t)(smooth_[(size_t)b] * 255.f);
   }
   f.left = (uint8_t)(std::min(1.f, pl) * 255.f);

@@ -925,11 +925,21 @@ std::string Engine::handle(const std::string& line) {
   if (cmd == "VIS") {
     auto t0 = std::chrono::steady_clock::now();
     auto f = vis_.snapshot();
-    {  // diagnostics: worst and average snapshot time (4096-point FFT), logged every 300 calls
-      static int n = 0; static int64_t sum = 0, worst = 0;
+    {  // diagnostics, logged every 300 calls: snapshot time (4096-point FFT) and the gap between polls from the UI
+      static int n = 0; static int64_t sum = 0, worst = 0, gapSum = 0, gapWorst = 0;
+      static std::chrono::steady_clock::time_point lastPoll{};
       int64_t dt = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0).count();
       sum += dt; worst = std::max(worst, dt);
-      if (++n == 300) { logf("vis snapshot: avg %.0f us, worst %lld us over 300 calls", (double)sum / n, (long long)worst); n = 0; sum = 0; worst = 0; }
+      if (lastPoll.time_since_epoch().count()) {
+        int64_t gap = std::chrono::duration_cast<std::chrono::microseconds>(t0 - lastPoll).count();
+        gapSum += gap; gapWorst = std::max(gapWorst, gap);
+      }
+      lastPoll = t0;
+      if (++n == 300) {
+        logf("vis snapshot: avg %.0f us, worst %lld us over 300 calls; poll gap avg %.1f ms, worst %.1f ms", (double)sum / n, (long long)worst,
+             (double)gapSum / (n - 1) / 1000.0, (double)gapWorst / 1000.0);
+        n = 0; sum = 0; worst = 0; gapSum = 0; gapWorst = 0;
+      }
     }
     static const char* hex = "0123456789abcdef";
     std::string bars, scope;
