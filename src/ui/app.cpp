@@ -354,8 +354,9 @@ void App::handleInput(const InputEvent& e) {
     return;
   }
   if (e.a == Act::StickSeek) {  // left stick left/right
-    const int first = top() ? top()->seekStepMs(*this) : 5000;  // 5 s on the D-pad; 1 s on a visualizer plugin's screen
-    int64_t step = e.repeats == 0 ? first : std::min<int64_t>(60000, (first > 3000 ? first - 2000 : first) + (int64_t)e.repeats * 1500);  // held: speeds up
+    const Screen::SeekCfg sc = top() ? top()->seekCfg(*this) : Screen::SeekCfg{};  // 5 s steps by default; a visualizer plugin sets its own
+    const int first = sc.stepMs;
+    int64_t step = e.repeats == 0 ? first : std::min<int64_t>(sc.maxMs, (first > 3000 ? first - 2000 : first) + (int64_t)e.repeats * sc.rampMs);  // held: speeds up
     cmd("SEEKREL\t" + std::to_string(e.dir * step));
     poll(true);
     return;
@@ -395,6 +396,11 @@ int App::run() {
       if (ev.type == SDL_QUIT) quit_ = true;
       else if (ev.type == SDL_JOYDEVICEADDED) SDL_JoystickOpen(ev.jdevice.which);
       else controls.translate(ev, in);
+    }
+    {
+      Screen::SeekCfg sc = top() ? top()->seekCfg(*this) : Screen::SeekCfg{};
+      controls.seekDelayMs = sc.delayMs;
+      controls.seekRateMs = sc.rateMs;
     }
     controls.tick(nowMs(), in);
     if (touched || !in.empty()) noteInput();

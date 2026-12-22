@@ -21,6 +21,7 @@ It runs once when DavMP3 starts (top level: build tables; no drawing yet) and mu
 | `draw_bar(ctx)` | optional. Draws the small version in the Now Playing box; return `true` when it drew. |
 | `options` | optional. Menu rows under Visualization: `{ {key="type", title="Cassette Type", icon="disc", values={"A","B"}}, ... }`. `icon` is `disc`, `list`, `note` or `bars`. The choice is saved as `visualizer_<key>` in settings.ini. |
 | `buttons`, `default_focus` | optional. Button actions of the full screen (`prev`, `play`, `pause`, `next`): Left/Right move the focus (1-based), A presses it. The script draws the highlight. |
+| `seek_step_ms`, `seek_ramp_ms`, `seek_max_ms`, `seek_delay_ms`, `seek_rate_ms` | optional numbers for left-stick seeking on the full screen. First step (default 1000 ms, 100 to 60000), extra ms added per held repeat (1500, 0 to 20000), largest step (60000, up to 600000), hold time before repeating starts (380 ms, 0 to 5000) and time between repeats (80 ms, 20 to 2000). Out-of-range values are clamped. |
 
 `ctx`: `x y w h` (area to draw in), `artist title source` (source = playlist or folder the queue came from, may be empty),
 `spin` (1 playing, 0 still, negative = reverse while seeking), `playing`, `left right` (output levels 0-255), `focus` (1-based or nil),

@@ -35,6 +35,10 @@ class VisPlugin {
   // Buttons of the full screen (script: P.buttons = {"prev","play","pause","next"}, P.default_focus).
   int buttonCount() const { return (int)buttons_.size(); }
   int defaultFocus() const { return defFocus_; }
+
+  // Stick seek on the full screen (script: P.seek_step_ms, seek_ramp_ms, seek_max_ms, seek_delay_ms, seek_rate_ms).
+  struct Seek { int stepMs = 1000, rampMs = 1500, maxMs = 60000, delayMs = 380, rateMs = 80; };
+  const Seek& seek() const { return seek_; }
   const std::string& action(int i) const { return buttons_[(size_t)i]; }
 
   // What the player knows about the track; the script builds its label from it.
@@ -66,6 +70,7 @@ class VisPlugin {
   std::map<std::string, std::string> optVal_;
   std::vector<std::string> buttons_;
   int defFocus_ = 0;
+  Seek seek_;
   Track track_;
   float spin_ = 1.f;
   bool playing_ = false;

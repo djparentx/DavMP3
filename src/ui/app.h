@@ -39,6 +39,7 @@ class Controls {
   void chordUsed() { r3Used_ = true; }  // Power was pressed while R3 was held: that was the chord, not a mute
   bool fnHeld() const { return fn_; }  // Fn or R3: the hotkey chord used with Power
   bool locked = false;                 // screen off: ignore every button
+  int seekDelayMs = 380, seekRateMs = 80;  // left-stick seek: hold delay and repeat interval (the screen on top sets them)
   int seekDir() const { return sseek_.dir; }          // left stick held: -1 left, +1 right, 0 centred
   int64_t seekSince() const { return sseek_.since; }  // when it was pushed
 
@@ -54,7 +55,7 @@ class Controls {
   int axLX_ = 0, axRY_ = 3;               // SDL axis numbers (override in controls.cfg: axis_lx, axis_ry)
   struct Stick { int dir = 0, rep = 0; int64_t since = 0, last = 0; } svol_, sseek_;  // tap, then repeat like the D-pad
   void stickStep(Stick& s, int dir, Act act, int64_t now, std::vector<InputEvent>& out);
-  void stickTick(Stick& s, Act act, int64_t now, std::vector<InputEvent>& out);
+  void stickTick(Stick& s, Act act, int64_t now, std::vector<InputEvent>& out, int delayMs = 380, int rateMs = 80);
   int64_t heldSince_ = 0, lastRepeat_ = 0;
   int repeatCount_ = 0;
   Act fromName(const std::string& n) const;
@@ -96,7 +97,9 @@ class Screen {
   virtual bool overlay() const { return false; }
   virtual bool wantsVis() const { return false; }
   virtual const char* themeKey() const { return ""; }  // theme.ini view name ("" = main interface)
-  virtual int seekStepMs(App& a) const { return 5000; }  // first step of a stick seek (left stick left/right)
+  // Left-stick seek: first step, extra ms per held repeat, cap, hold delay before repeating, repeat interval (all ms)
+  struct SeekCfg { int stepMs = 5000, rampMs = 1500, maxMs = 60000, delayMs = 380, rateMs = 80; };
+  virtual SeekCfg seekCfg(App& a) const { return {}; }
 };
 
 struct Options {

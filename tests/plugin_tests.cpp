@@ -81,6 +81,14 @@ int main() {
   CHECK(p.optionCount() == 1);  // an option with one value is no choice
   CHECK(p.option(0).key == "mode" && p.option(0).title == "Mode" && p.option(0).icon == "list" && p.option(0).values.size() == 2);
   CHECK(p.buttonCount() == 2 && p.action(1) == "play" && p.defaultFocus() == 1);
+  CHECK(p.seek().stepMs == 1000 && p.seek().rampMs == 1500 && p.seek().maxMs == 60000 && p.seek().delayMs == 380 && p.seek().rateMs == 80);  // defaults
+  {  // seek_* keys are read, and clamped
+    VisPlugin sk, wild;
+    CHECK(sk.open(mk(root, "seek", "return {name='s', draw=function() end, seek_step_ms=2500, seek_ramp_ms=700, seek_max_ms=9000, seek_delay_ms=200, seek_rate_ms=50}")));
+    CHECK(sk.seek().stepMs == 2500 && sk.seek().rampMs == 700 && sk.seek().maxMs == 9000 && sk.seek().delayMs == 200 && sk.seek().rateMs == 50);
+    CHECK(wild.open(mk(root, "seekwild", "return {name='w', draw=function() end, seek_step_ms=1, seek_ramp_ms=-5, seek_max_ms=3, seek_delay_ms=99999, seek_rate_ms=0}")));
+    CHECK(wild.seek().stepMs == 100 && wild.seek().rampMs == 0 && wild.seek().maxMs == 100 && wild.seek().delayMs == 5000 && wild.seek().rateMs == 20);
+  }
   p.setOption("mode", "B");
   p.opened();
   CHECK(p.ok());

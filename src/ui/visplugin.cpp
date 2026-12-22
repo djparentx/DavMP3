@@ -467,7 +467,19 @@ bool VisPlugin::open(const std::string& dir) {
   lua_pop(L_, 1);
   lua_getfield(L_, -1, "default_focus");
   defFocus_ = lua_isinteger(L_, -1) ? (int)lua_tointeger(L_, -1) - 1 : 0;  // 1-based in the script
-  lua_pop(L_, 2);
+  lua_pop(L_, 1);
+  auto num = [&](const char* key, int def, int lo, int hi) {  // optional number from the returned table, kept inside a sane range
+    lua_getfield(L_, -1, key);
+    int v = lua_isnumber(L_, -1) ? (int)lua_tonumber(L_, -1) : def;
+    lua_pop(L_, 1);
+    return std::max(lo, std::min(hi, v));
+  };
+  seek_.stepMs = num("seek_step_ms", 1000, 100, 60000);
+  seek_.rampMs = num("seek_ramp_ms", 1500, 0, 20000);
+  seek_.maxMs = std::max(seek_.stepMs, num("seek_max_ms", 60000, 100, 600000));
+  seek_.delayMs = num("seek_delay_ms", 380, 0, 5000);
+  seek_.rateMs = num("seek_rate_ms", 80, 20, 2000);
+  lua_pop(L_, 1);  // the returned table
   if (!buttons_.empty()) defFocus_ = std::max(0, std::min(defFocus_, (int)buttons_.size() - 1));
   return true;
 }
