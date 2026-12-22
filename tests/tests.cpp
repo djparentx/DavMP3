@@ -3,6 +3,7 @@
 #include <map>
 #include <linux/input.h>
 #include "engine/avrcp.h"
+#include "engine/vis.h"
 #include "common/esinput.h"
 #include "common/i18n.h"
 #include <sys/stat.h>
@@ -515,7 +516,32 @@ static void testI18n() {
   setLanguage("en", assets);
 }
 
+// Spectrum bars fall by the clock: two polls 33 ms apart end where one poll 66 ms later does, and a slow poll rate falls no slower.
+static void testVisFall() {
+  auto load = [](VisTap& v, float amp) {
+    std::vector<float> blk(kVisFft * 2);
+    for (int i = 0; i < kVisFft; i++) blk[(size_t)i * 2] = blk[(size_t)i * 2 + 1] = amp * (float)std::sin(2.0 * M_PI * 1000.0 * i / 44100.0);
+    v.push(blk.data(), kVisFft);
+  };
+  VisTap a, b;
+  load(a, 0.5f); load(b, 0.5f);
+  auto a0 = a.snapshot(1000), b0 = b.snapshot(1000);
+  int peak = 0, peakIdx = 0;
+  for (int i = 0; i < kVisBars; i++) if (a0.bars[(size_t)i] > peak) { peak = a0.bars[(size_t)i]; peakIdx = i; }
+  CHECK(peak > 100);
+  CHECK(a0.bars == b0.bars);
+  load(a, 0.f); load(b, 0.f);  // silence
+  a.snapshot(1033);
+  auto a2 = a.snapshot(1066);
+  auto b2 = b.snapshot(1066);
+  const int d = std::abs((int)a2.bars[(size_t)peakIdx] - (int)b2.bars[(size_t)peakIdx]);
+  CHECK(d <= 2);                                      // same fall, however many polls
+  CHECK(a2.bars[(size_t)peakIdx] < peak * 0.55);      // 0.7 ^ 2 = 0.49 of the height after 66 ms
+  CHECK(a2.bars[(size_t)peakIdx] > peak * 0.40);
+}
+
 int main() {
+  testVisFall();
   testEq();
   testLimiter();
   testPlaylist();

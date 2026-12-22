@@ -21,13 +21,15 @@ class VisTap {
     uint8_t left = 0, right = 0;
     std::array<int8_t, 64> scope{};  // oscilloscope, -127..127
   };
-  Frame snapshot();
+  Frame snapshot();                // bar release is timed by the clock: 30% of a bar's height per 33 ms
+  Frame snapshot(int64_t nowMs);   // same, with the time given (for tests)
 
  private:
   std::array<float, kVisFft> ring_{};
   std::array<float, kVisFft> ringL_{}, ringR_{};
   std::atomic<uint32_t> pos_{0};
   std::array<float, kVisBars> smooth_{};
+  int64_t lastMs_ = 0;  // time of the previous snapshot
 };
 
 }  // namespace dav
