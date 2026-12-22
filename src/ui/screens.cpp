@@ -850,7 +850,13 @@ class Visualizer : public Screen {
  public:
   const char* themeKey() const override { return "visualizer"; }
   bool wantsVis() const override { return true; }
-  int seekStepMs(App& a) const override { return a.visPlugin(a.visMode()) ? 1000 : 5000; }  // finer seek on a plugin's screen
+  SeekCfg seekCfg(App& a) const override {  // a plugin's screen seeks as the plugin says (plugin.lua seek_* keys)
+    if (VisPlugin* p = a.visPlugin(a.visMode())) {
+      const VisPlugin::Seek& s = p->seek();
+      return {s.stepMs, s.rampMs, s.maxMs, s.delayMs, s.rateMs};
+    }
+    return {};
+  }
   int focus = -1;  // plugin button with the highlight
   VisPlugin* shown_ = nullptr;  // the plugin whose full screen is up; a change of plugin (or the screen opening) calls its on_open()
   void draw(App& a) override {

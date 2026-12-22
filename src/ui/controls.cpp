@@ -117,8 +117,8 @@ void Controls::stickStep(Stick& s, int dir, Act act, int64_t now, std::vector<In
   }
 }
 
-void Controls::stickTick(Stick& s, Act act, int64_t now, std::vector<InputEvent>& out) {
-  if (!s.dir || now - s.since <= 380 || now - s.last < 80) return;
+void Controls::stickTick(Stick& s, Act act, int64_t now, std::vector<InputEvent>& out, int delayMs, int rateMs) {
+  if (!s.dir || now - s.since <= delayMs || now - s.last < rateMs) return;
   s.last = now;
   InputEvent ev{act, ++s.rep};
   ev.dir = s.dir;
@@ -128,7 +128,7 @@ void Controls::stickTick(Stick& s, Act act, int64_t now, std::vector<InputEvent>
 void Controls::tick(int64_t now, std::vector<InputEvent>& out) {
   if (locked) svol_.dir = sseek_.dir = 0;
   stickTick(svol_, Act::StickVol, now, out);
-  stickTick(sseek_, Act::StickSeek, now, out);
+  stickTick(sseek_, Act::StickSeek, now, out, seekDelayMs, seekRateMs);
   if (held_ == Act::None) return;
   if (now - heldSince_ > 380 && now - lastRepeat_ >= 80) {
     lastRepeat_ = now;
