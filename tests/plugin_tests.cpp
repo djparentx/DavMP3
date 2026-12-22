@@ -43,13 +43,16 @@ int main() {
   const std::string good = R"(
     local P = { name = 'good', options = { { key = "mode", title = "Mode", icon = "list", values = { "A", "B" } }, { key = "solo", title = "Solo", values = { "x" } } },
                 buttons = { "prev", "play" }, default_focus = 2 }
-    local seen
+    local seen, opened
+    function P.on_open(o) opened = o.mode end
     function P.draw(ctx)
       seen = ctx
       dav.fill(ctx.x, ctx.y, ctx.w, ctx.h, 10, 20, 30)
       dav.rrect(1, 1, 20, 20, 4, 255, 0, 0, 128)
       dav.glow(1, 0, 0, 30, 30, 255, 255, 255, 100)
       assert(dav.ini == nil and io == nil)           -- no file access, no ini API
+      assert(dav.exists('plugin.lua') and not dav.exists('nope.ttf') and not dav.exists('../x') and not dav.exists('/etc/passwd'))
+      assert(opened == 'B')                          -- on_open got the chosen options before the first draw
       assert(dav.image("missing.png") == nil)        -- a missing file is nil, not an error
       assert(dav.image("../escape.png") == nil)      -- no way out of the plugin folder
       assert(ctx.options.mode == "B" and ctx.options.solo == nil)
@@ -79,6 +82,8 @@ int main() {
   CHECK(p.option(0).key == "mode" && p.option(0).title == "Mode" && p.option(0).icon == "list" && p.option(0).values.size() == 2);
   CHECK(p.buttonCount() == 2 && p.action(1) == "play" && p.defaultFocus() == 1);
   p.setOption("mode", "B");
+  p.opened();
+  CHECK(p.ok());
   p.draw(g, {0, 0, 640, 480}, {"Art", "Ttl", "Src"}, 1.f, true, 10, 20, 1, 1000);
   CHECK(p.ok());
   CHECK(p.drawBar(g, {0, 0, 100, 20}, 7, 0, 1000));

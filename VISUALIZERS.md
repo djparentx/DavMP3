@@ -17,6 +17,7 @@ It runs once when DavMP3 starts (top level: build tables; no drawing yet) and mu
 |---|---|
 | `name` | required. The name shown in the Visualization list. |
 | `draw(ctx)` | required. Draws the full screen. |
+| `on_open(options)` | optional. Called each time the full screen is opened (or switched to), before the first `draw`, with the chosen value of each option. Good for picking a random look. |
 | `draw_bar(ctx)` | optional. Draws the small version in the Now Playing box; return `true` when it drew. |
 | `options` | optional. Menu rows under Visualization: `{ {key="type", title="Cassette Type", icon="disc", values={"A","B"}}, ... }`. `icon` is `disc`, `list`, `note` or `bars`. The choice is saved as `visualizer_<key>` in settings.ini. |
 | `buttons`, `default_focus` | optional. Button actions of the full screen (`prev`, `play`, `pause`, `next`): Left/Right move the focus (1-based), A presses it. The script draws the highlight. |
@@ -32,6 +33,7 @@ Coordinates are screen pixels; colours are 0-255.
 | | |
 |---|---|
 | `dav.log(text)` | writes to the log |
+| `dav.exists(file)` | true when the file exists in the plugin folder (to find optional files, e.g. `font1.ttf` or `font1.otf`) |
 | `dav.image(file)` -> `id, w, h` | loads once (nil if missing). Paths are relative to the plugin folder; no `..` |
 | `dav.draw(id, x, y, w, h [, alpha, r, g, b, add])` | draws an image (colour tint; `add` = additive light) |
 | `dav.animation(file)` -> `id, w, h, total_ms` | animated GIF, decoded once |
