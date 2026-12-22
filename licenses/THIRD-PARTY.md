@@ -10,6 +10,7 @@ parts below are not covered by that license and keep their own.
 | SDL2_ttf 2.22 | Used from the system; shipped in `davmp3/lib/` in the compatibility build | zlib | `Zlib.txt` |
 | FreeType | Built into the SDL2_ttf shipped in the compatibility build | FreeType License (FTL) | `FTL.txt` |
 | SQLite | Used from the system; built into the compatibility build | Public domain | none needed |
+| Lua 5.4 | `third_party/lua/`, built into `davmp3` (runs visualizer plugin scripts) | MIT | `Lua-MIT.txt` |
 | Pixel Operator fonts | `assets/fonts/` | CC0 1.0 | `CC0-1.0.txt` and `assets/fonts/LICENSE-PixelOperator-CC0.txt` |
 | M PLUS Rounded 1c, Noto Sans CJK subsets | `assets/fonts/` | SIL OFL 1.1 | `assets/fonts/OFL-1.1.txt` |
 

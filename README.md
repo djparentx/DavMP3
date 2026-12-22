@@ -177,6 +177,8 @@ Choose 15, 30, 45, 60, 90 or 120 minutes, End of current track, or Custom durati
 
 Pick a theme in Menu > Settings > Theme. Default, Dark and Light are built in. DavAMP (WinAMP style) and DavTunes (light and glossy) ship in the `themes` folder next to `davmp3/`. Your own themes are folders in `/roms/music/themes/` (or the `themes_dir` set in `settings.ini`), each with a `theme.ini`. Anything a theme leaves out falls back to Default. See [THEMING.md](THEMING.md) for the format: colours, fonts, pictures, layout, the button row and the help bar.
 
+Visualizer plugins are folders in `visualizers/` next to `davmp3/` (or `<music folder>/visualizers`); a Lua script in each does the drawing. None ship with the player. See [VISUALIZERS.md](VISUALIZERS.md).
+
 Long lists (Library, Folders, Settings, Playlist and the queue on Now Playing) show a scrollbar on the right. Its pill follows the cursor row. Nothing is drawn when the whole list fits.
 
 ### Settings (Menu > Settings)

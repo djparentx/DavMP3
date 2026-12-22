@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(DavMP3 VERSION 1.1.1 LANGUAGES CXX)  # the only place the version is set (shown in Settings > About)
+project(DavMP3 VERSION 1.1.1 LANGUAGES C CXX)  # the only place the version is set (shown in Settings > About)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -18,6 +18,14 @@ pkg_check_modules(SQLITE REQUIRED IMPORTED_TARGET sqlite3)
 pkg_check_modules(ALSA REQUIRED IMPORTED_TARGET alsa)
 find_package(ZLIB REQUIRED)
 find_package(Threads REQUIRED)
+
+# ---- Lua 5.4 (vendored, MIT): runs the visualizer plugins' scripts; no io/os/debug libraries are built in ---
+file(GLOB LUA_SRC third_party/lua/*.c)
+add_library(lua54 STATIC ${LUA_SRC})
+set_target_properties(lua54 PROPERTIES C_STANDARD 99 C_EXTENSIONS OFF)
+target_compile_options(lua54 PRIVATE -w)
+target_include_directories(lua54 PUBLIC third_party/lua)
+target_link_libraries(lua54 PUBLIC m)
 
 # ---- shared pieces -------------------------------------------------------
 add_library(davcommon STATIC
@@ -62,7 +70,7 @@ add_executable(davmp3
   src/ui/power.cpp
   src/ui/visplugin.cpp
   src/ui/dialogs.cpp)
-target_link_libraries(davmp3 PRIVATE davcore PkgConfig::SDL2 PkgConfig::SDL2TTF PkgConfig::SDL2IMG ZLIB::ZLIB)
+target_link_libraries(davmp3 PRIVATE davcore PkgConfig::SDL2 PkgConfig::SDL2TTF PkgConfig::SDL2IMG ZLIB::ZLIB lua54)
 target_compile_definitions(davmp3 PRIVATE DAVMP3_VERSION="${PROJECT_VERSION}")
 
 # ---- tools ---------------------------------------------------------------
@@ -75,6 +83,10 @@ add_executable(davmp3-tests tests/tests.cpp)
 target_link_libraries(davmp3-tests PRIVATE daveng davcore)
 target_compile_definitions(davmp3-tests PRIVATE DAVMP3_SRC="${CMAKE_SOURCE_DIR}")
 add_test(NAME unit COMMAND davmp3-tests)
+add_executable(davmp3-plugin-tests tests/plugin_tests.cpp src/ui/gfx.cpp src/ui/theme.cpp src/ui/icons.cpp src/ui/visplugin.cpp)
+target_link_libraries(davmp3-plugin-tests PRIVATE davcommon PkgConfig::SDL2 PkgConfig::SDL2TTF PkgConfig::SDL2IMG lua54)
+target_compile_definitions(davmp3-plugin-tests PRIVATE DAVMP3_SRC="${CMAKE_SOURCE_DIR}")
+add_test(NAME plugins COMMAND davmp3-plugin-tests)
 
 # ---- install -------------------------------------------------------------
 install(TARGETS davmp3 davmp3d davmp3ctl RUNTIME DESTINATION .)

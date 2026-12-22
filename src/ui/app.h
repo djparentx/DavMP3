@@ -152,7 +152,8 @@ class App {
   // Visualizer plugins (visualizers/<name>/visualizer.ini): shown in the Visualization list after the built-in modes.
   const std::vector<std::string>& visModes() const { return visModes_; }
   VisPlugin* visPlugin(const std::string& name);
-  std::string pluginLabel();  // "Artist\nPlaylist or Folder"
+  VisPlugin::Track pluginTrack();
+  void syncPlugin(VisPlugin* p);
   // A plugin choice stored in settings.ini under `key`: names come from name(i), i < n; the first is the default.
   std::string visChoice(const std::string& key, int n, const std::function<std::string(int)>& name);
   void stepVisChoice(const std::string& key, int n, const std::function<std::string(int)>& name, int dir);

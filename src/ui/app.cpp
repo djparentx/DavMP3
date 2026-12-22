@@ -824,15 +824,27 @@ void App::scanVisPlugins() {
                                           exeDir() + "/../visualizers"};
   for (auto& dir : findVisPlugins(roots)) {
     auto p = std::make_unique<VisPlugin>();
-    if (!p->open(dir) || visPlugin(p->name())) continue;  // unusable, or an earlier root already has that name
+    if (!p->open(dir)) continue;
+    bool dup = false;
+    for (auto& q : visPlugins_) if (q->name() == p->name()) dup = true;
+    if (dup) continue;  // unusable, or an earlier root already has that name
     visModes_.push_back(p->name());
     visPlugins_.push_back(std::move(p));
   }
 }
 
 VisPlugin* App::visPlugin(const std::string& name) {
-  for (auto& p : visPlugins_) if (p->name() == name) return p.get();
+  for (auto& p : visPlugins_) if (p->name() == name && p->ok()) return p.get();  // a script that failed counts as absent
   return nullptr;
+}
+
+// Hands the plugin the current menu choices and the Visualizer Colour setting.
+void App::syncPlugin(VisPlugin* p) {
+  for (int i = 0; i < p->optionCount(); i++) {
+    const auto& o = p->option(i);
+    p->setOption(o.key, visChoice("visualizer_" + o.key, (int)o.values.size(), [&o](int k) { return o.values[(size_t)k]; }));
+  }
+  p->setPastel(visColor() == "Pastel");
 }
 
 float App::spinRate() {
@@ -841,8 +853,6 @@ float App::spinRate() {
   return st.state == "playing" ? 1.f : 0.f;
 }
 
-// Label for plugins: two lines. Line 1 = artist. Line 2 = the playlist or folder the queue was started from
-// (a playlist, or Play Folder); when a single track was picked there is no such source, so line 2 is the track title.
 std::string App::visChoice(const std::string& key, int n, const std::function<std::string(int)>& name) {
   const std::string cur = settings.get(key, "");
   for (int i = 0; i < n; i++) if (name(i) == cur) return cur;
@@ -858,15 +868,7 @@ void App::stepVisChoice(const std::string& key, int n, const std::function<std::
   saveSettings();
 }
 
-std::string App::pluginLabel() {
-  const std::string artist = trackArtist(), title = trackTitle();
-  VisPlugin* p = visPlugin(visMode());
-  const bool trackMode = p && p->labelModeCount() > 1 &&
-                         visChoice("visualizer_label", p->labelModeCount(), [p](int i) { return p->labelModeName(i); }) == "Track";
-  const std::string& line2 = queueSource.empty() || trackMode ? title : queueSource;  // Label: Track = always the track title
-  if (artist.empty()) return line2;
-  return line2.empty() ? artist : artist + "\n" + line2;
-}
+VisPlugin::Track App::pluginTrack() { return {trackArtist(), trackTitle(), queueSource}; }  // the plugin builds its own label
 
 std::string App::visColor() {
   std::string v = settings.get("vis_color", theme::option("info", "vis_color", "Default"));
@@ -874,8 +876,8 @@ std::string App::visColor() {
 }
 
 void App::drawVis(R b, const std::string& mode) {
-  if (VisPlugin* p = visPlugin(mode))  // a plugin's small version (Cassette: the horizontal meter); else the spectrum below
-    if (p->setPastel(visColor() == "Pastel"), p->drawBar(gfx, b, vis.left, vis.right, nowMs())) return;
+  if (VisPlugin* p = visPlugin(mode))  // a plugin's small version (draw_bar); else the spectrum below
+    if (syncPlugin(p), p->drawBar(gfx, b, vis.left, vis.right, nowMs())) return;
   if (mode == "Oscilloscope") {
     gfx.fill(b, theme::visPanel);
     gfx.fill({b.x, b.cy(), b.w, std::max(1, gfx.px(2))}, theme::visGrid);
@@ -1007,20 +1009,15 @@ bool App::shootAll() {
          if (visModes_.size() > 4) settings.set("visualization", visModes_[4]);
          push(makeMainMenu());
        }},
-      {"visualizer-plugin-b", [&] {  // cassette type B
+      {"visualizer-plugin-options", [&] {  // every option of the first plugin set to its last value
          reset();
          vis.left = 221; vis.right = 170;
-         if (visModes_.size() > 4) { settings.set("visualization", visModes_[4]); settings.set("visualizer_type", "B"); push(makeVisualizer()); }
-       }},
-      {"visualizer-plugin-c", [&] {  // cassette type C
-         reset();
-         vis.left = 221; vis.right = 170;
-         if (visModes_.size() > 4) { settings.set("visualization", visModes_[4]); settings.set("visualizer_type", "C"); push(makeVisualizer()); }
-       }},
-      {"visualizer-plugin-print", [&] {
-         reset();
-         vis.left = 221; vis.right = 170;
-         if (visModes_.size() > 4) { settings.set("visualization", visModes_[4]); settings.set("visualizer_writing", "print"); push(makeVisualizer()); }
+         if (visModes_.size() > 4) {
+           settings.set("visualization", visModes_[4]);
+           if (VisPlugin* p = visPlugin(visModes_[4]))
+             for (int i = 0; i < p->optionCount(); i++) settings.set("visualizer_" + p->option(i).key, p->option(i).values.back());
+           push(makeVisualizer());
+         }
        }},
       {"now-playing-plugin-pastel", [&] {
          reset();
