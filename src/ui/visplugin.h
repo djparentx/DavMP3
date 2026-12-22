@@ -1,4 +1,4 @@
-// Visualizer plugins: a folder under visualizers/ holding a visualizer.ini (name=, script=) and a Lua script with its images and fonts.
+// Visualizer plugins: a folder under visualizers/ holding plugin.lua and the images and fonts it uses.
 // The player is only the host: the script does all the drawing through the small `dav` API (see VISUALIZERS.md).
 // The script runs in a sandbox (base, string, table, math, utf8 only; no io/os/debug; files only from its own folder;
 // memory and instruction limits). A script that fails is logged and the plugin is skipped (the built-in spectrum shows).
@@ -20,7 +20,7 @@ namespace dav {
 class VisPlugin {
  public:
   ~VisPlugin();
-  // Reads <dir>/visualizer.ini and runs its script's top level; false = missing or unusable.
+  // Runs <dir>/plugin.lua's top level (it returns the plugin table, with its name); false = missing or unusable.
   bool open(const std::string& dir);
   bool ok() const { return L_ != nullptr && !failed_; }
   const std::string& name() const { return name_; }
@@ -58,7 +58,6 @@ class VisPlugin {
   lua_State* L_ = nullptr;
   Gfx* g_ = nullptr;  // valid only during a call into the script
   std::string dir_, name_;
-  Ini ini_;
   bool failed_ = false, pastel_ = false;
   std::vector<Option> opts_;
   std::map<std::string, std::string> optVal_;
