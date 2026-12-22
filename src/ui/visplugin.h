@@ -41,6 +41,8 @@ class VisPlugin {
   struct Track { std::string artist, title, source; };
   // The full screen drawn into `box`. spin: 1 normal, 0 still, negative = reverse; left/right: levels 0..255.
   void draw(Gfx& g, R box, const Track& t, float spin, bool playing, int left, int right, int focus, int64_t nowMs);
+  // The full screen has just been opened (or switched to): calls the script's optional on_open(options).
+  void opened();
   // The small version in `box` (main view); false = the plugin has none.
   bool drawBar(Gfx& g, R box, int left, int right, int64_t nowMs);
 
@@ -52,6 +54,7 @@ class VisPlugin {
 
   bool call(const char* fn, int nargs, int nres);  // false = error (plugin switched off)
   void pushCtx(R box, int left, int right, int64_t now);
+  void pushOptions();  // table: chosen value of each option
   void fail(const char* what);
   static bool safePath(const std::string& rel);
 

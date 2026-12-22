@@ -852,15 +852,18 @@ class Visualizer : public Screen {
   bool wantsVis() const override { return true; }
   int seekStepMs(App& a) const override { return a.visPlugin(a.visMode()) ? 1000 : 5000; }  // finer seek on a plugin's screen
   int focus = -1;  // plugin button with the highlight
+  VisPlugin* shown_ = nullptr;  // the plugin whose full screen is up; a change of plugin (or the screen opening) calls its on_open()
   void draw(App& a) override {
     Gfx& g = a.gfx;
     if (VisPlugin* p = a.visPlugin(a.visMode())) {  // plugin: it draws the whole screen
+      if (p != shown_) { shown_ = p; a.syncPlugin(p); p->opened(); }
       if (focus < 0 || focus >= p->buttonCount()) focus = p->defaultFocus();
       g.fill({0, 0, g.W, g.H}, Col{0, 0, 0});
       a.syncPlugin(p);
       p->draw(g, {0, 0, g.W, g.H}, a.pluginTrack(), a.spinRate(), a.st.state == "playing", a.vis.left, a.vis.right, focus, nowMs());
       return;
     }
+    shown_ = nullptr;
     g.fill({0, 0, g.W, g.H}, theme::visBg);
     a.drawVis({g.px(40), g.px(130), g.W - g.px(80), g.H - g.px(130) - g.px(64)}, a.visMode());
     g.text(g.fit(a.trackTitle(), Font::Pixel, g.W - g.px(80)), g.px(40), g.px(28), Font::Pixel, theme::text);

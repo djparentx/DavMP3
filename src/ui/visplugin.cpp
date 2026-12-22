@@ -71,6 +71,14 @@ struct LuaApi {
     return 0;
   }
 
+  // dav.exists(file) -> true when the file exists in the plugin folder (to find optional files, such as font1.ttf / font1.otf)
+  static int exists(lua_State* L) {
+    const std::string rel = luaL_checkstring(L, 1);
+    struct stat st;
+    lua_pushboolean(L, VisPlugin::safePath(rel) && stat((self(L)->dir_ + "/" + rel).c_str(), &st) == 0 && S_ISREG(st.st_mode));
+    return 1;
+  }
+
   // dav.image(file) -> id, w, h (nil when it cannot be loaded). Loaded once; ids stay valid.
   static int image(lua_State* L) {
     VisPlugin* p = self(L);
@@ -401,7 +409,7 @@ bool VisPlugin::open(const std::string& dir) {
   lua_setfield(L_, -3, "unpack");
   lua_pop(L_, 1);
   lua_newtable(L_);  // dav
-  static const luaL_Reg api[] = {{"log", LuaApi::log}, {"image", LuaApi::image}, {"draw", LuaApi::draw},
+  static const luaL_Reg api[] = {{"log", LuaApi::log}, {"exists", LuaApi::exists}, {"image", LuaApi::image}, {"draw", LuaApi::draw},
                                  {"animation", LuaApi::animation}, {"animation_draw", LuaApi::animationDraw}, {"fill", LuaApi::fill},
                                  {"rrect", LuaApi::rrect}, {"clip", LuaApi::clip}, {"unclip", LuaApi::unclip}, {"glow", LuaApi::glow},
                                  {"font", LuaApi::font}, {"text_size", LuaApi::textSize}, {"has_glyphs", LuaApi::hasGlyphs},
@@ -464,6 +472,18 @@ bool VisPlugin::open(const std::string& dir) {
   return true;
 }
 
+void VisPlugin::pushOptions() {
+  lua_State* L = L_;
+  lua_createtable(L, 0, (int)opts_.size());
+  for (const auto& o : opts_) {  // the chosen value of each option; the first value when unset or unknown
+    auto it = optVal_.find(o.key);
+    std::string v = o.values[0];
+    if (it != optVal_.end() && std::find(o.values.begin(), o.values.end(), it->second) != o.values.end()) v = it->second;
+    lua_pushstring(L, v.c_str());
+    lua_setfield(L, -2, o.key.c_str());
+  }
+}
+
 // The table handed to draw() / draw_bar(); rebuilt on every call.
 void VisPlugin::pushCtx(R box, int left, int right, int64_t now) {
   lua_State* L = L_;
@@ -477,14 +497,7 @@ void VisPlugin::pushCtx(R box, int left, int right, int64_t now) {
   lua_pushboolean(L, playing_); lua_setfield(L, -2, "playing");
   lua_pushboolean(L, pastel_); lua_setfield(L, -2, "pastel");
   str("artist", track_.artist); str("title", track_.title); str("source", track_.source);
-  lua_createtable(L, 0, (int)opts_.size());
-  for (const auto& o : opts_) {  // the chosen value of each option; the first value when unset or unknown
-    auto it = optVal_.find(o.key);
-    std::string v = o.values[0];
-    if (it != optVal_.end() && std::find(o.values.begin(), o.values.end(), it->second) != o.values.end()) v = it->second;
-    lua_pushstring(L, v.c_str());
-    lua_setfield(L, -2, o.key.c_str());
-  }
+  pushOptions();
   lua_setfield(L, -2, "options");
 }
 
@@ -509,6 +522,15 @@ void VisPlugin::draw(Gfx& g, R box, const Track& t, float spin, bool playing, in
   pushCtx(box, left, right, now);
   call("draw", 1, 0);
   g_ = nullptr;
+}
+
+void VisPlugin::opened() {
+  if (!ok()) return;
+  lua_getfield(L_, LUA_REGISTRYINDEX, "dav.plugin");
+  lua_getfield(L_, -1, "on_open");
+  lua_remove(L_, -2);
+  if (lua_isfunction(L_, -1)) { pushOptions(); call("on_open", 1, 0); }
+  else lua_pop(L_, 1);
 }
 
 bool VisPlugin::drawBar(Gfx& g, R box, int left, int right, int64_t now) {

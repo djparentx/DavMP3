@@ -1023,17 +1023,21 @@ bool App::shootAll() {
       {"folders", [&] { reset(); push(makeFolders("/roms/music")); }},
       {"library", [&] { reset(); push(makeLibraryRoot()); }},
   };
-  // one full-screen shot per value of the first option of the first plugin (e.g. every cassette type), others at their default
+  // one full-screen shot per value of each option of the first plugin (e.g. every cassette type, every font); the others stay at their default
   if (visModes_.size() > 4)
-    if (VisPlugin* p = visPlugin(visModes_[4]); p && p->optionCount() > 0)
-      for (const std::string& v : p->option(0).values)
-        shots.push_back({"visualizer-plugin-" + p->option(0).key + "-" + v, [&, p, v] {
-          reset();
-          vis.left = 221; vis.right = 170;
-          settings.set("visualization", p->name());
-          settings.set("visualizer_" + p->option(0).key, v);
-          push(makeVisualizer());
-        }});
+    if (VisPlugin* p = visPlugin(visModes_[4]))
+      for (int oi = 0; oi < p->optionCount(); oi++)
+        for (const std::string& v : p->option(oi).values) {
+          std::string tag = v;
+          for (char& c : tag) if (c == ' ') c = '-';
+          shots.push_back({"visualizer-plugin-" + p->option(oi).key + "-" + tag, [&, p, oi, v] {
+            reset();
+            vis.left = 221; vis.right = 170;
+            settings.set("visualization", p->name());
+            settings.set("visualizer_" + p->option(oi).key, v);
+            push(makeVisualizer());
+          }});
+        }
   std::vector<uint8_t> px((size_t)gfx.W * gfx.H * 4);
   int n = 0;
   for (auto& s : shots) {
