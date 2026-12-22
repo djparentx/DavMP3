@@ -104,8 +104,8 @@ cmake --install build --prefix stage/ports/davmp3
 mv stage/ports/davmp3/DavMP3.sh stage/ports/DavMP3.sh
 mkdir -p stage/ports/themes
 cp -r themes/. stage/ports/themes/   # every theme; themes/ sits next to the davmp3 folder
-mkdir -p stage/ports/visualizers
-cp -r visualizers/. stage/ports/visualizers/   # every visualizer plugin; sits next to the davmp3 folder
+mkdir -p stage/ports/visualizers   # visualizer plugins (Lua) are installed here, beside the davmp3 folder
+echo "Put visualizer plugin folders here (each holds visualizer.ini, a Lua script and its images). See VISUALIZERS.md." > stage/ports/visualizers/README.txt
 mkdir -p stage/ports/davmp3/lib
 for pat in 'libavformat.so.*' 'libavcodec.so.*' 'libavutil.so.*' 'libswscale.so.*' 'libswresample.so.*' 'libSDL2_ttf-2.0.so.*' 'libSDL2_image-2.0.so.*'; do
   cp -a "$DEPS"/lib/$pat stage/ports/davmp3/lib/

@@ -2,30 +2,26 @@
 
 #include <SDL_image.h>
 
+extern "C" {
+#include "lauxlib.h"
+#include "lua.h"
+#include "lualib.h"
+}
+
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <dirent.h>
 #include <sys/stat.h>
 
-#include "common/util.h"
-
 namespace dav {
 
 namespace {
-bool parseRect(const std::string& s, SDL_Rect& r) {
-  int x, y, w, h;
-  if (sscanf(s.c_str(), "%d,%d,%d,%d", &x, &y, &w, &h) != 4) return false;
-  r = {x, y, w, h};
-  return true;
-}
-bool parseColor(const std::string& s, SDL_Color& c) {
-  unsigned v;
-  if (s.size() != 7 || s[0] != '#' || sscanf(s.c_str() + 1, "%x", &v) != 1) return false;
-  c = {(Uint8)(v >> 16), (Uint8)(v >> 8), (Uint8)v, 255};
-  return true;
-}
-// Next UTF-8 code point.
+constexpr size_t kMemLimit = 96u << 20;      // a script may use at most this much memory
+constexpr int kInstrLimit = 4000000;         // VM instructions per call into the script (about 20 ms of work or more)
+constexpr size_t kTextCacheMax = 64;
+
 uint32_t nextCp(const std::string& s, size_t& i) {
   unsigned char c = (unsigned char)s[i++];
   if (c < 0x80) return c;
@@ -34,6 +30,8 @@ uint32_t nextCp(const std::string& s, size_t& i) {
   while (n-- > 0 && i < s.size()) cp = (cp << 6) | ((unsigned char)s[i++] & 0x3F);
   return cp;
 }
+
+Uint8 clamp8(lua_Integer v) { return (Uint8)std::max<lua_Integer>(0, std::min<lua_Integer>(255, v)); }
 }  // namespace
 
 std::vector<std::string> findVisPlugins(const std::vector<std::string>& roots) {
@@ -55,465 +53,487 @@ std::vector<std::string> findVisPlugins(const std::vector<std::string>& roots) {
   return out;
 }
 
-VisPlugin::~VisPlugin() {
-  for (auto& kv : anims_) for (auto* t : kv.second.frames) if (t) SDL_DestroyTexture(t);
-  for (auto* t : owned_) if (t) SDL_DestroyTexture(t);
-  for (auto& l : lab_) if (l.t) SDL_DestroyTexture(l.t);
-  if (ledGlow_) SDL_DestroyTexture(ledGlow_);
-  if (meterGlow_) SDL_DestroyTexture(meterGlow_);
-  for (auto& kv : fonts_) if (kv.second) TTF_CloseFont(kv.second);
-}
+// ------------------------------------------------------------------ the `dav` API seen by scripts
+struct LuaApi {
+  static VisPlugin* self(lua_State* L) { return *(VisPlugin**)lua_getextraspace(L); }
+  static SDL_Renderer* ren(lua_State* L) {
+    VisPlugin* p = self(L);
+    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");  // smooth scaling for the textures created next
+    return p->g_ ? p->g_->ren() : nullptr;
+  }
+  static SDL_Rect rect(lua_State* L, int i) {
+    return SDL_Rect{(int)luaL_checkinteger(L, i), (int)luaL_checkinteger(L, i + 1), (int)luaL_checkinteger(L, i + 2),
+                    (int)luaL_checkinteger(L, i + 3)};
+  }
 
-namespace {
-std::vector<std::string> csv(const std::string& s) {
-  std::vector<std::string> o;
-  size_t a = 0;
-  while (a <= s.size()) {
-    size_t b = s.find(',', a);
-    if (b == std::string::npos) b = s.size();
-    std::string t = s.substr(a, b - a);
-    while (!t.empty() && t.front() == ' ') t.erase(t.begin());
-    while (!t.empty() && t.back() == ' ') t.pop_back();
-    if (!t.empty()) o.push_back(t);
-    a = b + 1;
+  // dav.ini(key [, default]) -> string or default (nil when neither exists)
+  static int ini(lua_State* L) {
+    VisPlugin* p = self(L);
+    const std::string k = luaL_checkstring(L, 1);
+    if (p->ini_.has(k)) lua_pushstring(L, p->ini_.get(k).c_str());
+    else if (lua_gettop(L) >= 2) lua_pushvalue(L, 2);
+    else lua_pushnil(L);
+    return 1;
   }
-  return o;
-}
-}  // namespace
 
-// Reads one layout. With prefix "wide." every key is looked up as "wide.<key>" first, then as "<key>".
-void VisPlugin::parse(const Ini& ini, const std::string& prefix, Layout& l) {
-  auto get = [&](const std::string& k, const std::string& def = "") { return ini.get(prefix + k, ini.get(k, def)); };
-  l.dw = std::max(1, atoi(get("design_w", "1024").c_str()));
-  l.dh = std::max(1, atoi(get("design_h", "768").c_str()));
-  l.frame = get("frame");
-  l.anim = get("anim");
-  l.labelFont = get("label_font");
-  parseRect(get("anim_rect"), l.animRect);
-  l.animZoom = std::max(1.f, (float)atof(get("anim_zoom", "1").c_str()));  // 1 = just covers anim_rect
-  l.animDx = atoi(get("anim_dx", "0").c_str());                            // shift right (design pixels)
-  l.animDy = atoi(get("anim_dy", "0").c_str());                            // shift down (design pixels)
-  l.ledOff = get("led_off");
-  parseRect(get("label_rect"), l.labelRect);
-  parseColor(get("label_color"), l.labelCol);
-  {  // led=x,y,radius: the lens of the LED in the frame, made to glow while playing
-    int x, y, r;
-    if (sscanf(get("led").c_str(), "%d,%d,%d", &x, &y, &r) == 3) { l.ledX = x; l.ledY = y; l.ledR = r; }
+  static int log(lua_State* L) {
+    logf("visualizer %s: %s", self(L)->name_.c_str(), luaL_checkstring(L, 1));
+    return 0;
   }
-  l.defFocus = atoi(get("default_button", "1").c_str()) - 1;
-  for (int i = 1; i <= 8; i++) {
-    const std::string k = "button" + std::to_string(i) + "_";
-    Button b;
-    b.action = get(k + "action");
-    if (b.action.empty() || !parseRect(get(k + "rect"), b.rect)) continue;
-    b.image = get(k + "image");
-    l.buttons.push_back(b);
-  }
-  l.defFocus = std::max(0, std::min(l.defFocus, std::max(0, (int)l.buttons.size() - 1)));
-  // Level meter. Vertical (default): meter_x = left edge of each column, meter_w = segment width, meter_rows = top:height of
-  // each segment (top first), meter_colors = lit colour of each segment (top first); lit from the bottom.
-  // meter_orient=horizontal: meter_segs = x:width of each segment (left first), meter_lines = y:height of each channel's
-  // row, meter_colors = lit colour of each segment (left first); lit from the left.
-  {
-    std::vector<SDL_Color> cols;
-    for (auto& c : csv(get("meter_colors"))) {
-      SDL_Color col{255, 255, 255, 255};
-      parseColor(c, col);
-      cols.push_back(col);
-    }
-    auto pairs = [&](const std::string& key) {
-      std::vector<std::pair<int, int>> o;
-      for (auto& r : csv(get(key))) {
-        int a, b;
-        if (sscanf(r.c_str(), "%d:%d", &a, &b) == 2) o.push_back({a, b});
-      }
-      return o;
-    };
-    Meter& m = l.meter;
-    if (get("meter_orient") == "horizontal") {
-      auto segs = pairs("meter_segs"), lines = pairs("meter_lines");
-      const size_t n = std::min(segs.size(), cols.size());
-      for (auto& ln : lines) {
-        m.cells.emplace_back();
-        for (size_t k = 0; k < n; k++) m.cells.back().push_back({segs[k].first, ln.first, segs[k].second, ln.second});
-      }
-      m.lit.assign(cols.begin(), cols.begin() + (long)n);
-    } else {
-      std::vector<int> xs;
-      for (auto& x : csv(get("meter_x"))) xs.push_back(atoi(x.c_str()));
-      const int w = atoi(get("meter_w", "0").c_str());
-      auto rows = pairs("meter_rows");
-      const size_t n = std::min(rows.size(), cols.size());
-      for (int x : xs) {
-        m.cells.emplace_back();
-        for (size_t k = 0; k < n; k++) {  // k = 0 is the bottom segment = the last row listed
-          const auto& r = rows[n - 1 - k];
-          m.cells.back().push_back({x, r.first, w, r.second});
+
+  // dav.image(file) -> id, w, h (nil when it cannot be loaded). Loaded once; ids stay valid.
+  static int image(lua_State* L) {
+    VisPlugin* p = self(L);
+    const std::string rel = luaL_checkstring(L, 1);
+    auto it = p->imgByPath_.find(rel);
+    if (it == p->imgByPath_.end()) {
+      VisPlugin::Img im;
+      if (ren(L) && VisPlugin::safePath(rel)) {
+        if (SDL_Surface* s = IMG_Load((p->dir_ + "/" + rel).c_str())) {
+          im.t = SDL_CreateTextureFromSurface(ren(L), s);
+          im.w = s->w;
+          im.h = s->h;
+          SDL_FreeSurface(s);
+          if (im.t) SDL_SetTextureBlendMode(im.t, SDL_BLENDMODE_BLEND);
+        } else {
+          logf("visualizer %s: cannot load %s: %s", p->name_.c_str(), rel.c_str(), IMG_GetError());
         }
       }
-      for (size_t k = 0; k < n; k++) m.lit.push_back(cols[n - 1 - k]);
+      if (!im.t && !ren(L)) return 0;  // no renderer yet (script top level): try again later
+      p->imgs_.push_back(im);
+      it = p->imgByPath_.emplace(rel, (int)p->imgs_.size()).first;
     }
+    const auto& im = p->imgs_[(size_t)it->second - 1];
+    if (!im.t) return 0;
+    lua_pushinteger(L, it->second);
+    lua_pushinteger(L, im.w);
+    lua_pushinteger(L, im.h);
+    return 3;
   }
-  l.meter.unlit = (float)atof(get("meter_unlit", "0.09").c_str());
-  l.meter.glow = atoi(get("meter_glow", "1").c_str());
-  parseRect(get("meter_bg"), l.meter.bg);
-  parseColor(get("meter_bg_color", "#070706"), l.meter.bgCol);
-  l.valid = true;
+
+  // dav.draw(id, x, y, w, h [, alpha 0-255, r, g, b, add])
+  static int draw(lua_State* L) {
+    VisPlugin* p = self(L);
+    const lua_Integer id = luaL_checkinteger(L, 1);
+    if (id < 1 || id > (lua_Integer)p->imgs_.size() || !p->imgs_[(size_t)id - 1].t || !ren(L)) return 0;
+    SDL_Texture* t = p->imgs_[(size_t)id - 1].t;
+    SDL_Rect d = rect(L, 2);
+    SDL_SetTextureAlphaMod(t, clamp8(luaL_optinteger(L, 6, 255)));
+    SDL_SetTextureColorMod(t, clamp8(luaL_optinteger(L, 7, 255)), clamp8(luaL_optinteger(L, 8, 255)), clamp8(luaL_optinteger(L, 9, 255)));
+    SDL_SetTextureBlendMode(t, lua_toboolean(L, 10) ? SDL_BLENDMODE_ADD : SDL_BLENDMODE_BLEND);
+    SDL_RenderCopy(ren(L), t, nullptr, &d);
+    SDL_SetTextureAlphaMod(t, 255);
+    SDL_SetTextureColorMod(t, 255, 255, 255);
+    SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
+    return 0;
+  }
+
+  // dav.animation(file) -> id, w, h, total_ms  (GIF or other animated image; decoded once)
+  static int animation(lua_State* L) {
+    VisPlugin* p = self(L);
+    const std::string rel = luaL_checkstring(L, 1);
+    auto it = p->animByPath_.find(rel);
+    if (it == p->animByPath_.end()) {
+      if (!ren(L)) return 0;
+      VisPlugin::Anim a;
+      if (VisPlugin::safePath(rel)) {
+        if (IMG_Animation* an = IMG_LoadAnimation((p->dir_ + "/" + rel).c_str())) {
+          a.w = an->w;
+          a.h = an->h;
+          a.total = 0;
+          for (int i = 0; i < an->count; i++) {
+            SDL_Texture* t = SDL_CreateTextureFromSurface(ren(L), an->frames[i]);
+            if (t) SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
+            a.frames.push_back(t);
+            a.delays.push_back(std::max(20, an->delays[i]));
+            a.total += a.delays.back();
+          }
+          a.total = std::max(1, a.total);
+          IMG_FreeAnimation(an);
+        } else {
+          logf("visualizer %s: cannot load %s: %s", p->name_.c_str(), rel.c_str(), IMG_GetError());
+        }
+      }
+      p->anims_.push_back(a);
+      it = p->animByPath_.emplace(rel, (int)p->anims_.size()).first;
+    }
+    const auto& a = p->anims_[(size_t)it->second - 1];
+    if (a.frames.empty()) return 0;
+    lua_pushinteger(L, it->second);
+    lua_pushinteger(L, a.w);
+    lua_pushinteger(L, a.h);
+    lua_pushinteger(L, a.total);
+    return 4;
+  }
+
+  // dav.animation_draw(id, t_ms, x, y, w, h): the frame shown at time t (wraps around the total length)
+  static int animationDraw(lua_State* L) {
+    VisPlugin* p = self(L);
+    const lua_Integer id = luaL_checkinteger(L, 1);
+    if (id < 1 || id > (lua_Integer)p->anims_.size() || !ren(L)) return 0;
+    const auto& a = p->anims_[(size_t)id - 1];
+    int t = (int)std::fmod(std::fmod(luaL_checknumber(L, 2), a.total) + a.total, a.total), fi = 0;
+    while (fi + 1 < (int)a.frames.size() && t >= a.delays[(size_t)fi]) t -= a.delays[(size_t)fi++];
+    SDL_Rect d = rect(L, 3);
+    if (a.frames[(size_t)fi]) SDL_RenderCopy(ren(L), a.frames[(size_t)fi], nullptr, &d);
+    return 0;
+  }
+
+  static int fill(lua_State* L) {
+    VisPlugin* p = self(L);
+    if (!p->g_) return 0;
+    const SDL_Rect r = rect(L, 1);
+    p->g_->fill({r.x, r.y, r.w, r.h}, Col{clamp8(luaL_checkinteger(L, 5)), clamp8(luaL_checkinteger(L, 6)), clamp8(luaL_checkinteger(L, 7)), clamp8(luaL_optinteger(L, 8, 255))});
+    return 0;
+  }
+
+  // dav.rrect(x, y, w, h, radius, r, g, b [, a])
+  static int rrect(lua_State* L) {
+    VisPlugin* p = self(L);
+    if (!p->g_) return 0;
+    const SDL_Rect r = rect(L, 1);
+    p->g_->rrect({r.x, r.y, r.w, r.h}, (int)luaL_checkinteger(L, 5),
+                 Col{clamp8(luaL_checkinteger(L, 6)), clamp8(luaL_checkinteger(L, 7)), clamp8(luaL_checkinteger(L, 8)), clamp8(luaL_optinteger(L, 9, 255))});
+    return 0;
+  }
+
+  static int clip(lua_State* L) {
+    VisPlugin* p = self(L);
+    if (!p->g_) return 0;
+    const SDL_Rect r = rect(L, 1);
+    p->g_->clip({r.x, r.y, r.w, r.h});
+    return 0;
+  }
+  static int unclip(lua_State* L) {
+    if (VisPlugin* p = self(L)) if (p->g_) p->g_->unclip();
+    return 0;
+  }
+
+  // dav.glow(kind, x, y, w, h, r, g, b, a): soft light added to what is behind. kind 1 = round, 2 = square.
+  static int glow(lua_State* L) {
+    VisPlugin* p = self(L);
+    SDL_Renderer* rn = ren(L);
+    if (!rn) return 0;
+    const int kind = (int)luaL_checkinteger(L, 1);
+    SDL_Texture*& t = kind == 1 ? p->roundGlow_ : p->squareGlow_;
+    if (!t) {
+      const int N = kind == 1 ? 96 : 64, in = 20;
+      SDL_Surface* s = SDL_CreateRGBSurfaceWithFormat(0, N, N, 32, SDL_PIXELFORMAT_RGBA32);
+      if (!s) return 0;
+      for (int y = 0; y < N; y++)
+        for (int x = 0; x < N; x++) {
+          float a;
+          if (kind == 1) {
+            const float d = std::sqrt((x + .5f - N / 2.f) * (x + .5f - N / 2.f) + (y + .5f - N / 2.f) * (y + .5f - N / 2.f)) / (N / 2.f);
+            a = d >= 1.f ? 0.f : std::pow(1.f - d, 2.2f);
+          } else {
+            const float dx = (float)std::max(0, std::max(in - x, x - (N - 1 - in))), dy = (float)std::max(0, std::max(in - y, y - (N - 1 - in)));
+            const float d = std::sqrt(dx * dx + dy * dy) / (float)(N / 2 - in);
+            a = d >= 1.f ? 0.f : (1.f - d) * (1.f - d);
+          }
+          Uint8* px = (Uint8*)s->pixels + y * s->pitch + x * 4;
+          px[0] = px[1] = px[2] = 255;
+          px[3] = (Uint8)(a * 255);
+        }
+      t = SDL_CreateTextureFromSurface(rn, s);
+      SDL_FreeSurface(s);
+      if (!t) return 0;
+      SDL_SetTextureBlendMode(t, SDL_BLENDMODE_ADD);
+    }
+    SDL_Rect d = rect(L, 2);
+    SDL_SetTextureColorMod(t, clamp8(luaL_checkinteger(L, 6)), clamp8(luaL_checkinteger(L, 7)), clamp8(luaL_checkinteger(L, 8)));
+    SDL_SetTextureAlphaMod(t, clamp8(luaL_optinteger(L, 9, 255)));
+    SDL_RenderCopy(rn, t, nullptr, &d);
+    return 0;
+  }
+
+  // dav.font(file, size) -> id (nil when it cannot be opened)
+  static int font(lua_State* L) {
+    VisPlugin* p = self(L);
+    const std::string rel = luaL_checkstring(L, 1);
+    const int size = std::max(6, std::min(400, (int)luaL_checkinteger(L, 2)));
+    auto key = std::make_pair(rel, size);
+    auto it = p->fontByKey_.find(key);
+    if (it == p->fontByKey_.end()) {
+      TTF_Font* f = VisPlugin::safePath(rel) ? TTF_OpenFont((p->dir_ + "/" + rel).c_str(), size) : nullptr;
+      if (!f) { logf("visualizer %s: cannot open font %s", p->name_.c_str(), rel.c_str()); return 0; }
+      p->fonts_.push_back(f);
+      it = p->fontByKey_.emplace(key, (int)p->fonts_.size()).first;
+    }
+    lua_pushinteger(L, it->second);
+    return 1;
+  }
+  static TTF_Font* fontArg(lua_State* L, int i) {
+    VisPlugin* p = self(L);
+    const lua_Integer id = luaL_checkinteger(L, i);
+    return id >= 1 && id <= (lua_Integer)p->fonts_.size() ? p->fonts_[(size_t)id - 1] : nullptr;
+  }
+  // dav.text_size(font, text) -> w, h
+  static int textSize(lua_State* L) {
+    TTF_Font* f = fontArg(L, 1);
+    int w = 0, h = 0;
+    if (f) TTF_SizeUTF8(f, luaL_checkstring(L, 2), &w, &h);
+    lua_pushinteger(L, w);
+    lua_pushinteger(L, h);
+    return 2;
+  }
+  // dav.has_glyphs(font, text) -> true when the font can draw every character
+  static int hasGlyphs(lua_State* L) {
+    TTF_Font* f = fontArg(L, 1);
+    const std::string s = luaL_checkstring(L, 2);
+    bool all = f != nullptr;
+    for (size_t i = 0; all && i < s.size();) if (!TTF_GlyphIsProvided32(f, nextCp(s, i))) all = false;
+    lua_pushboolean(L, all);
+    return 1;
+  }
+  // dav.text(font, text, x, y, r, g, b [, a]): top-left corner at x, y. Returns w, h.
+  static int text(lua_State* L) {
+    VisPlugin* p = self(L);
+    TTF_Font* f = fontArg(L, 1);
+    const std::string s = luaL_checkstring(L, 2);
+    if (!f || s.empty() || !ren(L)) return 0;
+    const Uint8 r = clamp8(luaL_checkinteger(L, 5)), g = clamp8(luaL_checkinteger(L, 6)), b = clamp8(luaL_checkinteger(L, 7));
+    char key[32];
+    snprintf(key, sizeof key, "%d|%02x%02x%02x|", (int)luaL_checkinteger(L, 1), r, g, b);
+    const std::string k = std::string(key) + s;
+    auto it = p->texts_.find(k);
+    if (it == p->texts_.end()) {
+      if (p->texts_.size() >= kTextCacheMax) {
+        for (auto& kv : p->texts_) if (kv.second.t) SDL_DestroyTexture(kv.second.t);
+        p->texts_.clear();
+      }
+      VisPlugin::TextTex tt;
+      if (SDL_Surface* sf = TTF_RenderUTF8_Blended(f, s.c_str(), SDL_Color{r, g, b, 255})) {
+        tt.t = SDL_CreateTextureFromSurface(ren(L), sf);
+        tt.w = sf->w;
+        tt.h = sf->h;
+        SDL_FreeSurface(sf);
+      }
+      it = p->texts_.emplace(k, tt).first;
+    }
+    const auto& tt = it->second;
+    if (!tt.t) return 0;
+    SDL_SetTextureAlphaMod(tt.t, clamp8(luaL_optinteger(L, 8, 255)));
+    SDL_Rect d{(int)luaL_checkinteger(L, 3), (int)luaL_checkinteger(L, 4), tt.w, tt.h};
+    SDL_RenderCopy(ren(L), tt.t, nullptr, &d);
+    lua_pushinteger(L, tt.w);
+    lua_pushinteger(L, tt.h);
+    return 2;
+  }
+  // dav.ui_text(text, x, y, w, h, r, g, b): the player's own font, centred in the rectangle and shortened to fit
+  // (for characters a plugin's font does not have, such as Chinese or Japanese).
+  static int uiText(lua_State* L) {
+    VisPlugin* p = self(L);
+    if (!p->g_) return 0;
+    const std::string s = luaL_checkstring(L, 1);
+    const SDL_Rect r = rect(L, 2);
+    Gfx& g = *p->g_;
+    g.textCenter(g.fit(s, Font::List, r.w), r.x + r.w / 2, r.y + r.h / 2 - g.fontH(Font::List) / 2, Font::List,
+                 Col{clamp8(luaL_checkinteger(L, 6)), clamp8(luaL_checkinteger(L, 7)), clamp8(luaL_checkinteger(L, 8))});
+    return 0;
+  }
+};
+
+// ------------------------------------------------------------------ host
+void* VisPlugin::alloc(void* ud, void* ptr, size_t osize, size_t nsize) {
+  size_t* used = (size_t*)ud;
+  if (!ptr) osize = 0;
+  if (nsize == 0) {
+    if (ptr) { *used -= osize; free(ptr); }
+    return nullptr;
+  }
+  if (*used - osize + nsize > kMemLimit) return nullptr;
+  void* n = realloc(ptr, nsize);
+  if (n) *used = *used - osize + nsize;
+  return n;
+}
+
+bool VisPlugin::safePath(const std::string& rel) {
+  if (rel.empty() || rel[0] == '/' || rel.find('\\') != std::string::npos) return false;
+  size_t i = 0;
+  while (i <= rel.size()) {  // no ".." component
+    size_t j = rel.find('/', i);
+    if (j == std::string::npos) j = rel.size();
+    if (rel.compare(i, j - i, "..") == 0) return false;
+    i = j + 1;
+  }
+  return true;
+}
+
+VisPlugin::~VisPlugin() {
+  if (L_) lua_close(L_);
+  for (auto& a : anims_) for (auto* t : a.frames) if (t) SDL_DestroyTexture(t);
+  for (auto& i : imgs_) if (i.t) SDL_DestroyTexture(i.t);
+  for (auto& kv : texts_) if (kv.second.t) SDL_DestroyTexture(kv.second.t);
+  if (roundGlow_) SDL_DestroyTexture(roundGlow_);
+  if (squareGlow_) SDL_DestroyTexture(squareGlow_);
+  for (auto* f : fonts_) if (f) TTF_CloseFont(f);
+}
+
+static void instrHook(lua_State* L, lua_Debug*) { luaL_error(L, "script ran too long"); }
+
+void VisPlugin::fail(const char* what) {
+  const char* m = lua_gettop(L_) > 0 && lua_isstring(L_, -1) ? lua_tostring(L_, -1) : "?";
+  logf("visualizer %s: %s: %s (plugin switched off)", name_.c_str(), what, m);
+  lua_settop(L_, 0);
+  failed_ = true;
 }
 
 bool VisPlugin::open(const std::string& dir) {
-  Ini ini;
-  if (!ini.load(dir + "/visualizer.ini")) return false;
+  if (!ini_.load(dir + "/visualizer.ini")) return false;
   dir_ = dir;
-  name_ = ini.get("name");
-  if (name_.empty()) return false;
-  for (auto& n : csv(ini.get("types"))) {  // types=A,B
-    Type t;
-    t.name = n;
-    t.overlay = ini.get("type_" + n + "_overlay");
-    t.hasLabel = parseRect(ini.get("type_" + n + "_label_gif"), t.labelGif);
-    types_.push_back(t);
+  name_ = ini_.get("name");
+  const std::string script = ini_.get("script", "plugin.lua");
+  if (name_.empty() || !safePath(script)) return false;
+  FILE* f = fopen((dir + "/" + script).c_str(), "rb");
+  if (!f) { logf("visualizer %s: no script %s", name_.c_str(), script.c_str()); return false; }
+  std::string code;
+  char buf[8192];
+  size_t n;
+  while ((n = fread(buf, 1, sizeof buf, f)) > 0) code.append(buf, n);
+  fclose(f);
+
+  L_ = lua_newstate(alloc, &memUsed_);
+  if (!L_) return false;
+  *(VisPlugin**)lua_getextraspace(L_) = this;
+  // Only the safe libraries are opened; the script sees a private environment table built from them plus `dav`.
+  luaL_requiref(L_, "_G", luaopen_base, 1);
+  luaL_requiref(L_, "string", luaopen_string, 1);
+  luaL_requiref(L_, "table", luaopen_table, 1);
+  luaL_requiref(L_, "math", luaopen_math, 1);
+  luaL_requiref(L_, "utf8", luaopen_utf8, 1);
+  lua_settop(L_, 0);
+  lua_newtable(L_);  // env
+  static const char* kBase[] = {"assert", "error", "ipairs", "pairs", "next", "pcall", "xpcall", "select", "tonumber", "tostring", "type",
+                                "rawget", "rawset", "rawequal", "rawlen", "setmetatable", "getmetatable"};
+  for (const char* b : kBase) { lua_getglobal(L_, b); lua_setfield(L_, -2, b); }
+  for (const char* lib : {"string", "table", "math", "utf8"}) { lua_getglobal(L_, lib); lua_setfield(L_, -2, lib); }
+  lua_getglobal(L_, "table");
+  lua_getfield(L_, -1, "unpack");
+  lua_setfield(L_, -3, "unpack");
+  lua_pop(L_, 1);
+  lua_newtable(L_);  // dav
+  static const luaL_Reg api[] = {{"ini", LuaApi::ini}, {"log", LuaApi::log}, {"image", LuaApi::image}, {"draw", LuaApi::draw},
+                                 {"animation", LuaApi::animation}, {"animation_draw", LuaApi::animationDraw}, {"fill", LuaApi::fill},
+                                 {"rrect", LuaApi::rrect}, {"clip", LuaApi::clip}, {"unclip", LuaApi::unclip}, {"glow", LuaApi::glow},
+                                 {"font", LuaApi::font}, {"text_size", LuaApi::textSize}, {"has_glyphs", LuaApi::hasGlyphs},
+                                 {"text", LuaApi::text}, {"ui_text", LuaApi::uiText}, {nullptr, nullptr}};
+  luaL_setfuncs(L_, api, 0);
+  lua_setfield(L_, -2, "dav");
+  // stack: env
+  if (luaL_loadbufferx(L_, code.data(), code.size(), ("@" + script).c_str(), "bt") != LUA_OK) { fail("cannot load script"); return false; }
+  lua_pushvalue(L_, -2);
+  lua_setupvalue(L_, -2, 1);  // _ENV of the chunk = env
+  lua_sethook(L_, instrHook, LUA_MASKCOUNT, kInstrLimit);
+  const int rc = lua_pcall(L_, 0, 1, 0);
+  lua_sethook(L_, nullptr, 0, 0);
+  if (rc != LUA_OK) { fail("script error"); return false; }
+  if (!lua_istable(L_, -1)) { lua_pushstring(L_, "the script must return a table"); fail("bad script"); return false; }
+  lua_setfield(L_, LUA_REGISTRYINDEX, "dav.plugin");
+  lua_settop(L_, 0);
+
+  lua_getfield(L_, LUA_REGISTRYINDEX, "dav.plugin");
+  lua_getfield(L_, -1, "draw");
+  const bool hasDraw = lua_isfunction(L_, -1);
+  lua_pop(L_, 1);
+  if (!hasDraw) { lua_pushstring(L_, "the script has no draw function"); fail("bad script"); return false; }
+  lua_getfield(L_, -1, "options");
+  if (lua_istable(L_, -1)) {
+    for (lua_Integer i = 1; i <= (lua_Integer)lua_rawlen(L_, -1); i++) {
+      lua_rawgeti(L_, -1, i);
+      Option o;
+      lua_getfield(L_, -1, "key");   if (lua_isstring(L_, -1)) o.key = lua_tostring(L_, -1);   lua_pop(L_, 1);
+      lua_getfield(L_, -1, "title"); if (lua_isstring(L_, -1)) o.title = lua_tostring(L_, -1); lua_pop(L_, 1);
+      lua_getfield(L_, -1, "icon");  if (lua_isstring(L_, -1)) o.icon = lua_tostring(L_, -1);  lua_pop(L_, 1);
+      lua_getfield(L_, -1, "values");
+      if (lua_istable(L_, -1))
+        for (lua_Integer k = 1; k <= (lua_Integer)lua_rawlen(L_, -1); k++) {
+          lua_rawgeti(L_, -1, k);
+          if (lua_isstring(L_, -1)) o.values.push_back(lua_tostring(L_, -1));
+          lua_pop(L_, 1);
+        }
+      lua_pop(L_, 2);  // values, option
+      if (!o.key.empty() && o.values.size() > 1) { if (o.title.empty()) o.title = o.key; opts_.push_back(o); }
+    }
   }
-  labelModes_ = csv(ini.get("label_modes"));
-  for (auto& n : csv(ini.get("writing"))) {  // writing=cursive,print
-    Writing w;
-    w.name = n;
-    w.font = ini.get("writing_" + n + "_font");
-    w.scale = std::max(0.3f, (float)atof(ini.get("writing_" + n + "_scale", "1").c_str()));
-    w.opacity = std::max(0.f, std::min(1.f, (float)atof(ini.get("writing_" + n + "_opacity", "100").c_str()) / 100.f));  // percent
-    if (!w.font.empty()) writing_.push_back(w);
-  }
-  parse(ini, "", std_);
-  bool hasWide = false, hasSq = false;
-  for (auto& kv : ini.all()) {
-    if (kv.first.compare(0, 5, "wide.") == 0) hasWide = true;
-    if (kv.first.compare(0, 7, "square.") == 0) hasSq = true;
-  }
-  if (hasWide) parse(ini, "wide.", wide_);
-  if (hasSq) parse(ini, "square.", sq_);
+  lua_pop(L_, 1);
+  lua_getfield(L_, -1, "buttons");
+  if (lua_istable(L_, -1))
+    for (lua_Integer i = 1; i <= (lua_Integer)lua_rawlen(L_, -1); i++) {
+      lua_rawgeti(L_, -1, i);
+      if (lua_isstring(L_, -1)) buttons_.push_back(lua_tostring(L_, -1));
+      lua_pop(L_, 1);
+    }
+  lua_pop(L_, 1);
+  lua_getfield(L_, -1, "default_focus");
+  defFocus_ = lua_isinteger(L_, -1) ? (int)lua_tointeger(L_, -1) - 1 : 0;  // 1-based in the script
+  lua_pop(L_, 2);
+  if (!buttons_.empty()) defFocus_ = std::max(0, std::min(defFocus_, (int)buttons_.size() - 1));
   return true;
 }
 
-SDL_Texture* VisPlugin::tex(Gfx& g, const std::string& rel) {
-  if (rel.empty()) return nullptr;
-  SDL_Surface* s = IMG_Load((dir_ + "/" + rel).c_str());
-  if (!s) { logf("visualizer %s: cannot load %s: %s", name_.c_str(), rel.c_str(), IMG_GetError()); return nullptr; }
-  SDL_Texture* t = SDL_CreateTextureFromSurface(g.ren(), s);
-  SDL_FreeSurface(s);
-  if (t) { SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND); owned_.push_back(t); }
-  return t;
-}
-
-void VisPlugin::loadAssets(Gfx& g, Layout& l) {
-  SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
-  l.frameTex = tex(g, l.frame);
-  if (!l.ledOff.empty()) {
-    l.ledOffTex = tex(g, l.ledOff);
-    if (l.ledOffTex) SDL_QueryTexture(l.ledOffTex, nullptr, nullptr, &l.ledOffW, &l.ledOffH);
+// The table handed to draw() / draw_bar(); rebuilt on every call.
+void VisPlugin::pushCtx(R box, int left, int right, int64_t now) {
+  lua_State* L = L_;
+  lua_createtable(L, 0, 20);
+  auto num = [&](const char* k, lua_Integer v) { lua_pushinteger(L, v); lua_setfield(L, -2, k); };
+  auto str = [&](const char* k, const std::string& v) { lua_pushstring(L, v.c_str()); lua_setfield(L, -2, k); };
+  num("x", box.x); num("y", box.y); num("w", box.w); num("h", box.h);
+  num("left", left); num("right", right); num("now", now);
+  if (focus_ >= 0) num("focus", focus_ + 1);  // 1-based like the script's button list
+  lua_pushnumber(L, spin_); lua_setfield(L, -2, "spin");
+  lua_pushboolean(L, playing_); lua_setfield(L, -2, "playing");
+  lua_pushboolean(L, pastel_); lua_setfield(L, -2, "pastel");
+  str("artist", track_.artist); str("title", track_.title); str("source", track_.source);
+  lua_createtable(L, 0, (int)opts_.size());
+  for (const auto& o : opts_) {  // the chosen value of each option; the first value when unset or unknown
+    auto it = optVal_.find(o.key);
+    std::string v = o.values[0];
+    if (it != optVal_.end() && std::find(o.values.begin(), o.values.end(), it->second) != o.values.end()) v = it->second;
+    lua_pushstring(L, v.c_str());
+    lua_setfield(L, -2, o.key.c_str());
   }
-  for (auto& b : l.buttons) b.tex = tex(g, b.image);
-  if (!l.anim.empty() && !anims_.count(l.anim)) {  // the animation is decoded once: one texture per frame
-    Anim& a = anims_[l.anim];
-    if (IMG_Animation* an = IMG_LoadAnimation((dir_ + "/" + l.anim).c_str())) {
-      a.w = an->w;
-      a.h = an->h;
-      a.total = 0;
-      for (int i = 0; i < an->count; i++) {
-        SDL_Texture* t = SDL_CreateTextureFromSurface(g.ren(), an->frames[i]);
-        if (t) SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
-        a.frames.push_back(t);
-        a.delays.push_back(std::max(20, an->delays[i]));
-        a.total += a.delays.back();
-      }
-      a.total = std::max(1, a.total);
-      IMG_FreeAnimation(an);
-    } else {
-      logf("visualizer %s: cannot load %s: %s", name_.c_str(), l.anim.c_str(), IMG_GetError());
-    }
-  }
+  lua_setfield(L, -2, "options");
 }
 
-// One line of the label. slot 0 = first line, 1 = second; each line is shrunk to fit its half of the label.
-// Colour of meter segment k of n (k = 0 lights first). Pastel: soft blue -> violet -> pink, as the spectrum's Pastel colours.
-SDL_Color VisPlugin::segColor(const SDL_Color& c, int k, int n) const {
-  if (!pastel_) return c;
-  const float hue = 205.f + 105.f * (n > 1 ? (float)k / (float)(n - 1) : 0.f), sat = 0.62f, v = 1.f;
-  const float cc = v * sat, hh = hue / 60.f, x = cc * (1.f - std::fabs(std::fmod(hh, 2.f) - 1.f)), m = v - cc;
-  float r = 0, g = 0, b = 0;
-  if (hh < 1) { r = cc; g = x; } else if (hh < 2) { r = x; g = cc; } else if (hh < 3) { g = cc; b = x; }
-  else if (hh < 4) { g = x; b = cc; } else if (hh < 5) { r = x; b = cc; } else { r = cc; b = x; }
-  return SDL_Color{(Uint8)((r + m) * 255), (Uint8)((g + m) * 255), (Uint8)((b + m) * 255), 255};
+bool VisPlugin::call(const char* fn, int nargs, int nres) {
+  lua_sethook(L_, instrHook, LUA_MASKCOUNT, kInstrLimit);
+  const int rc = lua_pcall(L_, nargs, nres, 0);
+  lua_sethook(L_, nullptr, 0, 0);
+  if (rc != LUA_OK) { fail(fn); return false; }
+  return true;
 }
 
-void VisPlugin::setType(const std::string& name) {
-  typeSel_ = 0;
-  for (size_t i = 0; i < types_.size(); i++) if (types_[i].name == name) typeSel_ = (int)i;
+void VisPlugin::draw(Gfx& g, R box, const Track& t, float spin, bool playing, int left, int right, int focus, int64_t now) {
+  if (!ok()) return;
+  g_ = &g;
+  track_ = t;
+  spin_ = spin;
+  playing_ = playing;
+  focus_ = focus;
+  lua_getfield(L_, LUA_REGISTRYINDEX, "dav.plugin");
+  lua_getfield(L_, -1, "draw");
+  lua_remove(L_, -2);
+  pushCtx(box, left, right, now);
+  call("draw", 1, 0);
+  g_ = nullptr;
 }
 
-void VisPlugin::setWriting(const std::string& name) {
-  writingSel_ = 0;
-  for (size_t i = 0; i < writing_.size(); i++) if (writing_[i].name == name) writingSel_ = (int)i;
-}
-
-void VisPlugin::drawLine(Gfx& g, const Layout& l, const SDL_Rect& r, const std::string& text, float scale, int ox, int oy, int slot) {
-  const std::string& fontFile = writing_.empty() ? l.labelFont : writing_[(size_t)writingSel_].font;
-  const float fscale = writing_.empty() ? 1.f : writing_[(size_t)writingSel_].scale;
-  const float opacity = writing_.empty() ? 1.f : writing_[(size_t)writingSel_].opacity;  // fonts differ in how big they look
-  if (text.empty() || r.w <= 0 || fontFile.empty()) return;
-  const int maxW = (int)(r.w * scale), maxH = (int)(r.h * scale);
-  int size = std::max(8, (int)(maxH * (labelLines_ > 1 ? 0.78f : 0.62f) * fscale));
-  TTF_Font* f = nullptr;
-  for (;;) {  // largest size at which the whole text fits the line
-    auto it = fonts_.find({fontFile, size});
-    if (it == fonts_.end()) it = fonts_.emplace(std::make_pair(fontFile, size), TTF_OpenFont((dir_ + "/" + fontFile).c_str(), size)).first;
-    f = it->second;
-    if (!f) return;
-    int tw = 0, th = 0;
-    TTF_SizeUTF8(f, text.c_str(), &tw, &th);
-    if (tw <= maxW || size <= 8) break;
-    size = std::max(8, std::min(size - 1, (int)(size * (float)maxW / tw)));
-  }
-  // The handwriting font has no CJK glyphs: such text falls back to the UI font in the same colour.
-  bool all = true;
-  for (size_t i = 0; i < text.size();) if (!TTF_GlyphIsProvided32(f, nextCp(text, i))) { all = false; break; }
-  const int lx = ox + (int)(r.x * scale), ly = oy + (int)(r.y * scale);
-  if (!all) {
-    auto mix = [&](Uint8 c, Uint8 paper) { return (uint8_t)(c * opacity + paper * (1.f - opacity)); };  // fade towards the paper
-    g.textCenter(g.fit(text, Font::List, maxW), lx + maxW / 2, ly + maxH / 2 - g.fontH(Font::List) / 2, Font::List,
-                 Col{mix(l.labelCol.r, 248), mix(l.labelCol.g, 246), mix(l.labelCol.b, 240)});
-    return;
-  }
-  Lab& lab = lab_[slot];
-  if (lab.text != text || lab.size != size || lab.font != fontFile || !lab.t) {
-    if (lab.t) SDL_DestroyTexture(lab.t);
-    lab.t = nullptr;
-    if (SDL_Surface* sf = TTF_RenderUTF8_Blended(f, text.c_str(), l.labelCol)) {
-      lab.t = SDL_CreateTextureFromSurface(g.ren(), sf);
-      lab.w = sf->w;
-      lab.h = sf->h;
-      SDL_FreeSurface(sf);
-    }
-    lab.text = text;
-    lab.size = size;
-    lab.font = fontFile;
-  }
-  if (!lab.t) return;
-  SDL_SetTextureAlphaMod(lab.t, (Uint8)(255 * opacity + 0.5f));
-  SDL_Rect dst{lx + (maxW - lab.w) / 2, ly + (maxH - lab.h) / 2, lab.w, lab.h};
-  SDL_RenderCopy(g.ren(), lab.t, nullptr, &dst);
-}
-
-namespace {
-// Round soft-edged texture: colour (r,g,b), alpha = a * falloff(distance from the centre).
-SDL_Texture* radial(SDL_Renderer* ren, Uint8 r, Uint8 gr, Uint8 b, float solid, float power, SDL_BlendMode mode) {
-  const int N = 96;
-  SDL_Surface* s = SDL_CreateRGBSurfaceWithFormat(0, N, N, 32, SDL_PIXELFORMAT_RGBA32);
-  if (!s) return nullptr;
-  for (int y = 0; y < N; y++)
-    for (int x = 0; x < N; x++) {
-      float d = std::sqrt((x + .5f - N / 2.f) * (x + .5f - N / 2.f) + (y + .5f - N / 2.f) * (y + .5f - N / 2.f)) / (N / 2.f);
-      float a = d >= 1.f ? 0.f : d <= solid ? 1.f : std::pow(1.f - (d - solid) / (1.f - solid), power);
-      Uint8* px = (Uint8*)s->pixels + y * s->pitch + x * 4;
-      px[0] = r; px[1] = gr; px[2] = b; px[3] = (Uint8)(a * 255);
-    }
-  SDL_Texture* t = SDL_CreateTextureFromSurface(ren, s);
-  SDL_FreeSurface(s);
-  if (t) SDL_SetTextureBlendMode(t, mode);
-  return t;
-}
-}  // namespace
-
-// The LED is part of the frame image. Off: nothing is drawn. On: a soft red glow that pulses slightly.
-void VisPlugin::drawLed(Gfx& g, const Layout& l, float sc, int ox, int oy, bool on, int64_t now) {
-  if (l.ledR <= 0) return;
-  if (!on) {  // off: the dull-lens image over the lit LED of the frame
-    if (!l.ledOffTex) return;
-    const float k = sc * l.ledR / 13.f;
-    const int w = (int)(l.ledOffW * k + 0.5f), h = (int)(l.ledOffH * k + 0.5f);
-    SDL_Rect d{ox + (int)(l.ledX * sc) - w / 2, oy + (int)(l.ledY * sc) - h / 2, w, h};
-    SDL_RenderCopy(g.ren(), l.ledOffTex, nullptr, &d);
-    return;
-  }
-  if (!ledGlow_) ledGlow_ = radial(g.ren(), 255, 40, 40, 0.f, 2.2f, SDL_BLENDMODE_ADD);
-  if (!ledGlow_) return;
-  const int cx = ox + (int)(l.ledX * sc), cy = oy + (int)(l.ledY * sc);
-  const float pulse = 0.5f + 0.5f * std::sin((float)(now % 1800) / 1800.f * 6.2832f);
-  const int r = (int)(l.ledR * (2.6f + 0.5f * pulse) * sc);
-  SDL_SetTextureAlphaMod(ledGlow_, (Uint8)(150 + 60 * pulse));
-  SDL_Rect d{cx - r, cy - r, 2 * r, 2 * r};
-  SDL_RenderCopy(g.ren(), ledGlow_, nullptr, &d);
-  const int r2 = (int)(l.ledR * 1.15f * sc);  // brighter core over the lens
-  SDL_SetTextureAlphaMod(ledGlow_, (Uint8)(110 + 60 * pulse));
-  SDL_Rect c{cx - r2, cy - r2, 2 * r2, 2 * r2};
-  SDL_RenderCopy(g.ren(), ledGlow_, nullptr, &c);
-}
-
-void VisPlugin::ensureGlow(SDL_Renderer* ren) {
-  if (meterGlow_) return;
-  const int N = 64, in = 20;  // soft square glow: alpha falls off with the distance from the inner box
-  SDL_Surface* sf = SDL_CreateRGBSurfaceWithFormat(0, N, N, 32, SDL_PIXELFORMAT_RGBA32);
-  if (!sf) return;
-  for (int y = 0; y < N; y++)
-    for (int x = 0; x < N; x++) {
-      float dx = std::max(0, std::max(in - x, x - (N - 1 - in))), dy = std::max(0, std::max(in - y, y - (N - 1 - in)));
-      float d = std::sqrt(dx * dx + dy * dy) / (float)(N / 2 - in);
-      float a = d >= 1.f ? 0.f : (1.f - d) * (1.f - d);
-      Uint8* px = (Uint8*)sf->pixels + y * sf->pitch + x * 4;
-      px[0] = px[1] = px[2] = 255;
-      px[3] = (Uint8)(a * 255);
-    }
-  meterGlow_ = SDL_CreateTextureFromSurface(ren, sf);
-  SDL_FreeSurface(sf);
-  if (meterGlow_) SDL_SetTextureBlendMode(meterGlow_, SDL_BLENDMODE_ADD);
-}
-
-// Smoothed level of a channel: rises at once and falls back slowly (about 0.7 s for the full scale).
-void VisPlugin::stepLevels(int left, int right, int64_t now) {
-  const float dt = lvlAt_ ? std::min<int64_t>(200, now - lvlAt_) / 1000.f : 0.f;
-  lvlAt_ = now;
-  const float target[2] = {left / 255.f, right / 255.f};
-  for (int ch = 0; ch < 2; ch++) lvl_[ch] = target[ch] > lvl_[ch] ? target[ch] : std::max(target[ch], lvl_[ch] - dt * 1.5f);
-}
-
-// One lit or unlit meter segment, scale sc relative to the design size.
-void VisPlugin::drawCell(Gfx& g, R r, SDL_Color c, bool on, const Meter& m, float sc, int unlitAlpha) {
-  const int rad = std::max(1, (int)(3 * sc));
-  if (on) {
-    if (m.glow && meterGlow_) {  // halo: the glow texture stretched around the segment, added to what is behind
-      const int pad = std::max(2, (int)(20 * sc));
-      SDL_Rect h{r.x - pad, r.y - pad, r.w + 2 * pad, r.h + 2 * pad};
-      SDL_SetTextureColorMod(meterGlow_, c.r, c.g, c.b);
-      SDL_SetTextureAlphaMod(meterGlow_, 150);
-      SDL_RenderCopy(g.ren(), meterGlow_, nullptr, &h);
-    }
-    g.rrect(r, rad, Col{c.r, c.g, c.b});
-    // slightly brighter lower rim, as in the picture
-    g.rrect({r.x + 1, r.y + r.h - std::max(2, r.h / 8), r.w - 2, std::max(2, r.h / 8)}, rad,
-            Col{(uint8_t)std::min(255, c.r + 25), (uint8_t)std::min(255, c.g + 25), (uint8_t)std::min(255, c.b + 25), 150});
-  } else {  // glassy dark segment: faint tint of its colour, lighter top edge
-    g.rrect(r, rad, Col{(uint8_t)(c.r * m.unlit + 20), (uint8_t)(c.g * m.unlit + 13), (uint8_t)(c.b * m.unlit + 12), (uint8_t)unlitAlpha});
-    g.fill({r.x + rad, r.y, r.w - 2 * rad, std::max(1, (int)sc)}, Col{110, 100, 96, (uint8_t)(150 * unlitAlpha / 255)});
-  }
-}
-
-// Segments over the frame's meter panel. A channel lights from its anchor (bottom or left) with its level.
-void VisPlugin::drawMeter(Gfx& g, const Layout& l, float sc, int ox, int oy, int left, int right, int64_t now) {
-  const Meter& m = l.meter;
-  const int n = (int)m.lit.size();
-  if (n == 0 || m.cells.empty()) return;
-  ensureGlow(g.ren());
-  if (m.bg.w > 0)  // dark glass behind the segments
-    g.rrect({ox + (int)(m.bg.x * sc), oy + (int)(m.bg.y * sc), (int)(m.bg.w * sc), (int)(m.bg.h * sc)}, std::max(2, (int)(10 * sc)),
-            Col{m.bgCol.r, m.bgCol.g, m.bgCol.b});
-  stepLevels(left, right, now);
-  for (int ch = 0; ch < 2 && ch < (int)m.cells.size(); ch++) {
-    const int lit = (int)(lvl_[ch] * n + 0.5f);
-    for (int k = 0; k < n && k < (int)m.cells[(size_t)ch].size(); k++) {  // k = 0 lights first
-      const SDL_Rect& cell = m.cells[(size_t)ch][(size_t)k];
-      drawCell(g, {ox + (int)(cell.x * sc), oy + (int)(cell.y * sc), (int)(cell.w * sc + 0.5f), (int)(cell.h * sc + 0.5f)},
-               segColor(m.lit[(size_t)k], k, n), k < lit, m, sc);
-    }
-  }
-}
-
-// The horizontal meter on its own, stretched to fill `box` (used for the small visualizer on the main view).
-// false = this plugin has no meter.
 bool VisPlugin::drawBar(Gfx& g, R box, int left, int right, int64_t now) {
-  const Layout* l = sq_.valid && !sq_.meter.lit.empty() ? &sq_ : wide_.valid && !wide_.meter.lit.empty() ? &wide_ : !std_.meter.lit.empty() ? &std_ : nullptr;
-  if (!l || box.w <= 0 || box.h <= 0) return false;
-  const Meter& m = l->meter;
-  const int n = (int)m.lit.size();
-  ensureGlow(g.ren());
-  const float sc = std::max(0.3f, box.h / 115.f);  // the full meter's glass is 115 design pixels high
-  g.clip(box);
-  stepLevels(left, right, now);  // no backing: the segments sit straight on the screen
-  const int pad = std::max(2, box.h / 10), gap = std::max(2, box.h / 12);
-  const int rowH = (box.h - 2 * pad - gap) / 2;
-  const float pitch = (float)(box.w - 2 * pad) / n;
-  for (int ch = 0; ch < 2; ch++) {
-    const int lit = (int)(lvl_[ch] * n + 0.5f);
-    for (int k = 0; k < n; k++)
-      drawCell(g, {box.x + pad + (int)(k * pitch), box.y + pad + ch * (rowH + gap), std::max(2, (int)(pitch * 0.82f)), rowH},
-               segColor(m.lit[(size_t)k], k, n), k < lit, m, sc, 64);  // unlit segments are 75% transparent here
+  if (!ok()) return false;
+  g_ = &g;
+  lua_getfield(L_, LUA_REGISTRYINDEX, "dav.plugin");
+  lua_getfield(L_, -1, "draw_bar");
+  lua_remove(L_, -2);
+  bool drawn = false;
+  if (lua_isfunction(L_, -1)) {
+    pushCtx(box, left, right, now);
+    if (call("draw_bar", 1, 1)) { drawn = lua_toboolean(L_, -1); lua_pop(L_, 1); }
+  } else {
+    lua_pop(L_, 1);
   }
-  g.unclip();
-  return true;
-}
-
-void VisPlugin::draw(Gfx& g, R box, const std::string& label, float spin, bool ledOn, int left, int right, int focus, int64_t now) {
-  const bool isWide = wide_.valid && box.w >= box.h * 3 / 2;                          // about 16:9 or wider
-  const bool isSq = sq_.valid && box.w * 10 <= box.h * 11 && box.h * 10 <= box.w * 11;  // about 1:1
-  const int li = isWide ? 1 : isSq ? 2 : 0;
-  sel_ = li;
-  Layout& l = li == 1 ? wide_ : li == 2 ? sq_ : std_;
-  if (!loaded_[li]) { loaded_[li] = true; loadAssets(g, l); }
-  const float sc = std::min((float)box.w / l.dw, (float)box.h / l.dh);
-  const int ox = box.x + (int)((box.w - l.dw * sc) / 2), oy = box.y + (int)((box.h - l.dh * sc) / 2);
-  auto place = [&](const SDL_Rect& r) { return SDL_Rect{ox + (int)(r.x * sc), oy + (int)(r.y * sc), (int)(r.w * sc + 0.5f), (int)(r.h * sc + 0.5f)}; };
-
-  // animation clock: forward at `spin` x, still at 0, backward when negative
-  if (lastNow_ > 0) animF_ += (double)std::min<int64_t>(200, now - lastNow_) * spin;
-  lastNow_ = now;
-
-  SDL_Rect labelOverride{};
-  bool haveLabelOverride = false;
-  // 1. animation, scaled to cover its rectangle and clipped to it
-  auto an = anims_.find(l.anim);
-  if (an != anims_.end() && !an->second.frames.empty() && l.animRect.w > 0) {
-    const Anim& a = an->second;
-    int t = (int)std::fmod(std::fmod(animF_, a.total) + a.total, a.total), fi = 0;
-    while (fi + 1 < (int)a.frames.size() && t >= a.delays[(size_t)fi]) t -= a.delays[(size_t)fi++];
-    SDL_Rect clip = place(l.animRect);
-    const float cs = std::max((float)clip.w / a.w, (float)clip.h / a.h) * l.animZoom;
-    SDL_Rect dst{clip.x + (clip.w - (int)(a.w * cs)) / 2 + (int)(l.animDx * sc), clip.y + (clip.h - (int)(a.h * cs)) / 2 + (int)(l.animDy * sc),
-                 (int)(a.w * cs + 0.5f), (int)(a.h * cs + 0.5f)};
-    SDL_RenderSetClipRect(g.ren(), &clip);
-    if (a.frames[(size_t)fi]) SDL_RenderCopy(g.ren(), a.frames[(size_t)fi], nullptr, &dst);
-    if (!types_.empty() && !types_[(size_t)typeSel_].overlay.empty()) {  // the chosen cassette type's picture over the animation
-      const std::string& ov = types_[(size_t)typeSel_].overlay;
-      auto it = overlays_.find(ov);
-      if (it == overlays_.end()) it = overlays_.emplace(ov, tex(g, ov)).first;
-      if (it->second) SDL_RenderCopy(g.ren(), it->second, nullptr, &dst);
-    }
-    SDL_RenderSetClipRect(g.ren(), nullptr);
-    if (!types_.empty() && types_[(size_t)typeSel_].hasLabel) {  // label rectangle given in the animation's own pixels
-      const SDL_Rect& lg = types_[(size_t)typeSel_].labelGif;
-      labelOverride = SDL_Rect{(int)((dst.x + lg.x * cs - ox) / sc + 0.5f), (int)((dst.y + lg.y * cs - oy) / sc + 0.5f),
-                               (int)(lg.w * cs / sc + 0.5f), (int)(lg.h * cs / sc + 0.5f)};
-      haveLabelOverride = true;
-    }
-  }
-  // 2. frame (its window is transparent)
-  if (l.frameTex) {
-    SDL_Rect dst{ox, oy, (int)(l.dw * sc + 0.5f), (int)(l.dh * sc + 0.5f)};
-    SDL_RenderCopy(g.ren(), l.frameTex, nullptr, &dst);
-  }
-  // 3. level meter and LED
-  drawMeter(g, l, sc, ox, oy, left, right, now);
-  drawLed(g, l, sc, ox, oy, ledOn, now);
-  // 4. label: two lines (first line = artist, second = playlist or folder), each shrunk to fit its half
-  {
-    std::string l1 = label, l2;
-    size_t nl = label.find('\n');
-    if (nl != std::string::npos) { l1 = label.substr(0, nl); l2 = label.substr(nl + 1); }
-    labelLines_ = l2.empty() ? 1 : 2;
-    const SDL_Rect lr = haveLabelOverride ? labelOverride : l.labelRect;
-    if (l2.empty()) {
-      drawLine(g, l, lr, l1, sc, ox, oy, 0);
-    } else {
-      SDL_Rect a = lr, b = lr;
-      a.h = b.h = lr.h / 2;
-      b.y += a.h;
-      drawLine(g, l, a, l1, sc, ox, oy, 0);
-      drawLine(g, l, b, l2, sc, ox, oy, 1);
-    }
-  }
-  // 5. focused button highlight (stretched to the button's rectangle)
-  if (focus >= 0 && focus < (int)l.buttons.size() && l.buttons[(size_t)focus].tex) {
-    const Button& b = l.buttons[(size_t)focus];
-    SDL_Rect dst = place(b.rect);
-    SDL_RenderCopy(g.ren(), b.tex, nullptr, &dst);
-  }
+  g_ = nullptr;
+  return drawn;
 }
 
 }  // namespace dav
