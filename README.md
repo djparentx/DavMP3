@@ -20,14 +20,13 @@ See also [INSTRUCTIONS.md](INSTRUCTIONS.md): a short feature list and the button
 
 ## Install
 
-> **Compatibility build.** This branch is for Ubuntu-based images (such as arkos4clone, glibc about 2.30) and also runs on DavOS. It is built inside a Debian Buster container (glibc 2.28), only so the binaries run on those older systems. FFmpeg 7.1 (audio decoders only, LGPL), SDL2_ttf and FreeType are bundled in `davmp3/lib/` and SQLite is built in. The device must provide its own SDL2 (2.0.18 or newer, for `SDL_RenderGeometry`), ALSA and zlib. Check the SDL2 version with `dpkg -l | grep libsdl2-2`. The artifact is `davmp3-arm64-compatibility-build`. The launcher checks the system libraries on every launch; if one is missing and apt cannot install it, it shows which library is missing.
+> **Compatibility build.** This branch is for Ubuntu-based images (such as arkos4clone, glibc about 2.30) and also runs on DavOS. It is built inside a Debian Buster container (glibc 2.28), only so the binaries run on those older systems. FFmpeg 7.1 (audio decoders only, LGPL), SDL2_ttf and FreeType are bundled in `davmp3/lib/` and SQLite is built in. The device must provide its own SDL2 (2.0.18 or newer, for `SDL_RenderGeometry`), ALSA and zlib. Check the SDL2 version with `dpkg -l | grep libsdl2-2`. The launcher checks the system libraries on every launch; if one is missing and apt cannot install it, it shows which library is missing.
 
 This is the Ports build: the player lives in the Ports folder, next to its launcher.
 
-1. Download the `davmp3-arm64-compatibility-build` artifact from the GitHub Actions run (a file called `davmp3-arm64-compatibility-build.zip`) and unzip it. Inside are `DavMP3.sh` and a folder called `davmp3`, side by side.
-2. Copy both into the `ports` folder of your games card, for example `/roms/ports/` (or `/roms2/ports/`). You then have `/roms/ports/DavMP3.sh` and `/roms/ports/davmp3/`.
-3. Make the launcher executable once: `chmod +x /roms/ports/DavMP3.sh`, then refresh the game list in EmulationStation. DavMP3 appears in the Ports menu.
-4. Put music in `/roms/music` (or change the folder in Settings).
+1. Copy `DavMP3.sh` and the `davmp3` folder, side by side, into the `ports` folder of your games card, for example `/roms/ports/` (or `/roms2/ports/`). You then have `/roms/ports/DavMP3.sh` and `/roms/ports/davmp3/`.
+2. Make the launcher executable once: `chmod +x /roms/ports/DavMP3.sh`, then refresh the game list in EmulationStation. DavMP3 appears in the Ports menu.
+3. Put music in `/roms/music` (or change the folder in Settings).
 
 The launcher finds the app from its own folder (the `davmp3` folder beside it), so `/roms` or `/roms2` does not matter. It makes the programs in `davmp3` executable by itself, because the GitHub zip does not keep the execute bit.
 
@@ -286,7 +285,7 @@ Send these three files with a problem report. (`davmp3.stderr.log` is only writt
 
 - C++17, CMake. Libraries: SDL2, SDL2_ttf, FFmpeg (libav*, swresample, swscale), SQLite, ALSA, zlib.
 - Build: `cmake -S . -B build && cmake --build build && ctest --test-dir build`.
-- The CI workflow (`.github/workflows/build.yml`) builds on an arm64 runner inside Debian Buster (glibc 2.28) with `dist/compat/build.sh`, which also builds the bundled FFmpeg, SDL2_ttf and FreeType, runs the tests, renders screenshots at the four resolutions, and uploads the `davmp3-arm64-compatibility-build` and `screenshots` artifacts.
+- The CI workflow (`.github/workflows/build.yml`) builds on an arm64 runner inside Debian Buster (glibc 2.28) with `dist/compat/build.sh`, which also builds the bundled FFmpeg, SDL2_ttf and FreeType, runs the tests and renders screenshots at the four resolutions.
 - Fonts: Pixel Operator (CC0) for titles and M PLUS Rounded 1c (OFL) for text. See `assets/fonts/LICENSES.md`.
 
 ## Languages
